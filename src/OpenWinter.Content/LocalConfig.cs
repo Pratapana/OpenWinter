@@ -118,8 +118,14 @@ public sealed class LocalConfig
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Neverwinter Nights");
     }
 
-    public static LocalConfig Load(string path) =>
-        WithSandbox(JsonSerializer.Deserialize<LocalConfig>(File.ReadAllText(path), new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new LocalConfig(), path);
+    public static LocalConfig Load(string path)
+    {
+        var c = JsonSerializer.Deserialize<LocalConfig>(File.ReadAllText(path), new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new LocalConfig();
+        // A config may set only some keys (e.g. just "language"): the folders it leaves out are found as without one.
+        if (string.IsNullOrEmpty(c.GameRoot)) c.GameRoot = GameFolderCandidates().FirstOrDefault(IsGameFolder) ?? "";
+        if (string.IsNullOrEmpty(c.UserRoot)) c.UserRoot = DefaultUserFolder();
+        return WithSandbox(c, path);
+    }
 
     /// <summary>The user-data root writes should go to: the sandbox unless live data was enabled.</summary>
     public string? WriteRoot => LiveUserData ? null : SandboxFolder;

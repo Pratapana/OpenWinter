@@ -26,6 +26,23 @@ public class LocalConfigTests
         finally { Directory.Delete(root, true); }
     }
 
+    [Fact]
+    public void AConfigWithOnlyALanguageKeepsTheDefaultUserFolder()
+    {
+        var root = Directory.CreateTempSubdirectory("openwinter-config").FullName;
+        try
+        {
+            var path = Path.Combine(Directory.CreateDirectory(Path.Combine(root, "config")).FullName, "local.json");
+            File.WriteAllText(path, """{ "language": "cn" }""");
+            var c = LocalConfig.Load(path);
+            Assert.Equal("cn", c.Language);
+            Assert.EndsWith("Neverwinter Nights", c.UserRoot);
+            File.WriteAllText(path, """{ "language": "cn", "userRoot": "/srv/user" }""");
+            Assert.Equal("/srv/user", LocalConfig.Load(path).UserRoot);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
     /// <summary>An installed copy without config/local.json finds the game and writes only to its own folder.</summary>
     [DataFact]
     public void DetectFindsTheInstalledGameAndKeepsWritesInTheDataFolder()
