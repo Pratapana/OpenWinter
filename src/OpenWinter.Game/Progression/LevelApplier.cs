@@ -119,7 +119,7 @@ public static class LevelApplier
             var e = new GffStruct();
             if (raised) e.SetByte("LvlStatAbility", ch.Ability);
             e.SetByte("LvlStatHitDie", hd);
-            e.SetByte("LvlStatClass", cls);
+            e.SetRowId("LvlStatClass", cls);
             e.SetByte("EpicLevel", level > 20 ? 1 : 0);
             foreach (var (lvl, list) in learnt.OrderBy(k => k.Key))
                 e.SetList($"KnownList{lvl}", list.Select(sp => new GffStruct().SetWord("Spell", sp)).ToList());

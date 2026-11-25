@@ -25,7 +25,7 @@ public static partial class CreatureRules
         {
             var e = new GffStruct();
             e.SetByte("LvlStatHitDie", 0);
-            e.SetByte("LvlStatClass", c.Classes[0].Class);
+            e.SetRowId("LvlStatClass", c.Classes[0].Class);
             e.SetByte("EpicLevel", 0);
             e.SetWord("SkillPoints", 0);
             int rows = Math.Max(c.Skills.Length, w.Resources.TwoDA("skills").RowCount);

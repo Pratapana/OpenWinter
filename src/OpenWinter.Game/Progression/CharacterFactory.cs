@@ -98,7 +98,7 @@ public static class CharacterFactory
         c.CurrentHitPoints = c.MaxHitPoints;
         c.StartingPackage = StartingPackage(w, n);
         var t = c.Template;
-        t.SetByte("StartingPackage", c.StartingPackage);
+        t.SetRowId("StartingPackage", c.StartingPackage);
         var ac = CreatureRules.ArmorClass(w, c);
         t.SetShort("ArmorClass", ac.Total);
         t.SetByte("BaseAttackBonus", CreatureRules.BaseAttackBonus(w, c));

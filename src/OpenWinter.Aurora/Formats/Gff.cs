@@ -130,6 +130,11 @@ public sealed class GffStruct
     }
 
     public GffStruct SetByte(string label, int v) => Set(label, GffType.Byte, (byte)v);
+    /// <summary>
+    /// A 2DA row id the original stores as a BYTE (class, package): written as BYTE while it fits, so files stay
+    /// byte-identical to the original's, and as WORD beyond 255 (tables with more rows) instead of wrapping.
+    /// </summary>
+    public GffStruct SetRowId(string label, int v) => v is >= 0 and <= 255 ? SetByte(label, v) : SetWord(label, v);
     public GffStruct SetWord(string label, int v) => Set(label, GffType.Word, (ushort)v);
     public GffStruct SetShort(string label, int v) => Set(label, GffType.Short, (short)v);
     public GffStruct SetDWord(string label, uint v) => Set(label, GffType.DWord, v);

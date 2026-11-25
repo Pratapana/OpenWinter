@@ -173,7 +173,7 @@ static partial class CreaturePlugin
         c.Classes[position].Class = cls;
         if (update)
             foreach (var e in CreatureRules.LevelHistory(n.World, c))
-                if (e.GetInt("LvlStatClass") == old) e.SetByte("LvlStatClass", cls);
+                if (e.GetInt("LvlStatClass") == old) e.SetRowId("LvlStatClass", cls);
         SyncHitPoints(n, c);
     }
 
