@@ -17,6 +17,36 @@ public class ListSearchTests
     public void FindsByShownNameOrLabel(string query, bool found) =>
         Assert.Equal(found, ListSearch.Matches(query, "真死灵师", "True_Necro", "True Necromancer"));
 
+    [Theory]
+    [InlineData("zsls", "真死灵师", true)]
+    [InlineData("sls", "真死灵师", true)]
+    [InlineData("fz", "飞贼", true)]
+    [InlineData("dfz", "盗法者", true)]
+    [InlineData("jtbw", "街头霸王", true)]
+    [InlineData("wzdr", "无踪短刃", true)]
+    [InlineData("dctxj", "地城探险家", true)]
+    [InlineData("bxs", "博学士", true)]
+    // 每个声母都要分得对（分界字选错会让整段字母偏掉）
+    [InlineData("abcdefgh", "暗暴刺盗恶法歌海", true)]
+    [InlineData("jklmnopq", "剑狂灵魔牛欧破骑", true)]
+    [InlineData("rstwxyz", "人圣天亡血影战", true)]
+    [InlineData("lllm", "林龙领猛", true)]
+    [InlineData("zzzcs", "真宗尊纯死", true)]
+    [InlineData("xls", "血鞭", false)]
+    [InlineData("fs", "飞贼", false)]
+    public void FindsByPinyinInitials(string query, string name, bool found) =>
+        Assert.Equal(found, ListSearch.Matches(query, name));
+
+    [Theory]
+    [InlineData("Requires 8 ranks in 躲藏.", "需要技能躲藏 8 级")]
+    [InlineData("Requires a base attack bonus of +5.", "需要基本攻击加值 +5")]
+    [InlineData("Requires the race: 精灵 or 半精灵.", "需要种族：精灵 或 半精灵")]
+    [InlineData("Requires a base Will save of 4.", "需要基础意志豁免 4")]
+    [InlineData("A character can have at most 8 classes.", "一个角色最多只能兼 8 个职业。")]
+    [InlineData("Something new.", "Something new.")]
+    public void SaysWhyAClassCannotBeTaken(string english, string chinese) =>
+        Assert.Equal(chinese, ClassReasonText.Chinese(english));
+
     [Fact]
     public void IgnoresTheMiddleDotOfTransliteratedNames() =>
         Assert.True(ListSearch.Matches("柯瑞隆拉瑞斯安", "柯瑞隆·拉瑞斯安的斗士"));

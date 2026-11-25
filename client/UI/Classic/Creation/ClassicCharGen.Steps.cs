@@ -181,7 +181,7 @@ public partial class ClassicCharGen
         if (!Model.Recommended && Btn("RecommendButton") is { } rec) rec.Visible = false;
         Select(selected, false);
         list?.Reveal(rows.FindIndex(r => r.Class.Id == selected));
-        AttachClassSearch(p, list, rowClass, id => Model.Classes.GetValueOrDefault(id)?.Name ?? "");
+        AttachClassSearch(p, list, rowClass, id => Model.Classes.GetValueOrDefault(id)?.Name ?? "", Available);
     }
 
 

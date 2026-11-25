@@ -490,17 +490,19 @@ public partial class CgList : Control
 /// <summary>
 /// A search box for a long CgList (the class screens: PRC and translated class tables run to hundreds of rows), set in
 /// the free space to the right of <paramref name="beside"/> up to the list's right edge. Not part of the original
-/// interface. Typing filters the rows with <see cref="OpenWinter.Client.Gameplay.ListSearch"/>.
+/// interface. Typing filters the rows with <see cref="OpenWinter.Client.Gameplay.ListSearch"/>; the toggle beside it
+/// hides the rows <c>available</c> rejects.
 /// </summary>
 public static class CgSearch
 {
-    public static LineEdit Attach(ClassicAssets a, Control panel, Control beside, CgList list, Func<Control, string[]> keys)
+    public static LineEdit Attach(ClassicAssets a, Control panel, Control beside, CgList list, Func<Control, string[]> keys, Func<Control, bool> available)
     {
         var b = beside.GetRect();
         float x = b.End.X + 6, right = list.Position.X + list.Size.X;
+        const float toggle = 58;
         var edit = new LineEdit
         {
-            Position = new Vector2(x, b.Position.Y + 2), Size = new Vector2(Math.Max(60, right - x), b.Size.Y - 4),
+            Position = new Vector2(x, b.Position.Y + 2), Size = new Vector2(Math.Max(60, right - x - toggle - 4), b.Size.Y - 4),
             PlaceholderText = "搜索 / Search", ClearButtonEnabled = true, ContextMenuEnabled = false, CaretBlink = true,
             Name = "ClassSearch",
         };
@@ -513,8 +515,24 @@ public static class CgSearch
         var box = new StyleBoxFlat { BgColor = new Color(0, 0, 0, 0.85f), BorderColor = new Color(0.62f, 0.5f, 0.28f), ContentMarginLeft = 6, ContentMarginRight = 4 };
         box.SetBorderWidthAll(1);
         foreach (var style in new[] { "normal", "focus" }) edit.AddThemeStyleboxOverride(style, box);
-        edit.TextChanged += q => list.Filter(string.IsNullOrWhiteSpace(q) ? null : r => OpenWinter.Client.Gameplay.ListSearch.Matches(q, keys(r)));
+        var only = new Button
+        {
+            Position = new Vector2(edit.Position.X + edit.Size.X + 4, edit.Position.Y), Size = new Vector2(toggle, edit.Size.Y),
+            Text = "可选", TooltipText = "只显示现在可以选的职业 / Only classes you can take now", ToggleMode = true,
+            FocusMode = Control.FocusModeEnum.None, Name = "ClassAvailableOnly",
+        };
+        only.AddThemeFontOverride("font", font.Font);
+        only.AddThemeFontSizeOverride("font_size", font.Size);
+        var pressed = (StyleBoxFlat)box.Duplicate();
+        pressed.BgColor = new Color(0.4f, 0.3f, 0.1f, 0.95f);
+        foreach (var style in new[] { "normal", "hover" }) only.AddThemeStyleboxOverride(style, box);
+        only.AddThemeStyleboxOverride("pressed", pressed);
+        only.AddThemeStyleboxOverride("hover_pressed", pressed);
+        void Apply() => list.Filter(r => (!only.ButtonPressed || available(r)) && OpenWinter.Client.Gameplay.ListSearch.Matches(edit.Text, keys(r)));
+        edit.TextChanged += _ => Apply();
+        only.Toggled += _ => Apply();
         panel.AddChild(edit);
+        panel.AddChild(only);
         return edit;
     }
 }

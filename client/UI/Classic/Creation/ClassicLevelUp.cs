@@ -212,7 +212,8 @@ public partial class ClassicLevelUp : CgFlow
         void Select(int cls)
         {
             selected = cls;
-            if (Model.Classes.GetValueOrDefault(cls) is { } c) SetHelp(c.Name, c.Description);
+            // A class that can't be taken says why, above its description.
+            if (Model.Classes.GetValueOrDefault(cls) is { } c) SetHelp(c.Name, WhyNot(sum, cls, c.Name) + c.Description);
             foreach (var (id, b) in buttons) b.Selected = id == cls;
             Enable("OkButton", Available(cls));
         }
@@ -241,7 +242,20 @@ public partial class ClassicLevelUp : CgFlow
         Select(selected);
         // The list opens with the selected class on its fifth row (l00: Wizard under Paladin, Ranger, Rogue, Sorcerer).
         list?.ScrollTo(Math.Max(0, rows.FindIndex(r => r.Id == selected) - 4));
-        AttachClassSearch(p, list, rowClass, id => Model.ClassName(id));
+        AttachClassSearch(p, list, rowClass, id => Model.ClassName(id), Available);
+    }
+
+    static string WhyNot(JsonElement summary, int cls, string name)
+    {
+        bool chinese = OpenWinter.Client.Gameplay.ClassReasonText.HasChinese(name);
+        foreach (var c in summary.GetProperty("classes").EnumerateArray())
+        {
+            if (c.GetProperty("id").GetInt32() != cls || !c.TryGetProperty("reasons", out var reasons) || reasons.GetArrayLength() == 0) continue;
+            var lines = reasons.EnumerateArray().Select(r => r.GetString() ?? "")
+                .Select(r => "· " + (chinese ? OpenWinter.Client.Gameplay.ClassReasonText.Chinese(r) : r));
+            return (chinese ? "【目前不能选择】" : "Not available:") + "\n" + string.Join("\n", lines) + "\n\n";
+        }
+        return "";
     }
 
     // ------------------------------------------------------------------ steps and summary
