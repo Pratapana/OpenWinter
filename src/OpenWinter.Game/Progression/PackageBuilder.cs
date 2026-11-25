@@ -11,6 +11,16 @@ namespace OpenWinter.Game.Progression;
 /// </summary>
 public static class PackageBuilder
 {
+    /// <summary>
+    /// Whether a class may use a package: one of its own (packages.2da ClassID), or its classes.2da default even when
+    /// that is another class's (PRC gives many classes no package of their own: Samurai uses the monk's).
+    /// </summary>
+    public static bool Fits(World w, int package, int cls)
+    {
+        var packages = w.Resources.TwoDA("packages");
+        return package >= 0 && package < packages.RowCount && (packages.GetInt(package, "ClassID", -1) == cls || package == DefaultPackage(w, cls));
+    }
+
     /// <summary>The package a class uses by default (classes.2da Package), or -1.</summary>
     public static int DefaultPackage(World w, int cls) => w.Resources.TwoDA("classes").GetInt(cls, "Package", -1);
 
@@ -24,8 +34,8 @@ public static class PackageBuilder
         var ch = Clone(partial);
         int cls = ch.Class;
         var packages = w.Resources.TwoDA("packages");
-        int pkg = ch.Package >= 0 && packages.GetInt(ch.Package, "ClassID", -1) == cls ? ch.Package
-            : c.StartingPackage != 255 && packages.GetInt(c.StartingPackage, "ClassID", -1) == cls ? c.StartingPackage
+        int pkg = Fits(w, ch.Package, cls) ? ch.Package
+            : c.StartingPackage != 255 && Fits(w, c.StartingPackage, cls) ? c.StartingPackage
             : DefaultPackage(w, cls);
         ch.Package = pkg;
 

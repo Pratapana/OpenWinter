@@ -46,8 +46,7 @@ public static class CharacterFactory
         if (n.Wings < 0 || n.Wings >= Math.Max(1, w.Resources.TwoDA("wingmodel").RowCount)) errors.Add(new("appearance", "Invalid wings."));
         if (n.Tail < 0 || n.Tail >= Math.Max(1, w.Resources.TwoDA("tailmodel").RowCount)) errors.Add(new("appearance", "Invalid tail."));
         if (n.SoundSet >= w.Resources.TwoDA("soundset").RowCount) errors.Add(new("soundset", "Invalid voice set."));
-        var packages = w.Resources.TwoDA("packages");
-        if (n.Level.Package >= 0 && (n.Level.Package >= packages.RowCount || packages.GetInt(n.Level.Package, "ClassID", -1) != n.Level.Class))
+        if (n.Level.Package >= 0 && !PackageBuilder.Fits(w, n.Level.Package, n.Level.Class))
             errors.Add(new("package", "That package is not for the chosen class."));
         return errors;
     }

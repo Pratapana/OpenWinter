@@ -139,7 +139,7 @@ public static class LevelApplier
     {
         var packages = w.Resources.TwoDA("packages");
         int pkg = ch.Package >= 0 ? ch.Package : c.StartingPackage != 255 ? c.StartingPackage : -1;
-        if (pkg >= 0 && packages.GetInt(pkg, "ClassID", -1) == cls && packages.GetInt(pkg, "Associate", -1) is int a and >= 0) return a;
+        if (PackageBuilder.Fits(w, pkg, cls) && packages.GetInt(pkg, "Associate", -1) is int a and >= 0) return a;
         return 0;
     }
 

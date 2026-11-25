@@ -364,6 +364,8 @@ public partial class ClassicCharGen
         SetHelp(A.Tlk(483), A.Tlk(487));
         var packages = m.Packages.Values.Where(x => x.Int("class", -1) == _n.Level.Class).OrderBy(x => x.Id).ToList();
         int def = m.Classes.GetValueOrDefault(_n.Level.Class)?.Int("defaultPackage", -1) ?? -1;
+        // A class with no package of its own (PRC) lists the one classes.2da has it borrow.
+        if (packages.Count == 0 && m.Packages.GetValueOrDefault(def) is { } borrowed) packages.Add(borrowed);
         int selected = packages.Any(x => x.Id == _n.Level.Package) ? _n.Level.Package : def >= 0 ? def : packages.FirstOrDefault()?.Id ?? -1;
         var list = CgList.Attach(p, "ClassListBox");
         var rows = new Dictionary<int, CgButton>();
