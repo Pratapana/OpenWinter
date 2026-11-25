@@ -212,7 +212,7 @@ static partial class CreaturePlugin
         for (int i = 0; i < count && c.TotalLevel < CreatureRules.MaxLevel; i++)
         {
             if (CreatureRules.LevelHistory(w, c).Count != c.TotalLevel) break;
-            if (c.Classes.All(k => k.Class != cls) && c.Classes.Count >= ProgressionRules.MaxClasses) break;
+            if (c.Classes.All(k => k.Class != cls) && c.Classes.Count >= ProgressionRules.MaxClasses(w)) break;
             var left = SpontaneousSlotsLeft(w, c);
             int bab = CreatureRules.BaseAttackBonus(w, c);
             var ch = PackageBuilder.Complete(w, c, new LevelChoice { Class = cls, Package = package == 255 ? -1 : package }, player: false);

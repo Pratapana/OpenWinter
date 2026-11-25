@@ -654,7 +654,8 @@ public abstract partial class CgFlow
         string S(string n) => sheet.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? NwnText.Strip(v.GetString() ?? "") : "";
         var lines = new List<string> { $"{S("race")}, {S("alignment")}" };
         if (sheet.TryGetProperty("classes", out var cls))
-            foreach (var c in cls.EnumerateArray()) lines.Add($"{NwnText.Strip(c.GetProperty("name").GetString() ?? "")} ({c.GetProperty("level").GetInt32()})");
+            lines.AddRange(Sheets.ClassicCharacterSheet.ClassLines(cls.EnumerateArray()
+                .Select(c => $"{NwnText.Strip(c.GetProperty("name").GetString() ?? "")} ({c.GetProperty("level").GetInt32()})").ToList()));
         return lines.ToArray();
     }
 

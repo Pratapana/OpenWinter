@@ -8,7 +8,7 @@ namespace OpenWinter.Game.Society;
 /// </summary>
 public static class HenchmanLevels
 {
-    public const int ClassInvalid = 255, MaxLevel = 40, MaxClasses = 3;
+    public const int ClassInvalid = 255, MaxLevel = 40;
 
     /// <summary>Returns the creature's new total level, or 0 on failure.</summary>
     public static int LevelUp(World world, Creature c, int cls, bool readyAllSpells, int package)
@@ -32,7 +32,7 @@ public static class HenchmanLevels
             int needed = exp.GetInt(level, "XP", -1);
             if (needed >= 0 && c.Experience < needed) return 0;
         }
-        if (cls != ClassInvalid && cls >= 0 && c.Classes.All(k => k.Class != cls) && c.Classes.Count >= MaxClasses) return 0;
+        if (cls != ClassInvalid && cls >= 0 && c.Classes.All(k => k.Class != cls) && c.Classes.Count >= Progression.ProgressionRules.MaxClasses(world)) return 0;
         // Feats, skills, spells and hit points follow the class package (Progression rules).
         int before = c.TotalLevel;
         int after = Progression.PackageBuilder.LevelUpNpc(world, c, cls, package, readyAllSpells);

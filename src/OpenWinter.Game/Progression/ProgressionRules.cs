@@ -15,7 +15,9 @@ namespace OpenWinter.Game.Progression;
 /// </summary>
 public static partial class ProgressionRules
 {
-    public const int MaxClasses = 3;
+    /// <summary>How many classes a character may have: ruleset.2da MULTICLASS_LIMIT (EE allows 1 to 8; 3 without the row).</summary>
+    public static int MaxClasses(World w) => Math.Clamp(Ruleset.Int(w, "MULTICLASS_LIMIT", 3), 1, 8);
+
     static readonly string[] AbilityColumns = { "Str", "Dex", "Con", "Int", "Wis", "Cha" };
     static readonly string[] FeatAbilityColumns = { "MINSTR", "MINDEX", "MINCON", "MININT", "MINWIS", "MINCHA" };
 
@@ -66,7 +68,8 @@ public static partial class ProgressionRules
         if (total >= CreatureRules.MaxLevel) errors.Add(new("class", "The maximum level has been reached."));
         if (total == 0 && IsPrestige(w, cls)) errors.Add(new("class", $"{name} is a prestige class and cannot be taken at first level."));
         // A player's own multiclass limit (NWNX_Creature_SetMulticlassLimit) lowers the server's for classes not yet taken.
-        int maxClasses = c.IsPC && c.Overrides is { MulticlassLimit: > 0 } mc ? Math.Min(MaxClasses, mc.MulticlassLimit) : MaxClasses;
+        int maxClasses = MaxClasses(w);
+        if (c.IsPC && c.Overrides is { MulticlassLimit: > 0 } mc) maxClasses = Math.Min(maxClasses, mc.MulticlassLimit);
         if (current == 0 && c.Classes.Count >= maxClasses) errors.Add(new("class", $"A character can have at most {maxClasses} classes."));
         int max = Classes(w).GetInt(cls, "MaxLevel");
         if (max > 0 && current >= max) errors.Add(new("class", $"{name} has a maximum of {max} levels."));

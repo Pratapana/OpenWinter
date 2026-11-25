@@ -171,7 +171,8 @@ public partial class CharacterPanel : UiTheme.Window
         who.AddChild(name);
         var race = S(d, "race");
         who.AddChild(Ui.Text($"{S(d, "gender")} {race}   ·   {S(d, "alignment")}" + (S(d, "deity") is { Length: > 0 } deity ? $"   ·   {deity}" : ""), Ui.TextStyle.Secondary));
-        var classes = Ui.HBox(8);
+        var classes = new HFlowContainer(); // wraps: up to eight classes (MULTICLASS_LIMIT)
+        classes.AddThemeConstantOverride("h_separation", 8);
         foreach (var c in d.GetProperty("classes").EnumerateArray())
         {
             var chip = new PanelContainer();

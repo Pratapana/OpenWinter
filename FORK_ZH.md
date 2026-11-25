@@ -11,6 +11,7 @@
 | Saves: keep class and package row ids above 255 | 职业 / 套组编号超过 255 时存档不再被截断（≤255 仍写 BYTE，与原版文件一致） |
 | Config: folders a local.json leaves out are found as without one | `config\local.json` 只写 `language` 时，游戏与用户文件夹仍自动寻找 |
 | Class screens: search box | 建角与升级的职业列表旁加搜索框，按中文名或 classes.2da 的 Label 即时筛选（多个关键字须全部命中，忽略大小写、空格、下划线、间隔号） |
+| Rules: multiclass limit from ruleset.2da | 兼职上限原本写死 3 个，改读 `ruleset.2da` 的 `MULTICLASS_LIMIT`（1–8，PRC8 为 8）；玩家升级、同伴升级、NWNX 升级函式共用；角色卡职业多于 3 个时并排显示（尚未进游戏实测） |
 
 已在游戏里实测：中文菜单、建角、职业说明、中文角色名与存档名；第 256 号职业的角色建角、存档、关闭程序后读档都正确。
 
