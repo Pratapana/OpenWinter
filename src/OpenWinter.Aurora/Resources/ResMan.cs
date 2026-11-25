@@ -119,6 +119,9 @@ public sealed class ResMan : IDisposable
         // The original resolves it ahead of the loose ovr folder.
         var retail = Path.Combine(Paths.GameRoot, "data", "nwn_retail.key");
         if (File.Exists(retail)) Add(new KeyBifSource(retail, Paths.GameRoot));
+        // The language's own loose overrides (fonts of a translation, e.g. lang/cn/data/ovr/fnt_default.ttf).
+        var langOvr = Path.Combine(Paths.GameRoot, "lang", Paths.Language, "data", "ovr");
+        if (Directory.Exists(langOvr)) Add(new DirectorySource(langOvr));
         Add(new DirectorySource(Path.Combine(Paths.GameRoot, "ovr")));
         // Loose content folders: user music and portraits, then the install's music, ambient and portraits.
         foreach (var dir in new[] { Path.Combine(Paths.UserRoot, "music"), Path.Combine(Paths.UserRoot, "portraits"),

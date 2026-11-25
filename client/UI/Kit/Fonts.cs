@@ -60,7 +60,9 @@ public static class Fonts
             font.SubpixelPositioning = TextServer.SubpixelPositioning.Auto;
             font.GenerateMipmaps = true;
             // Symbols the text faces lack (arrows, check marks, other scripts) come from the system.
-            font.Fallbacks = new Godot.Collections.Array<Font> { ThemeDB.FallbackFont };
+            // Chinese (translated TLKs and modules) from the system's CJK face.
+            var cjk = new SystemFont { FontNames = new[] { "Microsoft YaHei UI", "Microsoft YaHei", "SimHei", "Noto Sans CJK SC" } };
+            font.Fallbacks = new Godot.Collections.Array<Font> { cjk, ThemeDB.FallbackFont };
         }
         else GD.PrintErr($"[ui] font {file} not found; using the default");
         Files[file] = font;

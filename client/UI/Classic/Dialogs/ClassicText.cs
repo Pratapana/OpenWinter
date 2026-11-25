@@ -182,6 +182,17 @@ public sealed class ClassicText
                         line++;
                         x = 0;
                     }
+                    // Text without spaces (Chinese) breaks between characters.
+                    while (width > 0 && word.Length > 1 && x + ww > width)
+                    {
+                        int fit = 1;
+                        while (fit < word.Length && x + Measure(word[..(fit + 1)]) <= width) fit++;
+                        pieces.Add(new Piece(x, line, word[..fit], run.Color));
+                        word = word[fit..];
+                        ww = Measure(word);
+                        line++;
+                        x = 0;
+                    }
                     pieces.Add(new Piece(x, line, word, run.Color));
                     x += ww;
                     lineEmpty = false;

@@ -29,6 +29,14 @@ public sealed class GuiFont
 
     public bool IsBitmap => _texture != null;
 
+    /// <summary>
+    /// For a bitmap font (Windows-1252 glyphs only): the game's TrueType fnt_default, used for lines with
+    /// characters the bitmap can't draw (a translation's text, e.g. Chinese from lang/cn/data/ovr).
+    /// </summary>
+    GuiFont? _wide;
+
+    bool NeedsWide(string text) => _wide != null && !OpenWinter.Aurora.MixedText.Fits1252(text);
+
     static readonly System.Text.Encoding Cp1252 = CodePages();
 
     static System.Text.Encoding CodePages()
@@ -67,7 +75,12 @@ public sealed class GuiFont
         var txiBytes = res.Read(resref, ResType.Txi);
         var txi = txiBytes == null ? "" : System.Text.Encoding.ASCII.GetString(txiBytes);
         if (txi.Contains("upperleftcoords", StringComparison.OrdinalIgnoreCase) && assets.Texture(resref) is { } tex)
-            return Bitmap(name, tex, txi);
+        {
+            var bitmap = Bitmap(name, tex, txi);
+            if (TrueType(res, name, "fnt_default", Math.Max(10, (int)MathF.Round(bitmap.Height * 0.8f))) is { } wide
+                && wide._ttf!.HasChar('中')) bitmap._wide = wide;
+            return bitmap;
+        }
         return TrueType(res, name, resref, 14);
     }
 
@@ -158,6 +171,7 @@ public sealed class GuiFont
     public float Measure(string text)
     {
         if (string.IsNullOrEmpty(text)) return 0;
+        if (NeedsWide(text)) return _wide!.Measure(text);
         if (_ttf != null && _tracking >= 0) return text.Sum(c => _ttf.GetCharSize(c, _ttfSize).X + _tracking) - _tracking;
         if (_ttf != null) return _ttf.GetStringSize(text, HorizontalAlignment.Left, -1, _ttfSize).X;
         float x = 0;
@@ -173,6 +187,12 @@ public sealed class GuiFont
     public void Draw(CanvasItem ci, Vector2 at, string text, Color color)
     {
         if (string.IsNullOrEmpty(text)) return;
+        if (NeedsWide(text))
+        {
+            // Same baseline as the bitmap line.
+            _wide!.Draw(ci, at + new Vector2(0, Baseline - _wide.Baseline), text, color);
+            return;
+        }
         if (_ttf != null && _tracking >= 0)
         {
             float cx = at.X;
@@ -217,6 +237,14 @@ public sealed class GuiFont
                     line = word;
                 }
                 else line = attempt;
+                // Text without spaces (Chinese) breaks between characters.
+                while (line.Length > 1 && Measure(line) > width)
+                {
+                    int fit = 1;
+                    while (fit < line.Length && Measure(line[..(fit + 1)]) <= width) fit++;
+                    result.Add(line[..fit]);
+                    line = line[fit..];
+                }
             }
             result.Add(line);
         }

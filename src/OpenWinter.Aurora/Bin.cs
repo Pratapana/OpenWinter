@@ -4,14 +4,8 @@ namespace OpenWinter.Aurora;
 
 internal static class Bin
 {
-    /// <summary>Windows-1252 is the de-facto text encoding of Aurora data.</summary>
-    public static readonly Encoding Text = CreateText();
-
-    static Encoding CreateText()
-    {
-        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-        return Encoding.GetEncoding(1252);
-    }
+    /// <summary>Windows-1252 is the de-facto text encoding of Aurora data; UTF-8 runs (translations) are kept as UTF-8.</summary>
+    public static readonly Encoding Text = new MixedText();
 
     /// <summary>Reads a fixed-size NUL-padded field, lowercased-insensitive callers decide casing.</summary>
     public static string FixedString(ReadOnlySpan<byte> buf, int offset, int size)
