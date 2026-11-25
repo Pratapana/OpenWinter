@@ -127,6 +127,17 @@ public abstract partial class CgFlow : Control
 
     protected GuiButton? Btn(string tag) => Screen?.Get<GuiButton>(tag);
 
+    /// <summary>
+    /// The class screens' search box (beside Recommend): rows are found by their shown name or classes.2da label.
+    /// <paramref name="rowClass"/> maps each row to its class id.
+    /// </summary>
+    protected void AttachClassSearch(GuiPanel panel, CgList? list, IReadOnlyDictionary<Control, int> rowClass, Func<int, string> name)
+    {
+        if (list == null || Btn("RecommendButton") is not { } rec) return;
+        var table = Session.Content?.Resources.TwoDA("classes");
+        CgSearch.Attach(A, panel, rec, list, r => rowClass.TryGetValue(r, out int id) ? new[] { name(id), table?.Get(id, "Label") ?? "" } : Array.Empty<string>());
+    }
+
     /// <summary>Wires a layout button (no-op when the layout has none).</summary>
     protected void On(string tag, Action pressed)
     {

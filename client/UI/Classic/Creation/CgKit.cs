@@ -368,6 +368,8 @@ public partial class CgList : Control
     public GuiModelView Frame = null!;
     readonly Control _clip = new() { ClipContents = true, MouseFilter = MouseFilterEnum.Pass };
     readonly List<Control> _rows = new();
+    /// <summary>Every row added, shown or filtered out (<see cref="Filter"/>); <see cref="_rows"/> holds the shown ones.</summary>
+    readonly List<Control> _all = new();
     ClassicScrollBar _bar = null!;
     Vector2 _first;
     public float Pitch = 44;
@@ -401,8 +403,9 @@ public partial class CgList : Control
 
     public void Clear()
     {
-        foreach (var r in _rows) { _clip.RemoveChild(r); r.QueueFree(); }
+        foreach (var r in _all) { _clip.RemoveChild(r); r.QueueFree(); }
         _rows.Clear();
+        _all.Clear();
         _top = 0;
         Layout();
     }
@@ -410,10 +413,24 @@ public partial class CgList : Control
     /// <summary>Adds a row control (its model origin goes on the row's anchor: listitem, then one pitch down per row).</summary>
     public T Add<T>(T row) where T : Control
     {
+        _all.Add(row);
         _rows.Add(row);
         _clip.AddChild(row);
         Layout();
         return row;
+    }
+
+    /// <summary>Shows only the rows <paramref name="keep"/> accepts (all of them for null), from the top.</summary>
+    public void Filter(Func<Control, bool>? keep)
+    {
+        _rows.Clear();
+        foreach (var r in _all)
+        {
+            if (keep == null || keep(r)) _rows.Add(r);
+            else r.Visible = false;
+        }
+        _top = 0;
+        Layout();
     }
 
     public void ScrollTo(int top)
@@ -467,5 +484,37 @@ public partial class CgList : Control
             ScrollTo(_top + (w.ButtonIndex == MouseButton.WheelUp ? -3 : 3));
             AcceptEvent();
         }
+    }
+}
+
+/// <summary>
+/// A search box for a long CgList (the class screens: PRC and translated class tables run to hundreds of rows), set in
+/// the free space to the right of <paramref name="beside"/> up to the list's right edge. Not part of the original
+/// interface. Typing filters the rows with <see cref="OpenWinter.Client.Gameplay.ListSearch"/>.
+/// </summary>
+public static class CgSearch
+{
+    public static LineEdit Attach(ClassicAssets a, Control panel, Control beside, CgList list, Func<Control, string[]> keys)
+    {
+        var b = beside.GetRect();
+        float x = b.End.X + 6, right = list.Position.X + list.Size.X;
+        var edit = new LineEdit
+        {
+            Position = new Vector2(x, b.Position.Y + 2), Size = new Vector2(Math.Max(60, right - x), b.Size.Y - 4),
+            PlaceholderText = "搜索 / Search", ClearButtonEnabled = true, ContextMenuEnabled = false, CaretBlink = true,
+            Name = "ClassSearch",
+        };
+        var font = ClassicText.For(a, ClassicText.NameFont, 16);
+        edit.AddThemeFontOverride("font", font.Font);
+        edit.AddThemeFontSizeOverride("font_size", font.Size);
+        edit.AddThemeColorOverride("font_color", Colors.White);
+        edit.AddThemeColorOverride("font_placeholder_color", new Color(1, 1, 1, 0.45f));
+        edit.AddThemeColorOverride("caret_color", Colors.White);
+        var box = new StyleBoxFlat { BgColor = new Color(0, 0, 0, 0.85f), BorderColor = new Color(0.62f, 0.5f, 0.28f), ContentMarginLeft = 6, ContentMarginRight = 4 };
+        box.SetBorderWidthAll(1);
+        foreach (var style in new[] { "normal", "focus" }) edit.AddThemeStyleboxOverride(style, box);
+        edit.TextChanged += q => list.Filter(string.IsNullOrWhiteSpace(q) ? null : r => OpenWinter.Client.Gameplay.ListSearch.Matches(q, keys(r)));
+        panel.AddChild(edit);
+        return edit;
     }
 }

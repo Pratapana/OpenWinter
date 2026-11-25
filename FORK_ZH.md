@@ -10,6 +10,7 @@
 | Text: read translated (UTF-8) Aurora strings… | 字符串由「只认 Windows-1252」改为「UTF-8 序列按 UTF-8，其余按 Windows-1252」；读 `lang/<语言>/data/ovr` 的翻译字体；经典界面的位图字体遇到中文改用 `fnt_default`；中文无空格时逐字换行；现代界面加系统中文后备字体 |
 | Saves: keep class and package row ids above 255 | 职业 / 套组编号超过 255 时存档不再被截断（≤255 仍写 BYTE，与原版文件一致） |
 | Config: folders a local.json leaves out are found as without one | `config\local.json` 只写 `language` 时，游戏与用户文件夹仍自动寻找 |
+| Class screens: search box | 建角与升级的职业列表旁加搜索框，按中文名或 classes.2da 的 Label 即时筛选（多个关键字须全部命中，忽略大小写、空格、下划线、间隔号） |
 
 已在游戏里实测：中文菜单、建角、职业说明、中文角色名与存档名；第 256 号职业的角色建角、存档、关闭程序后读档都正确。
 

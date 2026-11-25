@@ -208,6 +208,7 @@ public partial class ClassicLevelUp : CgFlow
         bool Available(int cls) => rows.Any(r => r.Id == cls && r.Available);
         var list = CgList.Attach(p, "ClassListBox");
         var buttons = new Dictionary<int, CgButton>();
+        var rowClass = new Dictionary<Control, int>();
         void Select(int cls)
         {
             selected = cls;
@@ -223,6 +224,7 @@ public partial class ClassicLevelUp : CgFlow
             row.Greyed = !available;
             row.Pressed += () => Select(cls);
             buttons[id] = row;
+            rowClass[row] = id;
             list?.Add(row);
         }
         // Recommended keeps the class of the last level (l21).
@@ -239,6 +241,7 @@ public partial class ClassicLevelUp : CgFlow
         Select(selected);
         // The list opens with the selected class on its fifth row (l00: Wizard under Paladin, Ranger, Rogue, Sorcerer).
         list?.ScrollTo(Math.Max(0, rows.FindIndex(r => r.Id == selected) - 4));
+        AttachClassSearch(p, list, rowClass, id => Model.ClassName(id));
     }
 
     // ------------------------------------------------------------------ steps and summary

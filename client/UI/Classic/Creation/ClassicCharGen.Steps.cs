@@ -145,6 +145,7 @@ public partial class ClassicCharGen
         bool Available(int cls) => rows.Any(r => r.Class.Id == cls && r.Available);
         var list = CgList.Attach(p, "ClassListBox");
         var buttons = new Dictionary<int, CgButton>();
+        var rowClass = new Dictionary<Control, int>();
         void Select(int cls, bool describe)
         {
             selected = cls;
@@ -160,6 +161,7 @@ public partial class ClassicCharGen
             row.Greyed = !available;
             row.Pressed += () => Select(id, true);
             buttons[id] = row;
+            rowClass[row] = id;
             list?.Add(row);
         }
         // Recommended: the race's favoured class when it has one (inferred; the original's button was not captured).
@@ -179,6 +181,7 @@ public partial class ClassicCharGen
         if (!Model.Recommended && Btn("RecommendButton") is { } rec) rec.Visible = false;
         Select(selected, false);
         list?.Reveal(rows.FindIndex(r => r.Class.Id == selected));
+        AttachClassSearch(p, list, rowClass, id => Model.Classes.GetValueOrDefault(id)?.Name ?? "");
     }
 
 
