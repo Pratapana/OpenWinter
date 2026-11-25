@@ -1,0 +1,36 @@
+﻿# OpenWinter-ZH：用上游同版本的发行包，换上本分支编译的 .NET 组件，做出中文版。
+# 用法（在仓库根目录）：
+#   powershell -File build\zh\make-release.ps1 -Upstream <上游 OpenWinter-x.y.z-windows-x64.zip> -Out <输出文件夹>
+# 需要 .NET 10 SDK（dotnet 在 PATH 上，或用 -Dotnet 指定）。
+param(
+  [Parameter(Mandatory)][string]$Upstream,
+  [Parameter(Mandatory)][string]$Out,
+  [string]$Dotnet = "dotnet",
+  [string]$GameRoot = "",
+  [string]$UserRoot = ""
+)
+$ErrorActionPreference = "Stop"
+$root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+
+& $Dotnet build (Join-Path $root "client\OpenWinter.Client.csproj") -c ExportRelease --nologo -v q
+if ($LASTEXITCODE -ne 0) { throw "build failed" }
+
+if (Test-Path -LiteralPath $Out) { throw "$Out already exists" }
+Expand-Archive -LiteralPath $Upstream -DestinationPath $Out
+$app = Join-Path $Out "OpenWinter"
+$data = Get-ChildItem -LiteralPath $app -Directory -Filter "data_OpenWinter.Client_*" | Select-Object -First 1
+if (-not $data) { throw "upstream zip has no data_OpenWinter.Client_* folder" }
+
+Copy-Item (Join-Path $root "client\.godot\mono\temp\bin\ExportRelease\OpenWinter.Client.dll") $data.FullName -Force
+foreach ($p in "Aurora", "Content", "Net", "Game", "Net.Nwn") {
+  Copy-Item (Join-Path $root "src\OpenWinter.$p\bin\ExportRelease\net10.0\OpenWinter.$p.dll") $data.FullName -Force
+}
+
+# 语言设为 cn：读 lang\cn\data 的 dialog.tlk 与 ovr 里的中文字体。路径留空则由 OpenWinter 自动寻找。
+$cfg = [ordered]@{ language = "cn" }
+if ($GameRoot) { $cfg.gameRoot = $GameRoot }
+if ($UserRoot) { $cfg.userRoot = $UserRoot }
+New-Item -ItemType Directory -Force (Join-Path $app "config") | Out-Null
+$json = $cfg | ConvertTo-Json
+[System.IO.File]::WriteAllText((Join-Path $app "config\local.json"), $json, (New-Object System.Text.UTF8Encoding($false)))
+Write-Host "done: $app"

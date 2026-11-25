@@ -1,0 +1,41 @@
+# OpenWinter-ZH
+
+[OpenWinter](https://github.com/Ambitosis/OpenWinter) 的中文分叉，目标是让简体中文汉化与扩充版 PRC 内容在 OpenWinter 上完整运作。
+授权与上游相同：GPL-3.0（见 `LICENSE`）。分发本分叉的二进制时必须同时提供源代码。
+
+## 与上游的差异（`zh` 分支）
+
+| 提交 | 内容 |
+|---|---|
+| Text: read translated (UTF-8) Aurora strings… | 字符串由「只认 Windows-1252」改为「UTF-8 序列按 UTF-8，其余按 Windows-1252」；读 `lang/<语言>/data/ovr` 的翻译字体；经典界面的位图字体遇到中文改用 `fnt_default`；中文无空格时逐字换行；现代界面加系统中文后备字体 |
+| Saves: keep class and package row ids above 255 | 职业 / 套组编号超过 255 时存档不再被截断（≤255 仍写 BYTE，与原版文件一致） |
+| Config: folders a local.json leaves out are found as without one | `config\local.json` 只写 `language` 时，游戏与用户文件夹仍自动寻找 |
+
+已在游戏里实测：中文菜单、建角、职业说明、中文角色名与存档名；第 256 号职业的角色建角、存档、关闭程序后读档都正确。
+
+## 规则
+
+- **只写自己的代码**：不要把从原版 `nwmain.exe` 反汇编 / 反编译得到的任何内容（地址、偏移、内部名称、代码）放进这个仓库。
+  上游的开发方式是净室（clean-room），保持这一点，我们的修改才有机会合回上游，也避免法律风险。
+- 每个修改都要有测试（`tests/OpenWinter.Tests`），且不能让原版英文数据的读写结果改变。
+- 上游更新时：`git fetch upstream`，把 `zh` 分支 rebase 到新的版本标签上，跑完整测试再发布。
+
+## 编译与打包
+
+需要 .NET 10 SDK。不需要 Godot：只重新编译 .NET 组件，套在上游同版本的发行包上。
+
+```powershell
+dotnet test tests\OpenWinter.Tests
+powershell -File build\zh\make-release.ps1 -Upstream OpenWinter-0.2.0-windows-x64.zip -Out out\OpenWinter-ZH-0.2.0
+```
+
+产物是 `out\OpenWinter-ZH-0.2.0\OpenWinter\`，其中 `config\local.json` 设好 `language: cn`。
+玩家需要先装好「无冬之夜 EE 简体汉化完整版」（提供中文 `dialog.tlk` 与 `lang\cn\data\ovr` 的中文字体）。
+
+存档和新角色写在程序旁的 `userdata\`，不会改动 `文档\Neverwinter Nights`。
+
+## 已知问题
+
+- 阵营名称等少数界面文字是 OpenWinter 写死的英文，还没接到 tlk。
+- 升级选新职业、对话、任务日志、头顶气泡尚未完整实测。
+- 修改了界面资源（场景、图片）时，需要用 Godot 4.7 .NET 版重新导出 `.pck`，上面的打包方式不够用。
