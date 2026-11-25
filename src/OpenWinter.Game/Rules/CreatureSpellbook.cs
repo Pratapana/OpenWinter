@@ -61,6 +61,56 @@ public static partial class CreatureRules
         return lvl;
     }
 
+    /// <summary>classes.2da rows from here exist only in this engine (the original stops at 255), so no module script knows them.</summary>
+    const int FirstNewClassRow = 256;
+
+    /// <summary>The part of <see cref="CasterLevel"/> for a class that comes from classes past row 255.</summary>
+    public static int NewClassCasterLevels(World w, Creature c, int cls)
+    {
+        if (ClassIndex(c, cls) < 0 || !IsSpellCaster(w, cls)) return 0;
+        var classes = w.Resources.TwoDA("classes");
+        bool arcane = classes.GetInt(cls, "Arcane") != 0;
+        var first = c.Classes.FirstOrDefault(x => IsSpellCaster(w, x.Class) && (classes.GetInt(x.Class, "Arcane") != 0) == arcane);
+        if (first == null || first.Class != cls) return 0;
+        int lvl = 0;
+        foreach (var other in c.Classes.Where(x => x.Class >= FirstNewClassRow))
+        {
+            int mod = classes.GetInt(other.Class, arcane ? "ArcSpellLvlMod" : "DivSpellLvlMod");
+            if (mod > 0) lvl += (other.Level + mod - 1) / mod;
+        }
+        return lvl;
+    }
+
+    /// <summary>
+    /// PRC works out caster levels from class lists written into its scripts, which can't name a class past row 255.
+    /// While a spell cast as <paramref name="cls"/> runs its script, the levels such classes add go into the local
+    /// PRC leaves to builders (PRC_CASTERLEVEL_ADJUSTMENT), on top of the module's own value; disposing takes them out.
+    /// ponytail: only the impact script itself sees it; later reads (delayed commands, area heartbeats) would need the
+    /// value kept with the spell.
+    /// </summary>
+    public static IDisposable? PrcCasterLevelAdjustment(World w, GameObject caster, int cls)
+    {
+        if (caster is not Creature c) return null;
+        int extra = NewClassCasterLevels(w, c, cls);
+        return extra > 0 ? new LocalAddition(c, "PRC_CASTERLEVEL_ADJUSTMENT", extra) : null;
+    }
+
+    sealed class LocalAddition : IDisposable
+    {
+        readonly Creature _c; readonly string _name; readonly int _amount; readonly bool _had;
+        public LocalAddition(Creature c, string name, int amount)
+        {
+            (_c, _name, _amount) = (c, name, amount);
+            _had = c.Locals.Ints.TryGetValue(name, out int now);
+            c.Locals.Ints[name] = now + amount;
+        }
+        public void Dispose()
+        {
+            int left = _c.Locals.Ints.GetValueOrDefault(_name) - _amount;
+            if (_had || left != 0) _c.Locals.Ints[_name] = left; else _c.Locals.Ints.Remove(_name);
+        }
+    }
+
     /// <summary>Spell slots per day at a spell level: spell gain table + bonus spells from the casting ability + item bonus slots.</summary>
     public static int SpellSlots(World w, Creature c, int cls, int level)
     {

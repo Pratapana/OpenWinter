@@ -46,6 +46,7 @@ public sealed class SpellSystem : IWorldSystem
         var ctx = new EventContext().Set("SpellId", info.SpellId).Set("CasterLevel", info.CasterLevel);
         if (info.FeatId >= 0) ctx.Set("SpellFeat", info.FeatId);
         if (info.CastItem != GameObject.InvalidId) ctx.Set("SpellCastItem", info.CastItem);
+        using var prc = info.CastItem == GameObject.InvalidId ? Rules.CreatureRules.PrcCasterLevelAdjustment(_world, caster, info.ClassType) : null;
         _world.Scripts.Run(script, caster.Id, ctx);
     }
 
