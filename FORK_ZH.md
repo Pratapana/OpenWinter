@@ -20,6 +20,7 @@
 | Rules: a class may use the default package it borrows | PRC 有 23 个基础职业（武士、灵能者等）没有自己的套组，`classes.2da` 指向别的职业的套组，原本会被建角检查拒绝；现在接受职业表指定的默认套组，套组画面也会列出它（建角画面尚未进游戏实测） |
 | Spells: PRC caster level for classes past 255 | PRC8 脚本按写死的职业名单算施法者等级，认不得第 256 列以后的职业；法术脚本执行期间把这些职业的加级加进 `PRC_CASTERLEVEL_ADJUSTMENT`，跑完扣回（物品、天生能力、作弊施放不加；延迟指令与范围效果心跳看不到） |
 | Modern UI: class search and source tags | 现代界面建角与升级的职业步骤加搜寻框（中文名、拼音首字母、classes.2da Label、来源标签），升级另有「只看可选」；卡片左上角标来源：PRC8（模组带 PRC8 且非原版职业、列号 ≤255）、ZH（列号 ≥256，本分叉新增，暂定代号）、怪物等级（生物类型职业 11–19、21–26 与 PRC8 的植物） |
+| Modern UI: movable interface | 现代界面的视窗拖标题列时吸附到萤幕边缘、中线与其他视窗／HUD（按住 Shift 不吸附）并记住位置；游戏选单「调整界面位置」可拖动 HUD 六块（头像与队伍、目标与提示、右上区域、快捷列、功能按钮、聊天），「全部还原」回预设。存在 user://ui-layout.json。经典界面与模组的 NUI 视窗不在内 |
 | Modern UI: room for PRC content | 种族步骤加搜寻；专长步骤「自动获得」超过 8 个时限高可滚动；选职业时收起 3D 预览、选种族时缩小；说明栏加「展开说明」按钮；职业数值改为两行中文 |
 | Spells: one animation for PRC spellbook casts | 卷宗等 PRC 法术书从快捷盘施法时，原本动画播两次、队列出现两项（第一步引导并扣法术位，脚本再下一道作弊施法放出真正的法术）；现在脚本名为 `prc_*_sp_gen` 下的作弊施法一律瞬发，也不显示在画面队列上。这是针对 PRC 的特例，原版游戏的实际表现未比对（尚未实机看画面） |
 | UI: swap the content of a NUI window's root group | `NuiSetGroupLayout` 找不到窗口最外层的元件，指向它时没有任何反应；PRC8 法术书换内容的群组正是最外层（无界面探针修改前后已确认；尚未实机看法术书） |

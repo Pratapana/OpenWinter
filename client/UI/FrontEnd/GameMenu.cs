@@ -91,6 +91,7 @@ public partial class GameMenu : Control
         _load = MenuEntry.Create("Load Game", null, () => Then(LoadGame), 22);
         _rows.AddChild(_load);
         _rows.AddChild(MenuEntry.Create("Options", null, () => Options?.Invoke(), 22));
+        _rows.AddChild(MenuEntry.Create("调整界面位置", null, () => Then(() => UiLayout.Arrange?.Invoke()), 22));
         _rows.AddChild(MenuEntry.Create("Exit to Main Menu", null, ConfirmExit, 22));
         _rows.AddChild(MenuEntry.Create("Quit to Desktop", null, ConfirmQuit, 22));
         column.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
