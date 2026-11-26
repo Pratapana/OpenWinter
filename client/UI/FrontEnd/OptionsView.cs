@@ -12,7 +12,7 @@ namespace OpenWinter.Client.UI.FrontEnd;
 /// </summary>
 public partial class OptionsView : VBoxContainer
 {
-    public enum Page { Graphics, Audio, Controls, Interface, Gameplay, Credits }
+    public enum Page { Graphics, Audio, Controls, Interface, Gameplay, Updates, Credits }
 
     /// <summary>Called when the view wants to be closed (after keep / discard was settled).</summary>
     public Action? Done;
@@ -31,7 +31,7 @@ public partial class OptionsView : VBoxContainer
     static readonly (Page Page, string Label, string Icon)[] Pages =
     {
         (Page.Graphics, "Graphics", "display"), (Page.Audio, "Audio", "sound"), (Page.Controls, "Controls", "keyboard"),
-        (Page.Interface, "Interface", "eye"), (Page.Gameplay, "Gameplay", "dice"), (Page.Credits, "Credits", "book"),
+        (Page.Interface, "Interface", "eye"), (Page.Gameplay, "Gameplay", "dice"), (Page.Updates, "Updates", "levelup"), (Page.Credits, "Credits", "book"),
     };
 
     public override void _Ready()
@@ -138,7 +138,7 @@ public partial class OptionsView : VBoxContainer
     {
         int scroll = _scroll.ScrollVertical;
         FrontEndUi.Clear(_content);
-        _reset.Visible = _page != Page.Credits;
+        _reset.Visible = _page is not (Page.Updates or Page.Credits);
         switch (_page)
         {
             case Page.Graphics: BuildGraphics(); break;
@@ -146,6 +146,7 @@ public partial class OptionsView : VBoxContainer
             case Page.Controls: BuildControls(); break;
             case Page.Interface: BuildInterface(); break;
             case Page.Gameplay: BuildGameplay(); break;
+            case Page.Updates: BuildUpdates(); break;
             case Page.Credits: _content.AddChild(new CreditsView { CustomMinimumSize = new Vector2(0, 520) }); break;
         }
         if (keepScroll) Callable.From(() => _scroll.ScrollVertical = scroll).CallDeferred();
@@ -423,7 +424,6 @@ public partial class OptionsView : VBoxContainer
     void BuildInterface()
     {
         var i = _work.Interface;
-        BuildUpdates();
         Section("Layout");
         Choice("Interface style", "Classic is the original game's interface, drawn from its own art; Modern is OpenWinter's redesigned one. Takes effect from the next menu or game.",
             new List<(string, string)> { ("classic", "Classic"), ("modern", "Modern") }, i.Style, v => i.Style = v);
@@ -474,7 +474,7 @@ public partial class OptionsView : VBoxContainer
         {
             if (found is not { } asset) return;
             string target = OpenWinter.Content.ForkUpdate.TargetFolder(ProgramFolder(), asset.Tag);
-            Dialogs.Confirm(this, "Update now?",
+            Dialogs.Confirm(ScreenLayer(), "Update now?",
                 UiLanguage.F("Download {0:0} MB from GitHub and install {1} to:\n{2}\n\nSaves and settings are copied there, then the new version starts. This version is kept. Progress you haven't saved is lost.",
                     asset.Size / 1048576.0, asset.Tag, target),
                 "Download and install", () => DownloadAndInstall(asset, status, check, install, open));
@@ -511,6 +511,14 @@ public partial class OptionsView : VBoxContainer
         });
         row.AddChild(check);
         _content.AddChild(row);
+    }
+
+    /// <summary>Where a dialog fills the screen and draws over this view: its canvas layer, else the window.</summary>
+    Node ScreenLayer()
+    {
+        for (Node? n = GetParent(); n != null; n = n.GetParent())
+            if (n is CanvasLayer layer) return layer;
+        return GetTree().Root;
     }
 
     static string ProgramFolder() => System.IO.Path.GetFullPath(System.IO.Path.GetDirectoryName(OS.GetExecutablePath())!);

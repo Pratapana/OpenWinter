@@ -282,6 +282,9 @@ public partial class Main
             view.Show(OptionsView.Page.Gameplay);
             await Wait(0.5);
             await Shot(dir, "48_options_gameplay");
+            view.Show(OptionsView.Page.Updates);
+            await Wait(0.5);
+            await Shot(dir, "48b_options_updates");
             view.Show(OptionsView.Page.Credits);
             await Wait(0.5);
             await Shot(dir, "49_options_credits");

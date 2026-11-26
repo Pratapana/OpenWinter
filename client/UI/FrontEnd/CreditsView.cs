@@ -24,6 +24,9 @@ public partial class CreditsView : ScrollContainer
         col.AddChild(Block("OpenWinter",
             "An open-source reimplementation of the Aurora engine that runs original Neverwinter Nights modules and persistent worlds. " +
             "Built with Godot and .NET."));
+        col.AddChild(Ui.Section("Chinese community maintainers"));
+        col.AddChild(Ui.Text("飛天小古　　拳白　　壹贰叁肆", Ui.TextStyle.Strong, null, Palette.FontLarge));
+
         col.AddChild(Block("Neverwinter Nights",
             "Neverwinter Nights is a trademark of Wizards of the Coast. All game content shown (models, textures, music, text, modules) is read at runtime " +
             "from your own installation and is not part of this program. This engine is not affiliated with or endorsed by Beamdog, BioWare or Wizards of the Coast."));
