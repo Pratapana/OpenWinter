@@ -196,9 +196,9 @@ public partial class ClassicCharacterSheet : ClassicWindow
         else FillList(d, _tab == 1 ? "skills" : "feats");
     }
 
-    /// <summary>One class a line, as the original shows up to three; more (MULTICLASS_LIMIT) share lines two by two to fit the box.</summary>
+    /// <summary>One class a line up to two; more (MULTICLASS_LIMIT) share lines two by two: a third own line crowds the abilities.</summary>
     internal static IEnumerable<string> ClassLines(IReadOnlyList<string> classes) =>
-        classes.Count <= 3 ? classes : classes.Chunk(2).Select(pair => string.Join(" / ", pair));
+        classes.Count <= 2 ? classes : classes.Chunk(2).Select(pair => string.Join(" / ", pair));
 
     void FillCharacter(JsonElement d)
     {
