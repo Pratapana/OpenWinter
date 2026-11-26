@@ -566,11 +566,17 @@ public partial class CharGenWindow : UiTheme.Window
 
     public IReadOnlyList<(int Id, string ResRef)> Portraits => _portraits;
 
+    readonly ClassCards _classCards = new();
+
     void RenderClass()
     {
         var m = _model!;
         var (scroll, grid) = WizardFrame.CardGrid(2);
-        _f.Content.AddChild(scroll);
+        var column = Ui.VBox(8);
+        column.SizeFlagsVertical = SizeFlags.ExpandFill;
+        column.AddChild(_classCards.Header(canHide: false));
+        column.AddChild(scroll);
+        _f.Content.AddChild(column);
         foreach (var c in m.Classes.Values.Where(c => c.Bool("player") && !c.Bool("prestige")).OrderBy(c => c.Name))
         {
             var card = SelectCard.Create(c.Name, $"d{c.Int("hitDie")} hit die  ·  {c.Int("skillPoints")} + INT skill points", ChargenModel.Icon(Session.Content, c.Icon), 38);
@@ -581,8 +587,10 @@ public partial class CharGenWindow : UiTheme.Window
             int id = c.Id;
             card.Pressed += () => SetClass(id);
             card.DoubleClicked += () => { SetClass(id); Go(+1); };
+            _classCards.Add(card, c, c.Name);
             grid.AddChild(card);
         }
+        _classCards.Apply();
         if (m.Classes.TryGetValue(_n.Level.Class, out var sel)) ShowClass(sel);
     }
 

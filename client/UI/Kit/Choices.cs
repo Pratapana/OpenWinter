@@ -80,6 +80,22 @@ public partial class SelectCard : TipPanel
         return c;
     }
 
+    /// <summary>A small tag over the card's top-left corner (where a class comes from).</summary>
+    public void CornerTag(string text, Color colour)
+    {
+        var tag = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ShrinkBegin, SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        tag.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0.05f, 0.05f, 0.07f, 0.92f), 3, colour, 1, 0));
+        var label = Ui.Text($" {text} ", Ui.TextStyle.Small, colour, Palette.FontSmall - 3);
+        label.MouseFilter = MouseFilterEnum.Ignore;
+        tag.AddChild(label);
+        // A panel lays its children over each other inside the padding: pull the tag out to the corner.
+        var holder = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
+        holder.AddThemeConstantOverride("margin_left", 6 - _pad);
+        holder.AddThemeConstantOverride("margin_top", 3 - _pad);
+        holder.AddChild(tag);
+        AddChild(holder);
+    }
+
     int _pad = 12;
 
     void Restyle()
