@@ -182,7 +182,7 @@ static class ObjectFunctions
 
     // Area iteration keeps one cursor per area, like the original: a position in the area's object
     // list, so GetNext with another filter carries on from wherever GetFirst stopped.
-    static readonly Dictionary<(ScriptHost, uint), (List<GameObject> List, int Index)> _areaCursors = new();
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ScriptHost, Dictionary<uint, (List<GameObject> List, int Index)>> _areaCursors = new();
 
     static object? AreaStep(Call c, bool first)
     {
@@ -192,18 +192,18 @@ static class ObjectFunctions
         List<GameObject> list;
         int i;
         if (first) { list = AreaOrder(area); i = 0; }
-        else if (_areaCursors.TryGetValue((c.Host, area.Id), out var cur)) { list = cur.List; i = cur.Index + 1; }
+        else if (_areaCursors.GetValue(c.Host, _ => new()).TryGetValue(area.Id, out var cur)) { list = cur.List; i = cur.Index + 1; }
         else return GameObject.InvalidId;
         // Area iteration never returns sound objects, even for OBJECT_TYPE_ALL (audio_scripts).
         while (i < list.Count && (list[i].IsDestroyed || list[i] is Sound || !Matches(list[i], filter))) i++;
-        _areaCursors[(c.Host, area.Id)] = (list, i);
+        _areaCursors.GetValue(c.Host, _ => new())[area.Id] = (list, i);
         return i < list.Count ? list[i].Id : GameObject.InvalidId;
     }
     [NwFunc("GetFirstObjectInArea")] static object? FirstInArea(Call c) => AreaStep(c, true);
     [NwFunc("GetNextObjectInArea")] static object? NextInArea(Call c) => AreaStep(c, false);
 
     // Shape iteration (spheres, cubes, cones, cylinders) keeps one cursor per script.
-    static readonly Dictionary<ScriptThread, (List<uint> List, int Index)> _shapeCursors = new();
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ScriptThread, System.Runtime.CompilerServices.StrongBox<(List<uint> List, int Index)>> _shapeCursors = new();
 
     [NwFunc("GetFirstObjectInShape")]
     static object? FirstInShape(Call c)
@@ -217,7 +217,7 @@ static class ObjectFunctions
         if (area != null && test != null)
             foreach (var o in AreaOrder(area))
                 if (Matches(o, filter) && test(o.Position)) list.Add(o.Id);
-        _shapeCursors[c.Thread] = (list, 0);
+        _shapeCursors.GetValue(c.Thread, _ => new()).Value = (list, 0);
         return list.Count > 0 ? list[0] : GameObject.InvalidId;
     }
     /// <summary>
@@ -287,9 +287,10 @@ static class ObjectFunctions
     [NwFunc("GetNextObjectInShape")]
     static object? NextInShape(Call c)
     {
-        if (!_shapeCursors.TryGetValue(c.Thread, out var cur)) return GameObject.InvalidId;
+        if (!_shapeCursors.TryGetValue(c.Thread, out var box)) return GameObject.InvalidId;
+        var cur = box.Value;
         int i = cur.Index + 1;
-        _shapeCursors[c.Thread] = (cur.List, i);
+        box.Value = (cur.List, i);
         return i < cur.List.Count ? cur.List[i] : GameObject.InvalidId;
     }
 
@@ -297,18 +298,17 @@ static class ObjectFunctions
     static object? FirstPC(Call c)
     {
         var pcs = Pcs(c);
-        _pcCursor[c.Host] = 0;
+        _pcCursor.GetValue(c.Host, _ => new()).Value = 0;
         return pcs.Count > 0 ? pcs[0].Id : GameObject.InvalidId;
     }
     [NwFunc("GetNextPC")]
     static object? NextPC(Call c)
     {
         var pcs = Pcs(c);
-        int i = _pcCursor.GetValueOrDefault(c.Host) + 1;
-        _pcCursor[c.Host] = i;
+        int i = ++_pcCursor.GetValue(c.Host, _ => new()).Value;
         return i < pcs.Count ? pcs[i].Id : GameObject.InvalidId;
     }
-    static readonly Dictionary<ScriptHost, int> _pcCursor = new();
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ScriptHost, System.Runtime.CompilerServices.StrongBox<int>> _pcCursor = new();
     static List<Creature> Pcs(Call c) => Players.FamiliarPossession.Players(c.World).ToList();
 
     [NwFunc("GetIsPC")] static object? IsPC(Call c) => c.Obj<Creature>(0)?.IsPC == true ? 1 : 0;

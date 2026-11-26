@@ -67,19 +67,20 @@ static class AreaFunctions
 
     // ---- area iteration and instancing ----
 
-    static readonly Dictionary<ScriptHost, int> _areaCursor = new();
+    // Weak keys here and in ObjectFunctions: a plain static dictionary would keep every world a script ran in alive.
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ScriptHost, System.Runtime.CompilerServices.StrongBox<int>> _areaCursor = new();
 
     [NwFunc("GetFirstArea")]
     static object? FirstArea(Call c)
     {
-        _areaCursor[c.Host] = 0;
+        _areaCursor.GetValue(c.Host, _ => new()).Value = 0;
         return c.World.Areas.Count > 0 ? c.World.Areas[0].Id : GameObject.InvalidId;
     }
     [NwFunc("GetNextArea")]
     static object? NextArea(Call c)
     {
-        if (!_areaCursor.TryGetValue(c.Host, out int i) || i >= c.World.Areas.Count) return GameObject.InvalidId;
-        _areaCursor[c.Host] = ++i;
+        if (!_areaCursor.TryGetValue(c.Host, out var cursor) || cursor.Value >= c.World.Areas.Count) return GameObject.InvalidId;
+        int i = ++cursor.Value;
         return i < c.World.Areas.Count ? c.World.Areas[i].Id : GameObject.InvalidId;
     }
 
