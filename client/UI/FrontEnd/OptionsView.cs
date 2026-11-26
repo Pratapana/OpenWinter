@@ -423,6 +423,7 @@ public partial class OptionsView : VBoxContainer
     void BuildInterface()
     {
         var i = _work.Interface;
+        BuildUpdates();
         Section("Layout");
         Choice("Interface style", "Classic is the original game's interface, drawn from its own art; Modern is OpenWinter's redesigned one. Takes effect from the next menu or game.",
             new List<(string, string)> { ("classic", "Classic"), ("modern", "Modern") }, i.Style, v => i.Style = v);
@@ -448,6 +449,52 @@ public partial class OptionsView : VBoxContainer
         Slider("Chat text size", null, i.ChatFontSize, 11, 24, 1, v => $"{v:0} px", v => i.ChatFontSize = (int)v);
         Toggle("High-resolution font", "Use the original serif face for classic chat, conversations and creature labels. Takes effect in the next game.", i.HighResolutionFont, v => i.HighResolutionFont = v);
         Slider("Overhead text size", "What creatures say and floating text over them.", i.OverheadTextSize, 11, 30, 1, v => $"{v:0} px", v => i.OverheadTextSize = (int)v);
+    }
+
+    /// <summary>
+    /// Asks GitHub for this fork's latest release, only when the button is pressed. It downloads nothing: a newer
+    /// release gets a button that opens the download page in the browser.
+    /// </summary>
+    void BuildUpdates()
+    {
+        Section("Updates");
+        var row = Ui.HBox(12);
+        var status = Ui.Text(UiLanguage.F("Current version: {0}", OpenWinter.Content.ForkRelease.Current), Ui.TextStyle.Secondary);
+        status.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        status.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        status.CustomMinimumSize = new Vector2(240, 0);
+        row.AddChild(status);
+        var open = Ui.Primary("Open download page", () => OS.ShellOpen(OpenWinter.Content.ForkRelease.DownloadPage));
+        open.Visible = false;
+        row.AddChild(open);
+        Button check = null!;
+        check = Ui.Button("Check for updates", async () =>
+        {
+            check.Disabled = true;
+            open.Visible = false;
+            status.Text = "Checking…";
+            string? latest = null;
+            try
+            {
+                using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 1 << 20 };
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("OpenWinter-ZH");
+                latest = OpenWinter.Content.ForkRelease.TagOf(await http.GetStringAsync(OpenWinter.Content.ForkRelease.LatestApi));
+            }
+            catch (Exception e) when (e is System.Net.Http.HttpRequestException or System.Threading.Tasks.TaskCanceledException)
+            {
+                GD.Print("[update] check failed: " + e.Message);
+            }
+            if (!IsInstanceValid(status)) return; // the page was rebuilt while we waited
+            check.Disabled = false;
+            bool newer = latest != null && OpenWinter.Content.ForkRelease.IsNewer(latest, OpenWinter.Content.ForkRelease.Current);
+            open.Visible = newer;
+            status.Text = latest == null ? "Could not check for updates. Try again later."
+                : newer ? UiLanguage.F("New version available: {0}. Saves are in the userdata folder beside the program: copy it into the new version.", latest)
+                : UiLanguage.F("You have the latest version ({0}).", OpenWinter.Content.ForkRelease.Current);
+        });
+        row.AddChild(check);
+        _content.AddChild(row);
     }
 
     /// <summary>What each difficulty changes (measured on the original: docs/DIFFICULTY.md).</summary>
