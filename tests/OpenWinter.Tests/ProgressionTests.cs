@@ -556,6 +556,18 @@ public class ProgressionTests
     }
 
     [DataFact]
+    public void ChargenDataFlagsStockAndCastingClasses()
+    {
+        var w = NewWorld();
+        using var doc = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(ChargenData.Static(w)));
+        var classes = doc.RootElement.GetProperty("classes").EnumerateArray().ToDictionary(c => c.GetProperty("id").GetInt32());
+        Assert.True(classes[4].GetProperty("stock").GetBoolean());       // fighter
+        Assert.False(classes[4].GetProperty("casting").GetBoolean());
+        Assert.True(classes[10].GetProperty("casting").GetBoolean());    // wizard
+        Assert.True(classes[2].GetProperty("casting").GetBoolean());     // cleric
+    }
+
+    [DataFact]
     public void ChargenDataGivesFamiliarAndCompanionAppearances()
     {
         var w = NewWorld();

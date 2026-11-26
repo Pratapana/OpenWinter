@@ -292,7 +292,7 @@ public partial class LevelUpWindow : UiTheme.Window
         var (scroll, grid) = WizardFrame.CardGrid(2);
         var column = Ui.VBox(8);
         column.SizeFlagsVertical = SizeFlags.ExpandFill;
-        column.AddChild(_classCards.Header(canHide: true));
+        column.AddChild(_classCards.Header(canHide: true, filters: true));
         column.AddChild(scroll);
         _f.Content.AddChild(column);
         bool newHeader = false;

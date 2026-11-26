@@ -74,6 +74,9 @@ public static class ChargenData
                 player = ProgressionRules.IsPlayerClass(w, c),
                 prestige = ProgressionRules.IsPrestige(w, c),
                 caster = CreatureRules.IsSpellCaster(w, c),
+                stock = ProgressionRules.IsStockClassRow(c),
+                // Gives spells: a casting class, or a prestige class whose levels add to a caster level (ArcSpellLvlMod / DivSpellLvlMod). For the list filter.
+                casting = CreatureRules.IsSpellCaster(w, c) || classes.GetInt(c, "ArcSpellLvlMod", 0) > 0 || classes.GetInt(c, "DivSpellLvlMod", 0) > 0,
                 // The tag on the class card, and the classes.2da label the search also finds.
                 source = ProgressionRules.ClassSource(w, c),
                 label = classes.Get(c, "Label"),

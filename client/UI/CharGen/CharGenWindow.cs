@@ -582,7 +582,7 @@ public partial class CharGenWindow : UiTheme.Window
         var (scroll, grid) = WizardFrame.CardGrid(2);
         var column = Ui.VBox(8);
         column.SizeFlagsVertical = SizeFlags.ExpandFill;
-        column.AddChild(_classCards.Header(canHide: false));
+        column.AddChild(_classCards.Header(canHide: false, filters: true));
         column.AddChild(scroll);
         _f.Content.AddChild(column);
         foreach (var c in m.Classes.Values.Where(c => c.Bool("player") && !c.Bool("prestige")).OrderBy(c => c.Name))

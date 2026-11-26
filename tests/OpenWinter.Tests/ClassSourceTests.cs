@@ -35,6 +35,10 @@ public class ClassSourceTests
     [InlineData(true, 55, "PRC8")]  // samurai
     [InlineData(true, 255, "PRC8")]
     [InlineData(true, 256, "ZH")]
+    [InlineData(true, 516, "ZH")]
+    [InlineData(true, 517, "PRC Classic")]
+    [InlineData(true, 543, "PRC Classic")]
+    [InlineData(false, 520, "PRC Classic")]
     [InlineData(true, 11, "怪物等级")]   // aberration
     [InlineData(true, 18, "怪物等级")]   // dragon
     [InlineData(true, 26, "怪物等级")]
