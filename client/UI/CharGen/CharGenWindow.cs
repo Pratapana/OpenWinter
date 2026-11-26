@@ -87,6 +87,11 @@ public partial class CharGenWindow : UiTheme.Window
         _f.Back.Pressed += () => Go(-1);
         _f.Next.Pressed += () => { if (_step == Step.Finish) Finish(); else Go(+1); };
         _f.Recommend.Pressed += OnRecommend;
+        _f.Export.Pressed += () =>
+        {
+            if (_model != null) BuildFileUi.Save(this, Session, _model, _n.Level, _n.Abilities, _n.LawChaos, _n.GoodEvil, _n.Race);
+        };
+        _f.Import.Pressed += () => BuildFileUi.Load(this, Session, ApplyBuild);
         _f.Rail.StepClicked += i => { if (i < _shownSteps.Count) GoTo(_shownSteps[i]); };
         // The character preview lives in the side column for the whole wizard, so every choice shows on the
         // model as it is made.
@@ -375,6 +380,9 @@ public partial class CharGenWindow : UiTheme.Window
         _f.SetSteps(entries, Math.Max(0, _shownSteps.IndexOf(_step)), StepNames[(int)_step], StepHints[(int)_step]);
         TitleLabel.Text = "New character";
         _f.Back.Disabled = _step == Step.Gender;
+        // From the class step on: a build is for the race already chosen.
+        _f.Import.Visible = _step >= Step.Class;
+        _f.Export.Visible = _step >= Step.Class && _n.Level.Class >= 0;
         _f.Next.Text = _step == Step.Finish ? "Create character" : "Next";
         _f.Next.Disabled = _creating;
         _f.Recommend.Visible = _model.Recommended && _step is Step.Abilities or Step.Package or Step.Skills or Step.Feats or Step.Spells
@@ -632,6 +640,36 @@ public partial class CharGenWindow : UiTheme.Window
         var allowed = c.Bools("alignments");
         string align = allowed.All(x => x) ? UiLanguage.T("any") : string.Join(", ", m.Alignments.Where((a, i) => i < allowed.Length && allowed[i]).Select(a => UiLanguage.T(a.Name)));
         SetDescription(c.Name, UiLanguage.F("Hit die: d{0}\nSkill points: {1} + INT per level\nAlignment: {2}", c.Int("hitDie"), c.Int("skillPoints"), align) + "\n\n" + c.Description, c.Icon);
+    }
+
+    /// <summary>Fills creation in from a build file; the server judges it like picks made by hand.</summary>
+    void ApplyBuild(ImportedBuild build)
+    {
+        if (_model == null) return;
+        int cls = build.Choice.Class;
+        if (_model.Classes.GetValueOrDefault(cls) is not { } entry || !entry.Bool("player") || entry.Bool("prestige"))
+        {
+            BuildFileUi.Tell(this, "Import build", UiLanguage.F("{0} can't be taken at first level.", NwnText.Strip(_model.ClassName(cls))));
+            return;
+        }
+        var notes = new List<string>();
+        SetClass(cls);
+        var choice = build.Choice;
+        if (choice.Package < 0) choice.Package = _n.Level.Package;
+        choice.Ability = -1; // no score rises at first level
+        _n.Level = choice;
+        if (build.Abilities is { } scores) _n.Abilities = (int[])scores.Clone();
+        if (build.LawChaos >= 0)
+        {
+            var allowed = entry.Bools("alignments");
+            int i = _model.Alignments.FindIndex(a => a.LawChaos == build.LawChaos && a.GoodEvil == build.GoodEvil);
+            if (i >= 0 && i < allowed.Length && allowed[i]) (_n.LawChaos, _n.GoodEvil) = (build.LawChaos, build.GoodEvil);
+        }
+        if (build.Race >= 0 && build.Race != _n.Race && _model.Races.GetValueOrDefault(build.Race) is { } race)
+            notes.Add(UiLanguage.F("The file was made for another race ({0}); your race is unchanged.", NwnText.Strip(race.Name)));
+        Validate();
+        Render();
+        BuildFileUi.Report(this, build, notes);
     }
 
     public void SetClass(int cls)
