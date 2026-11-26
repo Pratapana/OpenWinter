@@ -15,6 +15,18 @@ public static partial class ProgressionRules
     public const string MonsterClassTag = "怪物等级";
     const int PrcPlantRow = 164;
 
+    /// <summary>
+    /// Race card tag: the racialtypes.2da ForkSource column ("ZH" for the races this fork adds, which sit in blank rows
+    /// and past 255), else "" for the original's seven player races, else "PRC8" in a module that carries PRC8.
+    /// </summary>
+    public static string RaceSource(World w, int race)
+    {
+        var own = w.Resources.TwoDA("racialtypes").Get(race, "ForkSource");
+        if (own.Length > 0) return own;
+        if (race is >= 0 and <= 6 || !w.Resources.Contains("prc_onenter", ResType.Ncs)) return "";
+        return PrcClassTag;
+    }
+
     // The original's creature-type rows (aberration to vermin; 20 is the commoner, an NPC class).
     static bool IsMonsterRow(int cls) => cls is >= 11 and <= 19 or >= 21 and <= 26;
 

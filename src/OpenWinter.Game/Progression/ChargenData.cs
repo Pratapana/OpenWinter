@@ -52,6 +52,8 @@ public static class ChargenData
                 adjust = Enumerable.Range(0, 6).Select(a => ProgressionRules.RacialAdjustment(w, r, a)).ToArray(),
                 budget = ProgressionRules.PointBuyBudget(w, r),
                 favored = races.GetInt(r, "Favored", -1),
+                source = ProgressionRules.RaceSource(w, r),
+                stock = r <= 6,
                 appearance = races.GetInt(r, "Appearance"),
                 age = races.GetInt(r, "AGE"),
                 // The help panel's title (racialtypes NamePlural), the default description (Biography) and the name

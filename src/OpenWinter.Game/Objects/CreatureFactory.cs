@@ -35,7 +35,7 @@ public sealed class CreatureFactory
             AppearanceType = (int)s.GetInt("Appearance_Type"),
             Gender = (byte)s.GetInt("Gender"),
             Phenotype = (byte)s.GetInt("Phenotype"),
-            Race = (byte)s.GetInt("Race"),
+            Race = (ushort)s.GetInt("Race"),
             Portrait = s.GetString("Portrait"),
             PortraitId = (int)s.GetInt("PortraitId"),
             Conversation = s.GetString("Conversation"),

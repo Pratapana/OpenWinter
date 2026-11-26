@@ -9,7 +9,9 @@ public sealed partial class Creature : GameObject
     public override ObjectType Type => ObjectType.Creature;
 
     public int AppearanceType;
-    public byte Gender, Phenotype, Race;
+    public byte Gender, Phenotype;
+    /// <summary>racialtypes.2da row. A byte in the original's files; the fork's added races go past 255.</summary>
+    public ushort Race;
     public ushort[] BodyParts = new ushort[19];
     public byte[] Colors = new byte[4];
     public int Tail, Wings;

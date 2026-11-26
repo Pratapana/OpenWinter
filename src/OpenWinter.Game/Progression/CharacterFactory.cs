@@ -159,7 +159,7 @@ public static class CharacterFactory
         t.SetResRef("Conversation", "");
         t.SetInt("Age", n.Age >= 0 ? n.Age : races.GetInt(n.Race, "AGE"));
         t.SetByte("Gender", n.Gender);
-        t.SetByte("Race", n.Race);
+        t.SetRowId("Race", n.Race);
         t.SetString("Subrace", n.Subrace);
         t.SetByte("StartingPackage", 255);
         t.SetString("Deity", n.Deity);
