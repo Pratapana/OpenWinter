@@ -67,10 +67,20 @@ static class SpellFunctions
         Enqueue(c, new CastSpellAction
         {
             Spell = c.I(0), Target = c.O(1), MetaMagic = c.I(2, SpellSlots.MetaAny), Cheat = c.I(3) != 0, DomainLevel = c.I(4),
-            ProjectilePathType = c.I(5), Instant = c.I(6) != 0, Class = c.I(7, -1), Spontaneous = c.I(8) != 0,
+            ProjectilePathType = c.I(5), Instant = c.I(6) != 0 || PrcSpellbookRelease(c, c.I(3) != 0), BookRelease = PrcSpellbookRelease(c, c.I(3) != 0), Class = c.I(7, -1), Spontaneous = c.I(8) != 0,
         });
         return null;
     }
+
+    /// <summary>
+    /// The second step of a PRC spellbook cast: its radial spell's script (prc_*_sp_gen) has already conjured and
+    /// spent the use, and orders the real spell as a cheat cast without asking for it to be instant. Played in full it
+    /// animates and queues a second time, so it is released at once and kept off the queue display. A deliberate special
+    /// case for PRC content; the original has not been compared.
+    /// </summary>
+    static bool PrcSpellbookRelease(Call c, bool cheat) =>
+        cheat && c.Thread.Program.Name is { } name
+        && name.StartsWith("prc_", StringComparison.OrdinalIgnoreCase) && name.EndsWith("_sp_gen", StringComparison.OrdinalIgnoreCase);
 
     [NwFunc("ActionCastSpellAtLocation")]
     static object? CastAtLocation(Call c)
@@ -82,7 +92,7 @@ static class SpellFunctions
         Enqueue(c, new CastSpellAction
         {
             Spell = c.I(0), TargetLocation = loc, MetaMagic = c.I(2, SpellSlots.MetaAny), Cheat = c.I(3) != 0,
-            ProjectilePathType = c.I(4), Instant = c.I(5) != 0, Class = c.I(6, -1), Spontaneous = c.I(7) != 0, DomainLevel = c.I(8),
+            ProjectilePathType = c.I(4), Instant = c.I(5) != 0 || PrcSpellbookRelease(c, c.I(3) != 0), BookRelease = PrcSpellbookRelease(c, c.I(3) != 0), Class = c.I(6, -1), Spontaneous = c.I(7) != 0, DomainLevel = c.I(8),
         });
         return null;
     }

@@ -118,7 +118,8 @@ public sealed class HudFeed : IWorldSystem
     string AreaName(Creature c) => c.Area?.DisplayName(_world.Resources.Talk) ?? "";
 
     /// <summary>The actions the player sees in the original's action queue: ACTION_* and, for casts, the spell.</summary>
-    static List<GameAction> Visible(Creature pc) => pc.Actions.Where(a => a.ActionType is not (65535 or 36)).Take(QueueShown).ToList();
+    static List<GameAction> Visible(Creature pc) => pc.Actions
+        .Where(a => a.ActionType is not (65535 or 36) && a is not Spells.CastSpellAction { BookRelease: true }).Take(QueueShown).ToList();
     const int QueueShown = 6;
 
     object[] Queue(Creature pc) => Visible(pc).Select(a =>

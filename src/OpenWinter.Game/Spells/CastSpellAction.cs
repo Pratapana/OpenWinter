@@ -24,6 +24,8 @@ public sealed partial class CastSpellAction : GameAction
     /// <summary>METAMAGIC_* (255 = any).</summary>
     public int MetaMagic = SpellSlots.MetaAny;
     public bool Cheat, Instant, Fake, Spontaneous;
+    /// <summary>The release step of a PRC spellbook cast: instant, and left out of the player's action queue display.</summary>
+    public bool BookRelease;
     const int CheatCasterLevel = 10;
     public int DomainLevel;
     /// <summary>PROJECTILE_PATH_TYPE_* override (0 = spells.2da).</summary>
