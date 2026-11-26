@@ -280,6 +280,8 @@ public partial class LevelUpWindow : UiTheme.Window
             v.AddChild(Ui.Text($"{xp.GetInt32():N0} / {next.GetInt32():N0} XP", Ui.TextStyle.Caption));
     }
 
+    readonly ClassCards _classCards = new();
+
     void RenderClasses()
     {
         var m = _model!;
@@ -288,7 +290,11 @@ public partial class LevelUpWindow : UiTheme.Window
                 Reasons: c.GetProperty("reasons").EnumerateArray().Select(x => x.GetString() ?? "").ToList()))
             .OrderByDescending(c => c.Level).ThenByDescending(c => c.Available).ThenBy(c => m.ClassName(c.Id)).ToList();
         var (scroll, grid) = WizardFrame.CardGrid(2);
-        _f.Content.AddChild(scroll);
+        var column = Ui.VBox(8);
+        column.SizeFlagsVertical = SizeFlags.ExpandFill;
+        column.AddChild(_classCards.Header(canHide: true));
+        column.AddChild(scroll);
+        _f.Content.AddChild(column);
         bool newHeader = false;
         foreach (var c in rows)
         {
@@ -310,8 +316,10 @@ public partial class LevelUpWindow : UiTheme.Window
             };
             card.DoubleClicked += () => { if (cls.Available) { SetClass(cls.Id); Go(+1); } };
             if (c.Level == 0 && !newHeader) newHeader = true;
+            _classCards.Add(card, e, m.ClassName(c.Id), c.Available);
             grid.AddChild(card);
         }
+        _classCards.Apply();
     }
 
     void RenderAbility()

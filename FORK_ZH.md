@@ -13,11 +13,16 @@
 | Class screens: search box | 建角与升级的职业列表旁加搜索框，按中文名或 classes.2da 的 Label 即时筛选（多个关键字须全部命中，忽略大小写、空格、下划线、间隔号） |
 | Rules: multiclass limit from ruleset.2da | 兼职上限原本写死 3 个，改读 `ruleset.2da` 的 `MULTICLASS_LIMIT`（1–8，PRC8 为 8）；玩家升级、同伴升级、NWNX 升级函式共用；角色卡职业多于 2 个时两个一行（尚未进游戏实测） |
 | Scripts: let dropped worlds be collected | 4 个脚本遍历游标原本放在静态字典里，跑过脚本的旧游戏世界（读档后被换掉的那个）永远回收不掉，PRC8 每个约占数百 MB；改用不阻止回收的弱引用表 |
+| Scripts: keep translated text in json | 脚本字串放进 JSON 时原本逐位元组当 Windows-1252 处理，NUI 视窗里脚本组出来的中文全是乱码（PRC8 升级选法术视窗的「戏法」「等级」等）；现在 Windows-1252 放不下的文字保持原样，纯英文／欧洲字元行为不变 |
+| UI: load icons from the exported pack | 发行包里只有导入后的图示、没有 SVG 原档，现代界面的字形图示（人物、背包、法术书、存档等四十多个）全部空白；改为先经资源系统载入（修正来自其他维护者提供的补丁） |
 | Class screens: pinyin, available-only, reasons | 搜索框支持拼音首字母（`zsls` → 真死灵师）；旁边的「可选」按钮只显示现在能选的职业；升级时点灰色职业会在说明上方用中文列出不能选的原因（建角画面不列原因；尚未进游戏实测） |
 | Rules: EpicLevel -1 is a base class | 原本只要有先决条件表就当进阶职业，PRC8 的基础职业（战士、法师等）因此 1 级不能选；现在 `classes.2da` 的 `EpicLevel` 为 -1 的算基础职业，表里的脚本开关照常检查（依栏位语义与资料推断，未与原版对照） |
 | Rules: a class may use the default package it borrows | PRC 有 23 个基础职业（武士、灵能者等）没有自己的套组，`classes.2da` 指向别的职业的套组，原本会被建角检查拒绝；现在接受职业表指定的默认套组，套组画面也会列出它（建角画面尚未进游戏实测） |
 | Spells: PRC caster level for classes past 255 | PRC8 脚本按写死的职业名单算施法者等级，认不得第 256 列以后的职业；法术脚本执行期间把这些职业的加级加进 `PRC_CASTERLEVEL_ADJUSTMENT`，跑完扣回（物品、天生能力、作弊施放不加；延迟指令与范围效果心跳看不到） |
 | UI: translatable interface text | OpenWinter 写死的英文改由 `localization/cn.tsv` 提供译文（Godot 内建翻译；改译文不用编译）。目前涵盖主菜单、选项、按键、读档、建角、升级、角色卡、物品栏、商店、法术书、轮盘菜单、能力面板、DM 工具等；其他界面拼出来的句子和直接绘制的文字还没接上。参与方法见 `docs/TRANSLATING.md` |
+| Modern UI: class search and source tags | 现代界面建角与升级的职业步骤加搜寻框（中文名、拼音首字母、classes.2da Label、来源标签），升级另有「只看可选」；卡片左上角标来源：PRC8（模组带 PRC8 且非原版职业、列号 ≤255）、ZH（列号 ≥256，本分叉新增，暂定代号）、怪物等级（生物类型职业 11–19、21–26 与 PRC8 的植物） |
+| Modern UI: room for PRC content | 种族步骤加搜寻；专长步骤「自动获得」超过 8 个时限高可滚动；选职业时收起 3D 预览、选种族时缩小；说明栏加「展开说明」按钮；职业数值改为两行中文 |
+| Spells: one animation for PRC spellbook casts | 卷宗等 PRC 法术书从快捷盘施法时，原本动画播两次、队列出现两项（第一步引导并扣法术位，脚本再下一道作弊施法放出真正的法术）；现在脚本名为 `prc_*_sp_gen` 下的作弊施法一律瞬发，也不显示在画面队列上。这是针对 PRC 的特例，原版游戏的实际表现未比对（尚未实机看画面） |
 
 已在游戏里实测：中文菜单、建角、职业说明、中文角色名与存档名；第 256 号职业的角色建角、存档、关闭程序后读档都正确。
 

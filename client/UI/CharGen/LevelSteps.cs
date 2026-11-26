@@ -159,14 +159,25 @@ public sealed class LevelSteps
                 h.AddChild(Ui.Text(Model.FeatName(f), Ui.TextStyle.Small, Palette.Text));
                 chip.AddChild(h);
                 chip.GuiInput += e => { if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) Describe?.Invoke("feat", id); };
+                // Let the wheel reach the scroll box around the chips.
+                chip.MouseFilter = Control.MouseFilterEnum.Pass;
                 granted.AddChild(chip);
             }
-            box.AddChild(granted);
+            // PRC grants dozens at once: they scroll in a fixed strip so the lists below keep their height.
+            if (plan.Granted.Count <= 8) box.AddChild(granted);
+            else
+            {
+                var strip = new ScrollContainer { CustomMinimumSize = new Vector2(0, 108), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, Name = "GrantedFeats" };
+                granted.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                strip.AddChild(granted);
+                box.AddChild(strip);
+            }
         }
         var filter = new LineEdit { PlaceholderText = "Search feats", ClearButtonEnabled = true };
         box.AddChild(filter);
         var lists = Ui.HBox(10);
         lists.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        lists.CustomMinimumSize = new Vector2(0, 220);
         box.AddChild(lists);
         var available = new ItemList { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill, FixedIconSize = new Vector2I(30, 30) };
         var chosen = new ItemList { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill, FixedIconSize = new Vector2I(30, 30) };

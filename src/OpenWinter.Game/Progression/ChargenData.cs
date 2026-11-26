@@ -74,6 +74,9 @@ public static class ChargenData
                 player = ProgressionRules.IsPlayerClass(w, c),
                 prestige = ProgressionRules.IsPrestige(w, c),
                 caster = CreatureRules.IsSpellCaster(w, c),
+                // The tag on the class card, and the classes.2da label the search also finds.
+                source = ProgressionRules.ClassSource(w, c),
+                label = classes.Get(c, "Label"),
                 // Allowed alignments, in the order of "alignments" below.
                 alignments = Alignments.Select(a => ProgressionRules.AlignmentAllowed(w, c, a.LawChaos, a.GoodEvil)).ToArray(),
                 packages = Enumerable.Range(0, packages.RowCount).Where(p => packages.GetInt(p, "ClassID", -1) == c && packages.GetInt(p, "PlayerClass") == 1).ToArray(),

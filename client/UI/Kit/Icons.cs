@@ -14,19 +14,39 @@ public static class Icons
     {
         if (Cache.TryGetValue((name, size), out var cached)) return cached;
         Texture2D? tex = null;
-        var path = "res://Assets/Icons/" + name + ".svg";
-        if (Godot.FileAccess.FileExists(path))
+        var res = "res://Assets/Icons/" + name + ".svg";
+        // Exported packs store the imported texture (.ctex), so the .svg source is not on disk
+        // and FileAccess cannot read it. Load through the resource system first.
+        if (ResourceLoader.Exists(res) && GD.Load(res) is Texture2D imported)
+            tex = Sized(imported, size);
+        // Editor / loose-file fallback: rasterise the SVG source ourselves.
+        else if (Godot.FileAccess.FileExists(res))
         {
             var img = new Image();
-            if (img.LoadSvgFromString(Godot.FileAccess.GetFileAsString(path), size / 512f) == Error.Ok)
+            if (img.LoadSvgFromString(Godot.FileAccess.GetFileAsString(res), size / 512f) == Error.Ok)
             {
                 img.GenerateMipmaps();
                 tex = ImageTexture.CreateFromImage(img);
             }
         }
-        else GD.PrintErr($"[ui] icon {name} not found");
+        if (tex == null) GD.PrintErr($"[ui] icon {name} not found");
         Cache[(name, size)] = tex;
         return tex;
+    }
+
+    /// <summary>
+    /// The imported texture at the size asked for. It comes at the SVG's own size, and whatever draws an icon at its
+    /// native size (a button's or a line edit's icon) would blow it up over the window.
+    /// </summary>
+    static Texture2D Sized(Texture2D imported, int size)
+    {
+        if (imported.GetImage() is not { } img || img.IsEmpty() || (img.GetWidth() <= size && img.GetHeight() <= size)) return imported;
+        if (img.IsCompressed() && img.Decompress() != Error.Ok) return imported;
+        img.ClearMipmaps();
+        float scale = (float)size / Math.Max(img.GetWidth(), img.GetHeight());
+        img.Resize(Math.Max(1, (int)MathF.Round(img.GetWidth() * scale)), Math.Max(1, (int)MathF.Round(img.GetHeight() * scale)), Image.Interpolation.Lanczos);
+        img.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(img);
     }
 
     /// <summary>A tinted icon control, centred in its box.</summary>

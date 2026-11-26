@@ -93,9 +93,14 @@ public static class JsonCore
 
     // ---- script text ----------------------------------------------------------
 
-    /// <summary>A script string (Windows-1252 bytes) as json text: each byte becomes the code point of the same value.</summary>
+    /// <summary>
+    /// A script string as json text. Windows-1252 text: each byte becomes the code point of the same value. Text it
+    /// can't hold (a translation's UTF-8, such as Chinese) stays as it is: split into bytes, NUI windows would show
+    /// one wrong character per byte.
+    /// </summary>
     public static string FromScript(string s)
     {
+        if (!Aurora.MixedText.Fits1252(s)) return s;
         foreach (char ch in s)
             if (ch >= 0x80) goto convert;
         return s;
@@ -106,19 +111,20 @@ public static class JsonCore
         return sb.ToString();
     }
 
-    /// <summary>Json text back to a script string: code points up to 255 are bytes, anything else becomes '?'.</summary>
+    /// <summary>
+    /// Json text back to a script string: code points up to 255 are bytes. Json holding higher ones is real text
+    /// (see <see cref="FromScript"/>) and comes back as it is.
+    /// </summary>
     public static string ToScript(string s)
     {
+        foreach (char ch in s)
+            if (ch > 0xFF) return s;
         foreach (char ch in s)
             if (ch >= 0x80) goto convert;
         return s;
     convert:
         var bytes = new List<byte>(s.Length);
-        for (int i = 0; i < s.Length; i++)
-        {
-            if (char.IsHighSurrogate(s[i]) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1])) { bytes.Add((byte)'?'); i++; continue; }
-            bytes.Add(s[i] <= 0xFF ? (byte)s[i] : (byte)'?');
-        }
+        foreach (char ch in s) bytes.Add((byte)ch);
         return Aurora.Text.Windows1252.GetString(bytes.ToArray());
     }
 
