@@ -1220,3 +1220,39 @@ Base classes	基础职业
 Prestige classes	进阶职业
 Prestige classes can't be taken at level 1. Browse them here; you pick one when levelling up, once you meet its requirements.	进阶职业不能在 1 级选择。这里可以先浏览；等满足条件后，升级时再选。
 Prestige class: take it by levelling up once you meet the requirements.	进阶职业：满足条件后，在升级时选择。
+Quickbar row 2	快捷栏第二排
+Quickbar row 3	快捷栏第三排
+Show the Shift bar above the quickbar (modern interface). Its key is set under Controls (2 by default); drag it in the arrange mode.	在快捷栏上方显示 Shift 那一排（现代界面）。按键在「控制」里设置（默认 2）；位置可在「调整界面位置」里拖动。
+Show the Ctrl bar above the quickbar (modern interface). Its key is set under Controls (3 by default); drag it in the arrange mode.	在快捷栏上方显示 Ctrl 那一排（现代界面）。按键在「控制」里设置（默认 3）；位置可在「调整界面位置」里拖动。
+Show / hide quickbar row 2	显示／隐藏快捷栏第二排
+Show / hide quickbar row 3	显示／隐藏快捷栏第三排
+Quickbar	快捷栏
+Quickbar slot 1	快捷栏第 1 格
+Quickbar slot 2	快捷栏第 2 格
+Quickbar slot 3	快捷栏第 3 格
+Quickbar slot 4	快捷栏第 4 格
+Quickbar slot 5	快捷栏第 5 格
+Quickbar slot 6	快捷栏第 6 格
+Quickbar slot 7	快捷栏第 7 格
+Quickbar slot 8	快捷栏第 8 格
+Quickbar slot 9	快捷栏第 9 格
+Quickbar slot 10	快捷栏第 10 格
+Quickbar slot 11	快捷栏第 11 格
+Quickbar slot 12	快捷栏第 12 格
+
+# ---- 点法导入／导出 ----
+Import build	导入点法
+Export build	导出点法
+Fill in the picks from a build file	从点法文件填入各项选择
+Save these picks to a file, to keep or share	把目前的选择存成文件，可保留或分享
+Saved to {0}	已保存到 {0}
+The file is too large to be a build.	文件太大，不是点法文件。
+The file is not valid JSON.	文件内容无法读取（不是有效的 JSON）。
+This is not an OpenWinter build file.	这不是 OpenWinter 的点法文件。
+This build file is from another version of OpenWinter.	这个点法文件来自其他版本的 OpenWinter。
+The build names no class.	点法文件里没有职业。
+The build is filled in. Check each step: choices the rules refuse are marked there.	点法已填入。请逐步检查：不符合规则的选择会在该步骤标出。
+Left out, not in this module:	本模组没有、已略过的项目：
+{0} can't be taken at first level.	{0}不能在 1 级选择。
+{0} can't be taken now.	目前不能选择{0}。
+The file was made for another race ({0}); your race is unchanged.	这个文件是为其他种族（{0}）做的；你的种族不变。

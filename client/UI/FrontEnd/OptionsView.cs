@@ -446,6 +446,10 @@ public partial class OptionsView : VBoxContainer
             v => { i.OriginalCursors = v; HudParts.Cursors.InstallPointer(); });
         Toggle("Quickbar key labels", "Show each classic quickbar slot's key (F1 ...) over what it holds too; the original shows it only on empty slots.",
             i.QuickbarKeyLabels, v => i.QuickbarKeyLabels = v);
+        Toggle("Quickbar row 2", "Show the Shift bar above the quickbar (modern interface). Its key is set under Controls (2 by default); drag it in the arrange mode.",
+            i.QuickbarRow2, v => i.QuickbarRow2 = v);
+        Toggle("Quickbar row 3", "Show the Ctrl bar above the quickbar (modern interface). Its key is set under Controls (3 by default); drag it in the arrange mode.",
+            i.QuickbarRow3, v => i.QuickbarRow3 = v);
         Slider("Chat text size", null, i.ChatFontSize, 11, 24, 1, v => $"{v:0} px", v => i.ChatFontSize = (int)v);
         Toggle("High-resolution font", "Use the original serif face for classic chat, conversations and creature labels. Takes effect in the next game.", i.HighResolutionFont, v => i.HighResolutionFont = v);
         Slider("Overhead text size", "What creatures say and floating text over them.", i.OverheadTextSize, 11, 30, 1, v => $"{v:0} px", v => i.OverheadTextSize = (int)v);

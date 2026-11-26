@@ -213,6 +213,9 @@ public sealed class InterfaceSettings
     /// empty slots (quickbarradial, encumberspeed); on by default (a deliberate difference), off for the original's look.
     /// </summary>
     public bool QuickbarKeyLabels { get; set; } = true;
+    /// <summary>The modern interface shows the second (Shift) and third (Ctrl) quickbar above the first.</summary>
+    public bool QuickbarRow2 { get; set; }
+    public bool QuickbarRow3 { get; set; }
     /// <summary>NWN's large-font option: the serif high-resolution face instead of the regular sans-serif face.</summary>
     public bool HighResolutionFont { get; set; }
     /// <summary>Spoken and floating text over creatures, in points; a fixed size on screen, as in the original.</summary>

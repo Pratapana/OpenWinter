@@ -63,6 +63,8 @@ public partial class LevelUpWindow : UiTheme.Window
         _f.Cancel.Pressed += () => Close();
         _f.Back.Pressed += () => Go(-1);
         _f.Next.Pressed += () => { if (_step == Step.Confirm) Apply(); else Go(+1); };
+        _f.Export.Pressed += () => { if (_model != null) BuildFileUi.Save(this, Session, _model, _choice); };
+        _f.Import.Pressed += () => BuildFileUi.Load(this, Session, ApplyBuild);
         _f.Recommend.Pressed += () => Recommend(_step switch { Step.Skills => "skills", Step.Feats => "feats", Step.Spells => "spells", _ => "all" });
         _f.Rail.StepClicked += i => { if (i < _shownSteps.Count) GoTo(_shownSteps[i]); };
         _f.SetDescription("Level up", "Choose a class to advance. Select a class to read about it; classes you can't take yet show what they need.", null);
@@ -208,6 +210,26 @@ public partial class LevelUpWindow : UiTheme.Window
         Render();
     }
 
+    /// <summary>Fills this level in from a build file; a class that can't be taken now is refused with its reasons.</summary>
+    void ApplyBuild(ImportedBuild build)
+    {
+        if (_model == null || _summary is not { } summary) return;
+        int cls = build.Choice.Class;
+        var row = summary.GetProperty("classes").EnumerateArray().FirstOrDefault(c => c.GetProperty("id").GetInt32() == cls);
+        if (row.ValueKind != JsonValueKind.Object || !row.GetProperty("available").GetBoolean())
+        {
+            var reasons = row.ValueKind == JsonValueKind.Object
+                ? string.Join("\n", row.GetProperty("reasons").EnumerateArray().Select(r => "•  " + r.GetString())) : "";
+            BuildFileUi.Tell(this, "Import build", UiLanguage.F("{0} can't be taken now.", NwnText.Strip(_model.ClassName(cls))) + "\n" + reasons);
+            return;
+        }
+        SetClass(cls);
+        _choice = build.Choice;
+        Validate();
+        Render();
+        BuildFileUi.Report(this, build, Array.Empty<string>());
+    }
+
     public void SetClass(int cls)
     {
         if (_choice.Class != cls) _choice = new LevelChoice { Class = cls };
@@ -257,6 +279,7 @@ public partial class LevelUpWindow : UiTheme.Window
             }
         _f.Back.Disabled = _step == Step.Class;
         _f.Next.Text = _step == Step.Confirm ? "Level up" : "Next";
+        _f.Export.Visible = _choice.Class >= 0;
         _f.Recommend.Visible = _model?.Recommended == true && _step is Step.Skills or Step.Feats or Step.Spells;
         _f.ShowErrors(Array.Empty<string>());
     }

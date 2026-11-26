@@ -17,7 +17,7 @@ public sealed class WizardFrame
     public PanelContainer ErrorPanel = null!, SummaryCard = null!, DescCard = null!;
     /// <summary>A 3D stage at the top of the summary card (hidden until a window puts a preview in it).</summary>
     public PanelContainer Stage = null!;
-    public Button Cancel = null!, Back = null!, Next = null!, Recommend = null!;
+    public Button Cancel = null!, Back = null!, Next = null!, Recommend = null!, Export = null!, Import = null!;
     public RichTextLabel Desc = null!;
     public TextureRect DescIcon = null!;
     public Control DescIconFrame = null!;
@@ -85,6 +85,14 @@ public sealed class WizardFrame
         f.Cancel = Ui.Button("Cancel", null, "GhostButton");
         f.Cancel.CustomMinimumSize = new Vector2(96, 40);
         nav.AddChild(f.Cancel);
+        f.Import = Ui.Button("Import build", null, "GhostButton");
+        f.Import.TooltipText = "Fill in the picks from a build file";
+        f.Import.CustomMinimumSize = new Vector2(0, 40);
+        nav.AddChild(f.Import);
+        f.Export = Ui.Button("Export build", null, "GhostButton");
+        f.Export.TooltipText = "Save these picks to a file, to keep or share";
+        f.Export.CustomMinimumSize = new Vector2(0, 40);
+        nav.AddChild(f.Export);
         nav.AddChild(Ui.Spacer());
         f.Recommend = Ui.Button("Recommended", null, "", "dice");
         f.Recommend.CustomMinimumSize = new Vector2(150, 40);

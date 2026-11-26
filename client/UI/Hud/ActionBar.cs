@@ -21,7 +21,16 @@ public partial class ActionBar : Control
     public AbilityBook Book { get; private set; } = null!;
     public AbilityUser User { get; private set; } = null!;
 
-    readonly BarSlot?[][] _bars = Enumerable.Range(0, Pages).Select(_ => new BarSlot?[Slots]).ToArray();
+    /// <summary>
+    /// Set on an extra row of the expanded quickbar: that row only shows one bar of <see cref="Main"/> and passes
+    /// every change to it. Loading, saving, syncing and the keys stay with the main bar, so there is one copy.
+    /// </summary>
+    public ActionBar? Main;
+    /// <summary>The bar an extra row shows (1 = Shift, 2 = Ctrl).</summary>
+    public int RowPage;
+    readonly List<ActionBar> _rows = new();
+
+    BarSlot?[][] _bars = Enumerable.Range(0, Pages).Select(_ => new BarSlot?[Slots]).ToArray();
     readonly ActionSlotView[] _views = new ActionSlotView[Slots];
     PageIndicator _pager = null!;
     PanelContainer _panel = null!;
@@ -43,6 +52,7 @@ public partial class ActionBar : Control
     public override void _Ready()
     {
         (Book, User) = AbilityServices.For(Session, Casting);
+        if (Main != null) (_bars, Page) = (Main._bars, RowPage);
         MouseFilter = MouseFilterEnum.Ignore;
         _panel = Ui.Glass(new PanelContainer(), Styles.Hud(6, Palette.Radius), 0.8f);
         AddChild(_panel);
@@ -60,6 +70,16 @@ public partial class ActionBar : Control
         var more = IconButton.Create("feat", "Abilities (K): feats, skills, items, emotes · drag them onto the bar", 30, 16, () => User.ToggleAbilitiesWindow?.Invoke());
         more.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(more);
+        if (Main != null)
+        {
+            // Kept (invisible) so the slots of all rows line up.
+            foreach (var spare in new Control[] { _pager, more })
+            {
+                spare.Modulate = Colors.Transparent;
+                spare.MouseFilter = MouseFilterEnum.Ignore;
+                spare.FocusMode = FocusModeEnum.None;
+            }
+        }
 
         _hint = Ui.Text("", Ui.TextStyle.Strong, Palette.AccentBright, Palette.FontSmall);
         _hint.AddThemeStyleboxOverride("normal", Styles.Box(Palette.Bg0 with { A = 0.85f }, 12, Palette.AccentDim, 1, 14, 4, shadow: 8));
@@ -68,6 +88,12 @@ public partial class ActionBar : Control
 
         _panel.Resized += Fit;
         Fit();
+        if (Main != null)
+        {
+            Main._rows.Add(this);
+            TreeExiting += () => Main._rows.Remove(this);
+            return;
+        }
         // Added straight to a canvas layer (development): sit at the bottom centre. A HUD container places it otherwise.
         if (GetParent() is not Container)
         {
@@ -110,8 +136,12 @@ public partial class ActionBar : Control
 
     }
 
+    /// <summary>True while an extra row shows this bar, so the main row need not switch to it.</summary>
+    bool ShownInRow(int page) => _rows.Any(r => r.RowPage == page && r.IsVisibleInTree());
+
     public override void _Process(double delta)
     {
+        if (Main != null) return;
         // Load the bar once we know which character we are.
         var name = Session.Controlled?.DisplayName ?? "";
         if (name.Length > 0 && (name != _owner || Session.ControlledId != _ownerId))
@@ -123,6 +153,7 @@ public partial class ActionBar : Control
             Session.Request("spellbook"); // spell names, icons and uses
         }
         int page = Input.IsKeyPressed(Key.Ctrl) ? 2 : Input.IsKeyPressed(Key.Shift) ? 1 : _basePage;
+        if (ShownInRow(page)) page = _basePage;
         if (page != Page) { Page = page; Redraw(); }
         bool targeting = User.TargetingFor != null && Casting.Interaction.Targeting != null;
         if (_noticeFor > 0) _noticeFor -= delta;
@@ -140,6 +171,22 @@ public partial class ActionBar : Control
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if (Main != null) return;
+        // 2 / 3 (rebindable) show or hide the extra rows; the classic interface has its own quickbar.
+        if (!PlayerInput.Blocked && !UI.DM.ChatInput.Typing && IsVisibleInTree())
+        {
+            bool second = Preferences.InputBindings.Pressed(e, Preferences.ActionCatalog.QuickbarRow2);
+            if (second || Preferences.InputBindings.Pressed(e, Preferences.ActionCatalog.QuickbarRow3))
+            {
+                Settings.Update(s =>
+                {
+                    if (second) s.Interface.QuickbarRow2 = !s.Interface.QuickbarRow2;
+                    else s.Interface.QuickbarRow3 = !s.Interface.QuickbarRow3;
+                });
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+        }
         if (e is not InputEventKey { Pressed: true, Echo: false } k || k.AltPressed || UI.DM.ChatInput.Typing) return;
         // Slot keys come from Options → Controls (F1–F12 by default); Shift and Ctrl pick the second and third bar.
         string key = (k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode).ToString();
@@ -200,6 +247,7 @@ public partial class ActionBar : Control
 
     public void Set(int page, int index, BarSlot? slot)
     {
+        if (Main != null) { Main.Set(page, index, slot); return; }
         // A manual edit wins over a character-file reply still in flight.
         _importing = _fillDefaults = false;
         _loaded = true;
@@ -213,6 +261,7 @@ public partial class ActionBar : Control
 
     public void SetBasePage(int page)
     {
+        if (Main != null) return;
         _basePage = Math.Clamp(page, 0, Pages - 1);
         Page = _basePage;
         Save();
@@ -221,6 +270,7 @@ public partial class ActionBar : Control
 
     public void UseSlot(int page, int index)
     {
+        if (Main != null) { Main.UseSlot(page, index); return; }
         if (_ownerId != Session.ControlledId || !_sync.Ready || _bars[page][index] is not { } s) return;
         User.Use(s);
     }
@@ -260,7 +310,11 @@ public partial class ActionBar : Control
     void OnUsed(BarSlot s)
     {
         for (int i = 0; i < Slots; i++)
+        {
             if (_bars[Page][i] == s) _views[i].Flash();
+            foreach (var r in _rows)
+                if (_bars[r.RowPage][i] == s) r._views[i].Flash();
+        }
     }
 
     void OnBookChanged()
@@ -355,6 +409,7 @@ public partial class ActionBar : Control
     {
         foreach (var v in _views) v?.QueueRedraw();
         _pager?.QueueRedraw();
+        foreach (var r in _rows) r.Redraw();
     }
 
     static string Dir => "user://quickbar";
@@ -480,7 +535,8 @@ public partial class ActionBar : Control
         }
 
         BarSlot? Slot => Bar._bars[Bar.Page][Index];
-        string Key => Preferences.InputBindings.KeyText(Preferences.ActionCatalog.Quickbar(Index)) is { Length: > 0 } text ? text : $"F{Index + 1}";
+        string Key => (Bar.Main == null ? "" : Bar.RowPage == 1 ? "Shift+" : "Ctrl+") + KeyOnly;
+        string KeyOnly => Preferences.InputBindings.KeyText(Preferences.ActionCatalog.Quickbar(Index)) is { Length: > 0 } text ? text : $"F{Index + 1}";
 
         public void Flash() { _flash = 0.25; _sweep = 1; QueueRedraw(); }
 
@@ -542,10 +598,10 @@ public partial class ActionBar : Control
             // Key cap, top left.
             var font = Fonts.UiBold;
             const int fs = 10;
-            var ts = font.GetStringSize(Key, HorizontalAlignment.Left, -1, fs);
-            var cap = new Rect2(new Vector2(2, 2), new Vector2(ts.X + 6, 13));
-            DrawStyleBox(Styles.Box(new Color(0, 0, 0, 0.62f), 3, null, 0, 0), cap);
-            DrawString(font, cap.Position + new Vector2(3, 10.5f), Key, HorizontalAlignment.Left, -1, fs, look != null ? Palette.TextSecondary : Palette.TextMuted);
+            // Text only: an outline keeps it readable over bright icons without a black plate.
+            var at = new Vector2(3, 12.5f);
+            DrawStringOutline(font, at, Key, HorizontalAlignment.Left, -1, fs, 3, new Color(0, 0, 0, 0.75f));
+            DrawString(font, at, Key, HorizontalAlignment.Left, -1, fs, look != null ? Palette.TextSecondary : Palette.Text);
         }
 
         public override void _GuiInput(InputEvent e)
@@ -581,7 +637,7 @@ public partial class ActionBar : Control
                 int fromPage = (int)d["fromBar"].AsInt64(), fromSlot = (int)d["fromSlot"].AsInt64();
                 var here = Slot;
                 Bar._bars[fromPage][fromSlot] = here;
-                Bar._dropHandled = true;
+                (Bar.Main ?? Bar)._dropHandled = true;
             }
             else incoming = Bar.CombineEquipmentDrop(Slot, incoming, data);
             Bar.Set(Bar.Page, Index, incoming);
@@ -592,8 +648,8 @@ public partial class ActionBar : Control
             if (what != NotificationDragEnd || !_dragSource) return;
             _dragSource = false;
             // Dragged off the bar (not onto another slot): clear it.
-            if (!GetViewport().GuiIsDragSuccessful() && !Bar._dropHandled) Bar.Set(Bar.Page, Index, null);
-            Bar._dropHandled = false;
+            if (!GetViewport().GuiIsDragSuccessful() && !(Bar.Main ?? Bar)._dropHandled) Bar.Set(Bar.Page, Index, null);
+            (Bar.Main ?? Bar)._dropHandled = false;
             QueueRedraw();
         }
 
