@@ -23,6 +23,7 @@
 | Modern UI: room for PRC content | 种族步骤加搜寻；专长步骤「自动获得」超过 8 个时限高可滚动；选职业时收起 3D 预览、选种族时缩小；说明栏加「展开说明」按钮；职业数值改为两行中文 |
 | Spells: one animation for PRC spellbook casts | 卷宗等 PRC 法术书从快捷盘施法时，原本动画播两次、队列出现两项（第一步引导并扣法术位，脚本再下一道作弊施法放出真正的法术）；现在脚本名为 `prc_*_sp_gen` 下的作弊施法一律瞬发，也不显示在画面队列上。这是针对 PRC 的特例，原版游戏的实际表现未比对（尚未实机看画面） |
 | UI: swap the content of a NUI window's root group | `NuiSetGroupLayout` 找不到窗口最外层的元件，指向它时没有任何反应；PRC8 法术书换内容的群组正是最外层（无界面探针修改前后已确认；尚未实机看法术书） |
+| Effects: gravity particles follow the creature | 暗杀架势的黑烟（`psi_shadbody`）在角色移动或传送后被拉成横跨画面的长条：重力型点对点粒子留在出生处，又被角色身上的吸引点拉过去。现在标了 `inherit_local` 的这类粒子跟着发射器一起模拟（测试场景截图确认；原版画面未比对） |
 
 已在游戏里实测：中文菜单、建角、职业说明、中文角色名与存档名；第 256 号职业的角色建角、存档、关闭程序后读档都正确。
 
