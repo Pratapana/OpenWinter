@@ -147,6 +147,7 @@ public partial class Main : Node3D
             return;
         }
         _cfg = cfg;
+        UI.Kit.UiLanguage.Install(_cfg.Language);
         _paths = new GamePaths(_cfg.GameRoot, _cfg.UserRoot, _cfg.Language);
         OpenWinter.Game.Persistence.PersistenceSystem.SandboxRoot = _cfg.WriteRoot;
         InitFrontEnd(); // settings, loading screen, overlays (Main.FrontEnd.cs)

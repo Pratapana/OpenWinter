@@ -1,0 +1,838 @@
+# OpenWinter 界面译文（简体中文）。格式：英文原文<TAB>译文；# 开头是注释；\n 表示换行。
+# 只翻 OpenWinter 自己写死的英文，游戏内容与大部分经典界面文字来自汉化版的 dialog.tlk。
+# 规则见 docs/TRANSLATING.md；还没翻的字串用 python tools/ui_strings.py 列出。
+
+# ---- 通用 ----
+Accept	接受
+Accepted	已接受
+Add	添加
+All	全部
+Apply	应用
+Back	返回
+Cancel	取消
+Choose	选择
+Choose…	选择…
+Clear	清除
+Close	关闭
+Confirm	确认
+Connect	连接
+Continue	继续
+Custom	自定义
+Decline	拒绝
+Default	默认
+Description	说明
+Details	详情
+Discard	放弃
+Done	完成
+Drag	拖动
+Edit	编辑
+Empty	空
+Examine	检视
+Exit	退出
+False	否
+Finish	完成
+General	常规
+Information	信息
+Join	加入
+Later	稍后
+Load	读取
+Loading…	载入中…
+More	更多
+Name	名称
+Navigate	移动
+Next	下一步
+None	无
+Off	关
+On	开
+Optional	可选
+Other	其他
+Overwrite	覆盖
+Place	放置
+Play	开始游戏
+Previous	上一步
+Quit	退出
+Recommended	推荐
+Reject	拒绝
+Remove	移除
+Required	必需
+Reset	重置
+Revert	还原
+Search	搜索
+Select	选定
+Take	拿取
+Take All	全部拿取
+Take all	全部拿取
+Target	目标
+True	是
+Type	类型
+Unknown	未知
+Value	价值
+Waiting for the server…	等待服务器…
+Waiting for the server...	等待服务器…
+
+# ---- 主菜单与游戏菜单 ----
+A NEVERWINTER NIGHTS ENGINE	无冬之夜引擎
+New Game	新游戏
+New game	新游戏
+Load Game	读取游戏
+Load game	读取游戏
+Save Game	保存游戏
+Multiplayer	多人游戏
+Options	选项
+Settings	设置
+About	关于
+Credits	制作名单
+Main Menu	主菜单
+Resume	返回游戏
+Game Menu	游戏菜单
+Exit to Main Menu	返回主菜单
+Quit to Desktop	退出到桌面
+Exit to the main menu?	要返回主菜单吗？
+Quit to the desktop?	要退出到桌面吗？
+Progress since your last save will be lost.	上次存档之后的进度将会丢失。
+You will leave the server.	你将离开服务器。
+Saving is only available in single player.	只有单人游戏可以存档。
+Exit to the main menu? Progress since your last save will be lost.	要返回主菜单吗？上次存档之后的进度将会丢失。
+Exit to the main menu? You will leave the server.	要返回主菜单吗？你将离开服务器。
+Quit to the desktop? Progress since your last save will be lost.	要退出到桌面吗？上次存档之后的进度将会丢失。
+Quit to the desktop? You will leave the server.	要退出到桌面吗？你将离开服务器。
+Resolution and UI Scaling	分辨率与界面缩放
+Change Key Settings	更改按键设置
+Module not found	找不到模块
+Neverwinter by night	无冬城之夜
+Neverwinter, City Core	无冬城中心区
+Hilltop foothills	山丘地带
+Waterdeep docks	深水城码头
+The East Road	东方大道
+
+# ---- 读档、模块、联机 ----
+Choose an adventure	选择冒险
+Search modules	搜索模块
+Modules from your modules folder and the official campaign	来自 modules 文件夹与官方战役的模块
+Your modules	你的模块
+Official campaign	官方战役
+Custom module	自制模块
+Module file	模块文件
+Module folder	模块文件夹
+Reading module…	读取模块中…
+No modules found. Put modules (.mod files or module folders) in your Neverwinter Nights modules folder.	找不到模块。请把模块（.mod 文件或模块文件夹）放进无冬之夜的 modules 文件夹。
+This module could not be read: 	无法读取这个模块：
+Prelude	序章
+Chapter	章节
+Continue a journey	继续旅程
+Single-player saves, newest first	单人存档，最新的在前
+No saved games yet.	还没有存档。
+No saved games yet. Start a new game and save with Ctrl+F5 or from the game menu.	还没有存档。开始新游戏后按 Ctrl+F5 或从游戏菜单存档。
+Saved game	存档
+Current game	当前游戏
+New save	新建存档
+Name this save	为存档命名
+Enter a name for the save.	请输入存档名称。
+Save / Load Game	保存 / 读取游戏
+Saving…	保存中…
+Join a server	加入服务器
+Persistent worlds and hosted games	永久世界与主机游戏
+Player	玩家
+Player name	玩家名称
+Server address	服务器地址
+Recent servers	最近的服务器
+Servers you join appear here.	你加入过的服务器会显示在这里。
+Double-click to join	双击加入
+Log in as Dungeon Master	以地下城主身份登录
+DM password	DM 密码
+Password	密码
+Server Info	服务器信息
+Server Name	服务器名称
+Module Name	模块名称
+Levels	等级
+Password Required	需要密码
+Local Characters Allowed	允许本地角色
+Checking For Server	正在查找服务器
+Disconnected from server	与服务器的连接已断开
+Unable to join server	无法加入服务器
+Back to the main menu	返回主菜单
+Leave this connection and return to the main menu.	结束这次连接并返回主菜单。
+Downloading content	下载内容中
+Building the area…	构建区域中…
+Entering…	进入中…
+
+# ---- 角色选择 ----
+Choose your hero	选择你的英雄
+Local vault	本地角色库
+Server vault	服务器角色库
+New Character	新建角色
+New character	新角色
+No characters yet. Create one to begin.	还没有角色。新建一个开始游戏。
+Class	职业
+Race	种族
+Gender	性别
+Male	男性
+Female	女性
+He / him	他
+She / her	她
+Portrait	肖像
+Alignment	阵营
+Experience	经验值
+Level	等级
+Unnamed	未命名
+Unnamed hero	无名英雄
+
+# ---- 阵营 ----
+Lawful	守序
+Neutral	中立
+Chaotic	混乱
+Good	善良
+Evil	邪恶
+True Neutral	绝对中立
+Lawful Good	守序善良
+Neutral Good	中立善良
+Chaotic Good	混乱善良
+Lawful Neutral	守序中立
+Chaotic Neutral	混乱中立
+Lawful Evil	守序邪恶
+Neutral Evil	中立邪恶
+Chaotic Evil	混乱邪恶
+Honour and compassion	荣誉与同情
+Kindness above rules	善意高于规矩
+Freedom and goodwill	自由与善意
+Order and tradition	秩序与传统
+Balance in all things	万事求平衡
+Following one's whims	随心所欲
+Tyranny with a code	有规矩的暴政
+Selfish and ruthless	自私无情
+Cruelty and destruction	残忍与毁灭
+Your character's moral and ethical outlook. Some classes require particular alignments.	角色的道德与秩序倾向。部分职业要求特定阵营。
+
+# ---- 建角 ----
+Create character	创建角色
+Check your character, then create it. It is saved to your vault and enters the game.	确认角色后创建。角色会存入角色库并进入游戏。
+Appearance	外观
+Colours	颜色
+Extended colours	扩展颜色
+Palette	调色板
+This palette isn't installed.	没有安装这个调色板。
+Body	身体
+Body type	体型
+Head	头部
+Head and body	头部与身体
+Hair	头发
+Skin	皮肤
+Tattoo 1	纹身 1
+Tattoo 2	纹身 2
+Tail	尾巴
+Wings	翅膀
+Face	面部
+Show the whole body	显示全身
+Close-up of the head	头部特写
+Drag to turn · wheel to zoom · double-click to reset	拖动旋转 · 滚轮缩放 · 双击重置
+Head, body, colours and voice. Drag the preview to turn your character.	头部、身体、颜色与语音。拖动预览可旋转角色。
+Choose a race.	请选择种族。
+Choose a class.	请选择职业。
+Choose a portrait.	请选择肖像。
+Custom portrait	自定义肖像
+Loading portraits…	载入肖像中…
+The picture other players see for your character.	其他玩家看到的角色肖像。
+The picture other players see for your character, in the party list, on the character sheet and in conversations.	其他玩家在队伍列表、角色卡和对话中看到的角色肖像。
+Voice set	语音包
+The voice set your character speaks with	角色使用的语音
+First name	名
+Last name	姓
+Enter a first name.	请输入名字。
+Age	年龄
+Deity	信仰神祇
+What others see when they examine your character.	别人检视你的角色时看到的内容。
+Your character's name is how other players will know you. Deity, age and description are for role-play.	其他玩家靠角色名认识你。神祇、年龄与描述用于角色扮演。
+Your name is how other players will know you. Deity, age and description are for role-play.	其他玩家靠名字认识你。神祇、年龄与描述用于角色扮演。
+Gender decides the body models, portraits and voices offered. Both are equal in the rules.	性别决定可选的身体模型、肖像与语音，规则上两者相同。
+Male and female characters are equal in the rules; gender changes appearance, portraits and voice.	男女角色在规则上相同；性别只影响外观、肖像与语音。
+Your race sets ability adjustments, racial feats, skill points and the favoured class. Double-click to choose and continue.	种族决定属性调整、种族专长、技能点与偏好职业。双击即可选择并继续。
+Your race's favoured class: no multiclass experience penalty	你种族的偏好职业：兼职不扣经验值
+Favoured	偏好
+No adjustments	无调整
+Not allowed	不允许
+At the maximum	已达上限
+Your first class. Prestige classes open up later, through level-up.	你的第一个职业。进阶职业要在之后升级时才能选。
+Ability scores	属性值
+Spend your points on the six abilities. Higher scores cost more; racial adjustments apply on top.	把点数分配给六项属性。数值越高花费越多；种族调整另外计算。
+Scores your class suggests, fitted to your points	按职业建议分配你的点数
+Hit points, Fortitude	生命值、强韧
+Melee attacks and damage, carrying	近战攻击与伤害、负重
+Armour class, ranged attacks, Reflex	护甲等级、远程攻击、反射
+Skill points, wizard spells	技能点、法师法术
+Will, divine spells, Spot and Listen	意志、神术、侦察与聆听
+Social skills, sorcerer and bard spells	社交技能、术士与吟游诗人法术
+Package	套组
+A package is a ready-made build for your class. Recommended lets it choose your skills, feats and spells.	套组是职业的现成配置。选「推荐」会由套组帮你选技能、专长与法术。
+Let your class package choose for you	让职业套组替你选择
+Press Enter to use it	按 Enter 使用
+Class options	职业选项
+Choices your class makes at its first level.	职业在第 1 级要做的选择。
+Choices this class makes at its first level.	这个职业在第 1 级要做的选择。
+Choices your class makes at its first level: a cleric's domains, a wizard's school of magic, a familiar or animal companion.	职业在第 1 级要做的选择：牧师的领域、法师的学派、魔宠或动物伙伴。
+No class options at this level.	这一级没有职业选项。
+Familiar	魔宠
+Animal companion	动物伙伴
+School of magic	法术学派
+Domains  ·  choose two	领域  ·  选两个
+Abjuration	防护系
+Conjuration	咒法系
+Divination	预言系
+Enchantment	惑控系
+Evocation	塑能系
+Illusion	幻术系
+Necromancy	死灵系
+Transmutation	变化系
+No model	没有模型
+Class skills	本职技能
+Cross-class skills  ·  2 points per rank	跨职技能  ·  每级 2 点
+Class skills cost one point per rank, cross-class skills two. Unspent points are saved for later levels.	本职技能每级花 1 点，跨职技能花 2 点。没用完的点数留到之后。
+Class skills cost one point per rank, cross-class skills two. Ranks are capped at level + 3 (half that for skills none of your classes has). Unspent points are saved for later levels.	本职技能每级花 1 点，跨职技能花 2 点。技能上限为等级 + 3（所有职业都没有的技能减半）。没用完的点数留到之后。
+Skill points	技能点
+Remove a rank	减少一级
+Search skills	搜索技能
+Search feats	搜索专长
+Feats to choose	可选专长
+Available	可选
+Gained automatically	自动获得
+Take the selected feat	选取这个专长
+Give back the selected chosen feat	退回选中的专长
+Double-click to remove	双击移除
+Select a feat to read about it; double-click to add or remove it.	选中专长可查看说明；双击添加或移除。
+Select a feat to read about it; double-click to add or remove it. Feats whose requirements you don't meet are not listed.	选中专长可查看说明；双击添加或移除。不符合条件的专长不会列出。
+Spells	法术
+Choose the spells your character starts with.	选择角色的初始法术。
+Click spells to learn them; their descriptions show here.	点击法术即可学习；说明会显示在这里。
+Spells to learn	可学法术
+Learnt	已学会
+Cantrips	戏法
+Cantrip	戏法
+No new spells at this level.	这一级没有新法术。
+
+# ---- 升级 ----
+Level up	升级
+Level Up	升级
+Advance a class you have, or take a new one. Prestige classes appear once you meet their requirements.	提升现有职业或选择新职业。进阶职业在满足条件后出现。
+Choose a class to advance. Select a class to read about it; classes you can't take yet show what they need.	选择要提升的职业。选中职业可查看说明；还不能选的职业会显示所需条件。
+Choose the feats this level gives you. Double-click to add or remove.	选择这一级获得的专长。双击添加或移除。
+Choose the spells this level adds.	选择这一级新增的法术。
+Spend this level's skill points. Class skills cost one point per rank, cross-class skills two.	分配这一级的技能点。本职技能每级 1 点，跨职技能 2 点。
+Every fourth level raises one ability score by one point.	每 4 级可提升一项属性 1 点。
+Ability increase	属性提升
+Check the new level, then confirm it.	检查新等级的内容后确认。
+Not available yet	暂时不能选
+Not available:	目前不能选择：
+Prestige	进阶
+Ability	属性
+Current	目前
+
+# ---- 角色卡 ----
+Character	角色
+Identity	身份
+Abilities	属性
+Strength	力量
+Dexterity	敏捷
+Constitution	体质
+Intelligence	智力
+Wisdom	感知
+Charisma	魅力
+STRENGTH	力量
+Str	力
+Dex	敏
+Con	体
+Int	智
+Wis	感
+Cha	魅
+Base score	基础值
+Base	基础
+Modifier	调整值
+Total	合计
+Class and racial	职业与种族
+Class base	职业基础
+From effects and items	来自效果与物品
+Feats, items and effects	专长、物品与效果
+Penalties	减值
+Temporary	临时
+Magical	魔法
+Saving throws	豁免检定
+Fortitude	强韧
+Reflex	反射
+Will	意志
+Combat	战斗
+Active combat	当前战斗
+Defensive	防御
+Attack bonus	攻击加值
+Base attack	基本攻击
+Off-hand attack	副手攻击
+Armor Class	护甲等级
+Armour class	护甲等级
+Armour	护甲
+Shield	盾牌
+Natural	天生防御
+Dodge	闪避
+Deflection	偏斜
+Size	体型
+Speed	速度
+Hit points	生命值
+Spell resistance	法术抗力
+Arcane failure	奥术失败
+Arcane spell failure	奥术失败率
+Armour check	护甲检定
+Armour check penalty	护甲检定减值
+Unencumbered up to	无负重上限
+Skills	技能
+Ranks	级数
+Trained only	需受训
+Feats	专长
+No feats.	没有专长。
+No description.	没有说明。
+Subrace	亚种
+Maximum level	最高等级
+Melee attack and damage rolls, how much you can carry, and Strength skills such as Discipline.	近战攻击与伤害、可携带重量，以及纪律等力量技能。
+Armour Class (up to your armour's limit), ranged attack rolls, Reflex saves, and skills such as Hide, Move Silently, Parry and Tumble.	护甲等级（受护甲上限限制）、远程攻击、反射豁免，以及躲藏、潜行、招架、翻滚等技能。
+Hit points gained every level, Fortitude saves, and Concentration.	每级获得的生命值、强韧豁免与专注。
+Skill points every level, a wizard's spells (bonus spells and save DCs), and skills such as Lore, Search and Spellcraft.	每级技能点、法师的法术（额外法术与豁免难度），以及知识、搜索、法术辨识等技能。
+Will saves, the spells of clerics, druids, paladins and rangers, and skills such as Heal, Listen and Spot.	意志豁免，牧师、德鲁伊、圣武士与游侠的法术，以及医疗、聆听、侦察等技能。
+The spells of sorcerers and bards, turning undead, and social skills such as Persuade, Bluff and Intimidate.	术士与吟游诗人的法术、驱散亡灵，以及说服、唬骗、威吓等社交技能。
+Resists poison, disease, death magic and other attacks on your body.	抵抗毒素、疾病、死亡魔法等针对身体的攻击。
+Lets you dodge area attacks such as fireballs and traps for half damage or less.	让你躲开火球、陷阱等范围攻击，伤害减半或更少。
+Resists charms, fear, compulsions and other attacks on your mind.	抵抗魅惑、恐惧、强制等针对心智的攻击。
+Hostile spells must beat this number (d20 + caster level) to affect you.	敌对法术要超过这个数值（d20 + 施法者等级）才能影响你。
+The chance that an arcane spell with a somatic component fails because of the armour and shield you wear.	带姿势成分的奥术因护甲与盾牌而失败的几率。
+
+# ---- 状态框与队伍 ----
+A new level is waiting: click to level up	可以升级了：点击升级
+Uninjured	未受伤
+Barely injured	轻微受伤
+Wounded	受伤
+Badly wounded	重伤
+Near death	濒死
+Dead	死亡
+Henchman	同伴
+Summoned	召唤物
+Dominated	被支配
+Party member	队友
+Character (C)	角色 (C)
+Journal (J)	日志 (J)
+Party Leader	队长
+Tell Player	私聊玩家
+No other players are here.	这里没有其他玩家。
+Attitude	态度
+Like	友好
+Dislike	敌视
+Reaction	反应
+Invited	已邀请
+Invited you	邀请了你
+PvP Zone	PvP 区域
+Never show this again.	不再显示。
+Health	生命
+Inventory	物品栏
+Journal	日志
+Map	地图
+Rest	休息
+Spellbook	法术书
+Player List	玩家列表
+Character Record	角色记录
+Cancel rest	取消休息
+Cancel this action	取消这个动作
+Chat Mode	聊天模式
+Talk	交谈
+Talk:	交谈：
+Shout	喊话
+Whisper	低语
+Party	队伍
+Tell	私聊
+Wait for help from another player or choose	等待其他玩家救援，或选择
+You are portalling, you can't do anything right now.	正在传送服务器，现在无法行动。
+You are no longer portalling, you can do things again.	传送结束，可以行动了。
+
+# ---- 对话、交易、检视 ----
+End conversation	结束对话
+Barter	交易
+Barter with 	交易对象：
+Offer	出价
+Your offer	你的出价
+Your gold offer	你出的金币
+Offer gold	出金币
+Offer locked	出价已锁定
+Lock your offer	锁定出价
+Choosing	选择中
+Accept the trade once both offers are locked	双方锁定出价后接受交易
+Creature	生物
+Door	门
+Item	物品
+Object	物件
+Trap	陷阱
+Damage	伤害
+Critical	重击
+Charges	充能
+Weight	重量
+Requires	需要
+Max Dex	敏捷上限
+Spell failure	法术失败
+Unidentified	未鉴定
+Properties	特性
+Properties:	特性：
+Its properties are unknown until it is identified: a merchant can, or a character skilled in Lore.	鉴定之前无法得知特性：可以找商人，或由知识技能高的角色鉴定。
+
+# ---- 物品栏与容器 ----
+Backpack	背包
+Bag	袋子
+Container	容器
+Equip	装备
+Take off	卸下
+Examine an item	检视物品
+Slot	栏位
+Drop gold	丢下金币
+Gold pieces	金币
+How many gold pieces do you want to put on the ground?	要在地上放多少金币？
+How much gold?	多少金币？
+How many items?	几件物品？
+Drop item?	要丢下物品吗？
+Split stack	拆分堆叠
+Split stack…	拆分堆叠…
+Put in container	放进容器
+Sort (modern view)	排序（现代视图）
+Grid order	按格子顺序
+Classic view: the original grid	经典视图：原版格子
+Modern view: uniform slots, sorting	现代视图：统一格子、可排序
+Arrange: repack the backpack, largest items first	整理：重排背包，大件优先
+Drag items between the bag and your backpack.	在袋子与背包之间拖动物品。
+Drag to move or swap  ·  onto the doll to equip  ·  outside the window to drop	拖动可移动或交换  ·  拖到人偶上装备  ·  拖出窗口丢弃
+Move everything into your inventory	全部移到你的物品栏
+Click or drag to your backpack to take  ·  right-click to examine	点击或拖到背包即可拿取  ·  右键检视
+Click or drag to your inventory to take  ·  right-click to examine	点击或拖到物品栏即可拿取  ·  右键检视
+Encumbered	负重过重
+Overloaded	超载
+Main hand	主手
+Off hand	副手
+Left ring	左手戒指
+Right ring	右手戒指
+Neck	项链
+Belt	腰带
+Boots	靴子
+Cloak	斗篷
+Arms	护臂
+Arrows	箭
+Bolts	弩矢
+Bullets	弹丸
+Grid	格子
+
+# ---- 商店 ----
+Store	商店
+Merchant	商人
+Buy	购买
+Buy for	买价
+Sell for	卖价
+Confirm purchase	确认购买
+Confirm sale	确认出售
+Identify	鉴定
+Your gold	你的金币
+Your pack	你的背包
+Your pack is empty.	你的背包是空的。
+Unlimited gold	金币无限
+Won't buy	不收购
+The merchant won't buy this	商人不收这件物品
+The store will not buy this.	商店不收这件物品。
+The merchant can't afford this.	商人买不起这件物品。
+You can't afford this.	你买不起这件物品。
+The merchant has nothing for sale.	商人没有东西可卖。
+Nothing of this kind for sale.	没有这类商品。
+Nothing of this kind in your pack.	你的背包里没有这类物品。
+Select an item to buy	选择要买的物品
+Select an item to sell	选择要卖的物品
+The merchant's gold: the most they can pay you	商人的金币：最多能付给你这么多
+Double-click or drag to the merchant to sell  ·  right-click for its ring	双击或拖给商人出售  ·  右键打开轮盘菜单
+Double-click or drag to your pack to buy  ·  right-click for its ring	双击或拖进背包购买  ·  右键打开轮盘菜单
+Weapons	武器
+Clothing and Armor	衣物与护甲
+Magic Items	魔法物品
+Potions & scrolls	药水与卷轴
+Scrolls and Potions	卷轴与药水
+Jewellery	首饰
+Miscellaneous	杂项
+
+# ---- 日志与地图 ----
+In progress	进行中
+Completed	已完成
+Just completed	刚刚完成
+Updated	已更新
+Earlier entries	较早的记录
+Highest	最高
+Lowest	最低
+Your journal is empty	日志是空的
+Your journal has been updated.	日志已更新。
+Nothing in progress.	没有进行中的任务。
+No completed quests yet.	还没有完成的任务。
+The quests you take on will be recorded here.	你接下的任务会记录在这里。
+Map notes	地图标记
+Map note	地图标记
+Legend	图例
+Add map pin	添加标记
+Edit Pin Text	编辑标记文字
+Text shown when you hover over this map pin.	鼠标停在标记上时显示的文字。
+Unnamed note	未命名标记
+No notes in this area.	本区域没有标记。
+Choose a position on the map for a personal note.	在地图上选一个位置放个人标记。
+Edit or delete this personal map pin.	编辑或删除这个个人标记。
+Delete this personal map pin.	删除这个个人标记。
+Save this personal map pin.	保存这个个人标记。
+Cancel pin placement	取消放置标记
+Discard changes.	放弃更改。
+Shorten this note to 4096 characters or fewer.	请把标记缩短到 4096 字以内。
+You	你
+Camera view	镜头视角
+Centre on you	以自己为中心
+Centre on you (Space)	以自己为中心（空格）
+Show the whole area	显示整个区域
+Explore further to find this area's notes.	继续探索以发现本区域的标记。
+Unexplored	未探索
+Outside the area	区域外
+Pan	平移
+Zoom	缩放
+Wheel	滚轮
+Zoom in (+)	放大 (+)
+Zoom out (−)	缩小 (−)
+
+# ---- 法术书 ----
+Cast	施放
+Cast this spell (pick a target if it needs one)	施放这个法术（需要时选择目标）
+Add to the quickbar	加入快捷栏
+Components	成分
+Verbal	言语
+Somatic	姿势
+Silent	默发
+Still	静默姿势
+Empowered	强效
+Extended	延时
+Maximized	极效
+Quickened	瞬发
+Metamagic	超魔
+Range	射程
+Personal	自身
+Touch	接触
+Short (8 m)	短（8 米）
+Medium (20 m)	中（20 米）
+Long (40 m)	长（40 米）
+Yourself	自己
+Prepare	准备
+Prepare spells	准备法术
+Prepares spells	需要准备法术
+Prepares spells in advance; each slot casts its spell once per rest.	需事先准备法术；每个法术位在两次休息间施放一次。
+Spontaneous	自发施法
+Casts any known spell using a slot of its level.	用同级法术位施放任何已知法术。
+Prepare spells normally	照常准备法术
+Prepared as	准备为
+Prepared: ready after you rest.	已准备：休息后可用。
+Ready to cast.	可以施放。
+Domain slot	领域法术位
+Empty domain slot: prepare one of your domains' spells	空的领域法术位：准备一个领域法术
+Click a spell to cast it  ·  drag it to the action bar  ·  right-click to add it to the quickbar	点击施放  ·  拖到动作栏  ·  右键加入快捷栏
+Click to cast  ·  drag to the action bar  ·  right-click: quickbar	点击施放  ·  拖到动作栏  ·  右键：快捷栏
+Your spells for today: click to cast, drag to the action bar	今天的法术：点击施放，拖到动作栏
+Click to prepare it in the next free slot.	点击准备到下一个空法术位。
+Choose the spells to prepare; they are ready after you rest	选择要准备的法术；休息后可用
+Click a spell to prepare it in the first free slot of its level  ·  click a prepared slot to empty it  ·  prepared spells are ready after resting	点击法术准备到同级第一个空位  ·  点击已准备的格子清空  ·  休息后可用
+Every slot of this level is full: click a prepared slot to empty it.	这一级的法术位已满：点击已准备的格子清空。
+No spells prepared. Open Prepare to choose spells, then rest.	没有准备法术。打开「准备」选择法术后休息。
+No spells known at this level.	这一级没有已知法术。
+No spells of this level in your spellbook.	法术书里没有这一级的法术。
+No uses left until you rest.	休息前没有剩余次数。
+Nothing to prepare at this level.	这一级没有可准备的法术。
+Opening your spellbook…	打开法术书中…
+Point at a spell to read about it.	把鼠标指向法术查看说明。
+From your spellbook	来自你的法术书
+This character casts no spells.	这个角色不会施法。
+Too low a level for this metamagic.	法术级别太低，不能套用这个超魔。
+
+# ---- 选项 ----
+Graphics	画面
+Display	显示
+Picture	图像
+Audio	音频
+Volume	音量
+Controls	控制
+Gameplay	游戏玩法
+Interface style	界面样式
+Interface scale	界面缩放
+Classic	经典
+Modern	现代
+Classic is the original game's interface, drawn from its own art; Modern is OpenWinter's redesigned one. Takes effect from the next menu or game.	经典是原版游戏界面（用原版美术绘制）；现代是 OpenWinter 重新设计的界面。下一个菜单或下一局游戏起生效。
+Quality	画质
+Quality preset	画质预设
+Sets the options below; change any of them afterwards.	一次设置下列选项，之后仍可单独调整。
+Low	低
+Medium	中
+High	高
+Ultra	极高
+Window mode	窗口模式
+Window size	窗口大小
+Windowed	窗口
+Borderless	无边框
+Fullscreen	全屏
+Borderless fills the screen and switches instantly; fullscreen takes the display exclusively.	无边框铺满屏幕且切换迅速；全屏会独占显示器。
+Only used in windowed mode; borderless and fullscreen use the screen's resolution.	只在窗口模式生效；无边框与全屏使用屏幕分辨率。
+Vertical sync	垂直同步
+Waits for the display's refresh: no tearing, slightly more input latency.	等待屏幕刷新：画面不撕裂，输入延迟略增。
+Frame rate limit	帧率上限
+Unlimited	不限制
+Show frame rate	显示帧率
+Frames per second and frame time in the top-right corner.	在右上角显示帧率与帧时间。
+Render scale	渲染比例
+Upscaling	放大算法
+How a reduced render scale is brought back up to the window.	降低渲染比例后放大回窗口尺寸的方式。
+Bilinear	双线性
+Sharpening	锐化
+For FSR upscaling (0 is sharpest).	用于 FSR 放大（0 最锐利）。
+Multisample antialiasing	多重采样抗锯齿
+Post-process antialiasing	后处理抗锯齿
+Smooths geometry edges (MSAA).	平滑模型边缘（MSAA）。
+Also smooths texture edges (foliage, fences). TAA is temporal.	同时平滑贴图边缘（树叶、栅栏）。TAA 为时间性抗锯齿。
+Texture filtering	纹理过滤
+Anisotropic 2×	各向异性 2×
+Anisotropic 4×	各向异性 4×
+Anisotropic 8×	各向异性 8×
+Anisotropic 16×	各向异性 16×
+Keeps ground textures sharp at shallow angles.	让地面贴图在斜角下保持清晰。
+Shadows	阴影
+Ambient occlusion	环境光遮蔽
+Soft contact shadows in corners and under objects (SSAO).	角落与物体下方的柔和接触阴影（SSAO）。
+Bloom	泛光
+A soft glow around bright lights and spell effects.	强光与法术特效周围的柔光。
+Brightness	亮度
+Gamma	伽马
+Raise it if dark areas look black; 2.2 is neutral.	暗处一片黑时调高；2.2 为中性值。
+Frosted glass	毛玻璃
+Panels blur what is behind them. Turn off on slower graphics cards.	面板模糊背后的画面。显卡较慢时请关闭。
+High-resolution font	高分辨率字体
+Original cursors	原版鼠标指针
+The classic gauntlet cursors (and any a module's haks provide); off uses the modern set.	原版手套指针（以及模块 hak 提供的指针）；关闭则用现代样式。
+Main menu scene	主菜单场景
+The area seen behind the main menu (from the official campaign when installed).	主菜单背景显示的区域（装有官方战役时取自战役）。
+Loading screens	载入画面
+Show hints	显示提示
+Gameplay hints while areas load.	载入区域时显示游戏提示。
+Combat, spells and the world's sound effects.	战斗、法术与世界音效。
+Interface	界面
+Clicks and interface cues.	点击与界面提示音。
+Area ambience, placed sounds and weather.	区域环境音、放置的声源与天气。
+Spoken dialogue.	对话语音。
+Mute in the background	后台静音
+Silences the game while another window has focus.	切到其他窗口时静音。
+Pause in the background	后台暂停
+The game stops while another window has focus.	切到其他窗口时暂停游戏。
+Pause in menus	打开菜单时暂停
+The game stops while the game menu or options are open.	打开游戏菜单或选项时暂停。
+Left favours interface and regional sounds; right favours sounds positioned in the world. Music is unchanged.	偏左突出界面与区域声音；偏右突出世界中有方位的声音。音乐不受影响。
+Camera mode	镜头模式
+Camera collision	镜头碰撞
+Top down stays where you turn it; chase swings round behind you as you move; driving stays right behind you.	俯视：镜头停在你转到的位置；追随：移动时镜头转到身后；驾驶：始终紧贴身后。
+Pull the camera in front of walls (only with see-through walls off; off in the original).	把镜头拉到墙前（仅在关闭透视墙壁时；原版为关闭）。
+See-through walls	透视墙壁
+Cut a hole through walls and roofs that hide you from the camera (the original's keyholing).	在挡住角色的墙和屋顶上开洞（原版的锁孔效果）。
+Mouse sensitivity	鼠标灵敏度
+Turning the camera with the middle mouse button.	按住鼠标中键旋转镜头。
+Invert vertical	垂直反转
+Moving the mouse up tilts the camera down.	鼠标上移时镜头向下。
+Keyboard turn speed	键盘转向速度
+Behaviour	行为
+Always walk	总是步行
+Walk by default; hold the walk key to run.	默认步行；按住步行键则奔跑。
+Difficulty	难度
+Game difficulty	游戏难度
+Easy	简单
+Normal	普通
+D&D Hardcore Rules	D&D 硬核规则
+Very Difficult	非常困难
+Normal: no critical hits on you. Hardcore: full rules; your area spells can hurt your companions. Very Difficult: enemies' weapons hit harder.	普通：你不会受到重击。硬核：完整规则，范围法术会伤到同伴。非常困难：敌人武器伤害更高。
+Single player	单人游戏
+Floating combat text	浮动战斗文字
+Damage numbers and misses over creatures.	在生物上方显示伤害数字与未命中。
+Nameplates over creatures and hovered objects.	在生物与鼠标指向的物件上显示名称。
+What creatures say and floating text over them.	生物说的话与头顶浮动文字。
+Text bubble mode	对话气泡模式
+Text only	仅文字
+Full (text, portrait, and bubble)	完整（文字、肖像与气泡）
+Chat text size	聊天文字大小
+Overhead text size	头顶文字大小
+Automatic follows the window height (100% up to 1080 lines).	自动随窗口高度调整（1080 线以内为 100%）。
+Use the original serif face for classic chat, conversations and creature labels. Takes effect in the next game.	经典界面的聊天、对话与生物标签使用原版衬线字体。下一局游戏起生效。
+Quickbar key labels	快捷栏按键标签
+Show each classic quickbar slot's key (F1 ...) over what it holds too; the original shows it only on empty slots.	经典快捷栏有内容的格子也显示按键（F1 …）；原版只在空格子显示。
+Layout	布局
+Primary	主要按键
+Alternate	备用按键
+Press a key…	请按一个键…
+Key cleared	已清除按键
+This key is fixed.	这个按键不能更改。
+Click a key to change it, then press the new key. Esc cancels, Backspace clears. A key taken from another action is moved here.	点击按键后按下新键即可更改。Esc 取消，Backspace 清除。被别的动作占用的键会移到这里。
+Restore the default keys	恢复默认按键
+Reset page to defaults	本页恢复默认
+Settings saved	设置已保存
+Unapplied	未应用
+Unapplied changes	有未应用的更改
+Apply changes?	要应用更改吗？
+Some options were changed but not applied.	有些选项已修改但尚未应用。
+
+# ---- 制作名单 ----
+Authors	作者
+Software	软件
+Typefaces	字体
+Interface icons	界面图标
+Built with Godot and .NET.	使用 Godot 与 .NET 构建。
+
+# ---- 按键设置 ----
+Actions	动作
+Attack	攻击
+Camera	镜头
+Camera down	镜头下移
+Camera down full	镜头移到最低
+Camera up	镜头上移
+Camera up full	镜头移到最高
+Character sheet	角色卡
+Chat	聊天
+Combat stance	战斗姿态
+Detect mode	侦察模式
+Game menu / close window	游戏菜单 / 关闭窗口
+Gesture	手势
+Hide / show interface	隐藏 / 显示界面
+Move backward	后退
+Move forward	前进
+Movement	移动
+Next inventory page	物品栏下一页
+Previous inventory page	物品栏上一页
+Pause (single player)	暂停（单人游戏）
+Player list (PvP)	玩家列表（PvP）
+Quick chat	快速聊天
+Quick load	快速读档
+Quick save	快速存档
+Radial menu	轮盘菜单
+Radial menu back	轮盘菜单返回
+Radial menu on self	对自己打开轮盘菜单
+Rotate camera left	镜头左转
+Rotate camera right	镜头右转
+Screenshot	截图
+Stealth mode	潜行模式
+Strafe left	左平移
+Strafe right	右平移
+System	系统
+Toggle camera mode	切换镜头模式
+Toggle keyhole dissolve	切换墙壁透视
+Tooltips (hold, double-tap to keep)	提示框（按住显示，连按两下固定）
+Turn left	左转
+Turn right	右转
+Walk (hold)	步行（按住）
+Windows	窗口
+Zoom in	拉近
+Zoom in full	拉到最近
+Zoom out	拉远
+Zoom out full	拉到最远
+Left Mouse	鼠标左键
+Right Mouse	鼠标右键
+Middle Mouse	鼠标中键
+Wheel Up	滚轮向上
+Wheel Down	滚轮向下
+Ambience	环境音
+Sound effects	音效
+Voices	语音
+Music	音乐
+3D resolution relative to the window. Below 100% is faster; above sharpens (supersampling).	3D 画面相对窗口的分辨率。低于 100% 更流畅；高于 100% 更清晰（超级采样）。

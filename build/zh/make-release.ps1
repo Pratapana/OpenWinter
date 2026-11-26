@@ -26,6 +26,9 @@ foreach ($p in "Aurora", "Content", "Net", "Game", "Net.Nwn") {
   Copy-Item (Join-Path $root "src\OpenWinter.$p\bin\ExportRelease\net10.0\OpenWinter.$p.dll") $data.FullName -Force
 }
 
+# 界面译文表（OpenWinter 自己写死的英文）
+Copy-Item (Join-Path $root "localization") $app -Recurse -Force
+
 # 语言设为 cn：读 lang\cn\data 的 dialog.tlk 与 ovr 里的中文字体。路径留空则由 OpenWinter 自动寻找。
 $cfg = [ordered]@{ language = "cn" }
 if ($GameRoot) { $cfg.gameRoot = $GameRoot }
