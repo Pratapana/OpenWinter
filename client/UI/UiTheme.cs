@@ -59,7 +59,10 @@ public static partial class UiTheme
         TextureRect _icon = null!;
         Button _close = null!;
         bool _drag;
+        Vector2 _grab, _from;
         const float HeaderHeight = 54;
+        // One remembered place per kind of window (a plain Window is told apart by its title).
+        string LayoutKey => "window:" + (GetType() == typeof(Window) ? TitleLabel.Text : GetType().Name);
 
         public static T Create<T>(string title, Vector2 size, string? icon = null) where T : Window, new()
         {
@@ -117,9 +120,10 @@ public static partial class UiTheme
                 {
                     if (!IsInsideTree() || !Visible) return;
                     var view = GetViewportRect().Size;
-                    var pos = GlobalPosition;
+                    // Where the player last dropped this window; must-answer windows keep their own place.
+                    var pos = (Closable ? UiLayout.Get(LayoutKey) : null) ?? GlobalPosition;
                     var clamped = new Vector2(Math.Clamp(pos.X, 0, Math.Max(0, view.X - Size.X)), Math.Clamp(pos.Y, 0, Math.Max(0, view.Y - Size.Y)));
-                    if (clamped != pos) GlobalPosition = clamped;
+                    if (clamped != GlobalPosition) GlobalPosition = clamped;
                     PivotOffset = Size / 2;
                     Scale = new Vector2(0.97f, 0.97f);
                     Modulate = Modulate with { A = 0 };
@@ -142,10 +146,18 @@ public static partial class UiTheme
         {
             if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } mb)
             {
+                if (_drag && !mb.Pressed && Closable && GlobalPosition != _from) UiLayout.Set(LayoutKey, GlobalPosition);
                 _drag = mb.Pressed && mb.Position.Y < HeaderHeight;
+                if (_drag) (_grab, _from) = (mb.GlobalPosition, GlobalPosition);
                 if (mb.Pressed) WindowStack.Activate(this);
             }
-            else if (e is InputEventMouseMotion mm && _drag) Position += mm.Relative;
+            else if (e is InputEventMouseMotion mm && _drag)
+            {
+                var others = WindowStack.Windows.Where(o => o != this && o.IsVisibleInTree()).Select(o => o.GetGlobalRect())
+                    .Concat(UiLayout.Pieces.Where(p => p.Node.IsVisibleInTree()).Select(p => p.Bounds()));
+                var to = UiLayout.Snap(GetGlobalRect(), _from + (mm.GlobalPosition - _grab), others, GetViewportRect().Size);
+                GlobalPosition = new Vector2(to.X, to.Y);
+            }
         }
     }
 

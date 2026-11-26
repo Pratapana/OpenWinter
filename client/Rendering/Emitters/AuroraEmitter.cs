@@ -136,7 +136,9 @@ public partial class AuroraEmitter : Node3D
                 : Is(render, "Aligned_to_World_Z") ? EmitterShaders.DrawUpright : EmitterShaders.DrawCamera,
         };
         // Single particles and inheriting emitters move with the emitter; the rest stay where they were born.
-        _local = single || e.Inherit;
+        // Gravity point-to-point particles that follow their emitter (inherit_local) are simulated with it too:
+        // left in the world, a creature's moving target pulls them across the ground into streaks metres long.
+        _local = single || e.Inherit || e.P2P && !e.P2PBezier && e.InheritLocal;
         _process = new ShaderMaterial { Shader = single ? EmitterShaders.SingleProcess : EmitterShaders.Process };
         _process.SetShaderParameter("mode", processMode);
         _process.SetShaderParameter("manual_trail", _manualTrail);

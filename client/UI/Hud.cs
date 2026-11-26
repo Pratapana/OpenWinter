@@ -118,6 +118,15 @@ public partial class Hud : CanvasLayer
         ]);
         AddChild(Menu);
 
+        UiLayout.Register("player", "头像与队伍", left);
+        UiLayout.Register("target", "目标与提示", top);
+        UiLayout.Register("area", "区域、小地图、任务", TopRight);
+        UiLayout.Register("quickbar", "快捷列", ActionBarSlot);
+        UiLayout.Register("menu", "功能按钮", Menu);
+        var arrange = new HudArrange { Name = "HudArrange" };
+        AddChild(arrange);
+        UiLayout.Arrange = arrange.Open;
+
         State.LevelUpAvailable += () =>
         {
             Toasts.Show("New level available", "Open your character sheet (C) or click your level to level up.", "levelup", Palette.AccentBright, 6);

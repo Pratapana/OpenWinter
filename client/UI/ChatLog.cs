@@ -56,6 +56,7 @@ public partial class ChatLog : PanelContainer
         _log.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.6f));
         _log.AddThemeConstantOverride("outline_size", 3);
         col.AddChild(_log);
+        UiLayout.Register("chat", "聊天与讯息", this);
     }
 
     void SetFilter(Category? cat)

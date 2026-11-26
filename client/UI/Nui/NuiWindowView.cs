@@ -180,7 +180,8 @@ public partial class NuiWindowView : Control
     public NuiElement? FindElement(string id, int row = -1)
     {
         if (_rootView == null) return null;
-        foreach (var e in All(_rootView))
+        // The root counts too: PRC's spellbook puts the group it swaps at the root of the window.
+        foreach (var e in All(_rootView).Prepend(_rootView))
         {
             if (e.Node.Id == id && (row < 0 || e.Row == row)) return e;
             if (row >= 0 && e is NuiListView list && list.RowElement(row, id) is { } re) return re;
