@@ -84,10 +84,17 @@ public partial class OptionsView : VBoxContainer
         footer.AddChild(_status);
         var revert = Ui.Button("Revert", Revert);
         revert.CustomMinimumSize = new Vector2(100, 38);
+        Styles.NwnButtonFrame(revert, primary: false);
         footer.AddChild(revert);
         _apply = Ui.Primary("Apply", Apply);
-        _apply.CustomMinimumSize = new Vector2(130, 38);
+        _apply.CustomMinimumSize = new Vector2(110, 38);
+        Styles.NwnButtonFrame(_apply, primary: false);
         footer.AddChild(_apply);
+        // 确定：应用后直接关闭选项界面
+        var ok = Ui.Primary("确定", () => { Apply(); Done?.Invoke(); });
+        ok.CustomMinimumSize = new Vector2(110, 38);
+        Styles.NwnButtonFrame(ok, primary: true);
+        footer.AddChild(ok);
         Show(Page.Graphics);
         UpdateDirty();
     }
@@ -446,6 +453,8 @@ public partial class OptionsView : VBoxContainer
             v => { i.OriginalCursors = v; HudParts.Cursors.InstallPointer(); });
         Toggle("Quickbar key labels", "Show each classic quickbar slot's key (F1 ...) over what it holds too; the original shows it only on empty slots.",
             i.QuickbarKeyLabels, v => i.QuickbarKeyLabels = v);
+        Toggle("展开快捷栏", "同时显示三排快捷栏（第一排 / Shift / Ctrl），每排都能在「调整界面位置」里单独拖动并吸附。",
+            i.ExpandedQuickbar, v => i.ExpandedQuickbar = v);
         Slider("Chat text size", null, i.ChatFontSize, 11, 24, 1, v => $"{v:0} px", v => i.ChatFontSize = (int)v);
         Toggle("High-resolution font", "Use the original serif face for classic chat, conversations and creature labels. Takes effect in the next game.", i.HighResolutionFont, v => i.HighResolutionFont = v);
         Slider("Overhead text size", "What creatures say and floating text over them.", i.OverheadTextSize, 11, 30, 1, v => $"{v:0} px", v => i.OverheadTextSize = (int)v);

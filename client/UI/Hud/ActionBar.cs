@@ -40,16 +40,31 @@ public partial class ActionBar : Control
     /// <summary>The bar the keys and slots show now: Shift held → 2, Ctrl held → 3, else the chosen one.</summary>
     public int Page { get; private set; }
 
+    /// <summary>Pinned to one bar (0–2): the expanded-quickbar rows each show their own page.</summary>
+    public int? FixedPage;
+
+    /// <summary>The abilities button at the right end; only the main bar keeps it when the bars are expanded.</summary>
+    public bool ShowFeatButton = true;
+
+    /// <summary>Shown before each slot's key label, so the expanded rows read ⇧F1 / ⌃F1.</summary>
+    public string KeyPrefix = "";
+
     public override void _Ready()
     {
         (Book, User) = AbilityServices.For(Session, Casting);
         MouseFilter = MouseFilterEnum.Ignore;
-        _panel = Ui.Glass(new PanelContainer(), Styles.Hud(6, Palette.Radius), 0.8f);
+        // 整个底板去掉（只剩每格自己的边框和半透明底），仅保留内容内边距
+        _panel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var bareStyle = new StyleBoxEmpty();
+        bareStyle.ContentMarginLeft = 8; bareStyle.ContentMarginRight = 8;
+        bareStyle.ContentMarginTop = 6; bareStyle.ContentMarginBottom = 6;
+        _panel.AddThemeStyleboxOverride("panel", bareStyle);
         AddChild(_panel);
         var row = Ui.HBox(4);
         row.MouseFilter = MouseFilterEnum.Ignore;
         _panel.AddChild(row);
         _pager = new PageIndicator { Bar = this };
+        _pager.Visible = FixedPage == null;
         row.AddChild(_pager);
         for (int i = 0; i < Slots; i++)
         {
@@ -57,9 +72,12 @@ public partial class ActionBar : Control
             _views[i] = new ActionSlotView { Bar = this, Index = i };
             row.AddChild(_views[i]);
         }
-        var more = IconButton.Create("feat", "Abilities (K): feats, skills, items, emotes · drag them onto the bar", 30, 16, () => User.ToggleAbilitiesWindow?.Invoke());
-        more.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        row.AddChild(more);
+        if (ShowFeatButton)
+        {
+            var more = IconButton.Create("feat", "Abilities (K): feats, skills, items, emotes · drag them onto the bar", 30, 32, () => User.ToggleAbilitiesWindow?.Invoke());
+            more.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            row.AddChild(more);
+        }
 
         _hint = Ui.Text("", Ui.TextStyle.Strong, Palette.AccentBright, Palette.FontSmall);
         _hint.AddThemeStyleboxOverride("normal", Styles.Box(Palette.Bg0 with { A = 0.85f }, 12, Palette.AccentDim, 1, 14, 4, shadow: 8));
@@ -122,7 +140,9 @@ public partial class ActionBar : Control
             Book.Refresh();
             Session.Request("spellbook"); // spell names, icons and uses
         }
-        int page = Input.IsKeyPressed(Key.Ctrl) ? 2 : Input.IsKeyPressed(Key.Shift) ? 1 : _basePage;
+        bool expanded = Settings.Current.Interface.ExpandedQuickbar;
+        int page = FixedPage
+            ?? (expanded ? _basePage : Input.IsKeyPressed(Key.Ctrl) ? 2 : Input.IsKeyPressed(Key.Shift) ? 1 : _basePage);
         if (page != Page) { Page = page; Redraw(); }
         bool targeting = User.TargetingFor != null && Casting.Interaction.Targeting != null;
         if (_noticeFor > 0) _noticeFor -= delta;
@@ -140,6 +160,7 @@ public partial class ActionBar : Control
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if (!IsVisibleInTree()) return;                                  // 收起的排不抢按键
         if (e is not InputEventKey { Pressed: true, Echo: false } k || k.AltPressed || UI.DM.ChatInput.Typing) return;
         // Slot keys come from Options → Controls (F1–F12 by default); Shift and Ctrl pick the second and third bar.
         string key = (k.PhysicalKeycode != Key.None ? k.PhysicalKeycode : k.Keycode).ToString();
@@ -148,7 +169,21 @@ public partial class ActionBar : Control
             for (int j = 0; j < 2; j++)
             {
                 if (bindings.Get(Preferences.ActionCatalog.Quickbar(i), j) is not { IsEmpty: false, Alt: false } b || b.Key != key) continue;
-                int page = k.CtrlPressed ? 2 : k.ShiftPressed ? 1 : _basePage;
+                int page;
+                if (FixedPage is int pinned)
+                {
+                    // 展开的三排各管一页：第一排无修饰键，第二排 Shift，第三排 Ctrl
+                    if (pinned == 1 && !k.ShiftPressed) continue;
+                    if (pinned == 2 && !k.CtrlPressed) continue;
+                    if (pinned == 0 && (k.ShiftPressed || k.CtrlPressed)) continue;
+                    page = pinned;
+                }
+                else if (Settings.Current.Interface.ExpandedQuickbar)
+                {
+                    if (k.ShiftPressed || k.CtrlPressed) continue;           // 展开时主栏只接无修饰键
+                    page = _basePage;
+                }
+                else page = k.CtrlPressed ? 2 : k.ShiftPressed ? 1 : _basePage;
                 UseSlot(page, i);
                 GetViewport().SetInputAsHandled();
                 return;
@@ -480,7 +515,7 @@ public partial class ActionBar : Control
         }
 
         BarSlot? Slot => Bar._bars[Bar.Page][Index];
-        string Key => Preferences.InputBindings.KeyText(Preferences.ActionCatalog.Quickbar(Index)) is { Length: > 0 } text ? text : $"F{Index + 1}";
+        string Key => Bar.KeyPrefix + (Preferences.InputBindings.KeyText(Preferences.ActionCatalog.Quickbar(Index)) is { Length: > 0 } text ? text : $"F{Index + 1}");
 
         public void Flash() { _flash = 0.25; _sweep = 1; QueueRedraw(); }
 
@@ -543,9 +578,10 @@ public partial class ActionBar : Control
             var font = Fonts.UiBold;
             const int fs = 10;
             var ts = font.GetStringSize(Key, HorizontalAlignment.Left, -1, fs);
-            var cap = new Rect2(new Vector2(2, 2), new Vector2(ts.X + 6, 13));
-            DrawStyleBox(Styles.Box(new Color(0, 0, 0, 0.62f), 3, null, 0, 0), cap);
-            DrawString(font, cap.Position + new Vector2(3, 10.5f), Key, HorizontalAlignment.Left, -1, fs, look != null ? Palette.TextSecondary : Palette.TextMuted);
+            // 只画文字，不再垫黑底（带一层描边保证在亮图标上也看得清）
+            var at = new Vector2(3, 10.5f);
+            DrawStringOutline(font, at, Key, HorizontalAlignment.Left, -1, fs, 3, new Color(0, 0, 0, 0.75f));
+            DrawString(font, at, Key, HorizontalAlignment.Left, -1, fs, look != null ? Palette.TextSecondary : Palette.Text);
         }
 
         public override void _GuiInput(InputEvent e)

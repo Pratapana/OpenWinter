@@ -36,7 +36,13 @@ public partial class Minimap : Control
 
         // The round window: a mask that draws a circle and clips the map to it.
         _mask = new Control { ClipChildren = ClipChildrenMode.Only, MouseFilter = MouseFilterEnum.Ignore, Size = new Vector2(Diameter, Diameter) };
-        _mask.Draw += () => _mask.DrawCircle(_mask.Size / 2, Diameter / 2 - 1, Colors.White, true, -1, true);
+        // DragonUI 的圆形遮罩贴图（带四个凹口），没有就用圆
+        _mask.Draw += () =>
+        {
+            var maskTex = Icons.Get("minimapmask", 512);
+            if (maskTex != null) _mask.DrawTextureRect(maskTex, new Rect2(Vector2.Zero, _mask.Size), false);
+            else _mask.DrawCircle(_mask.Size / 2, Diameter / 2 - 1, Colors.White, true, -1, true);
+        };
         AddChild(_mask);
         _view = new MapView
         {
@@ -48,7 +54,13 @@ public partial class Minimap : Control
 
         // Bezel, north marker and inner shadow over the map.
         _ring = new Control { MouseFilter = MouseFilterEnum.Ignore, Size = new Vector2(Diameter + 16, Diameter + 16) };
-        _ring.Draw += DrawRing;
+        // DragonUI 的小地图边框贴图（金/灰环 + 四个金色箭头）
+        _ring.Draw += () =>
+        {
+            var ringTex = Icons.Get("minimapring", 512);
+            if (ringTex != null) _ring.DrawTextureRect(ringTex, new Rect2(Vector2.Zero, _ring.Size), false);
+            else DrawRing();
+        };
         AddChild(_ring);
 
         var zoomIn = MapGlyphs.Button(MapGlyphs.Kind.Plus, "Zoom in", () => SetZoom(_zoomLevel + 1), 24, round: true);

@@ -108,8 +108,10 @@ public partial class Main
             foreach (var (k, v) in choice) _args[k] = v;
             var server = choice.GetValueOrDefault("connect") ?? choice.GetValueOrDefault("connect-nwn");
             string title = server ?? ModuleTitle(choice.GetValueOrDefault("module", ""));
+            string artModule = choice.GetValueOrDefault("module", _cfg.Module);
+            string? artPath = LoadingScreen.ModuleArtPath(artModule, choice.ContainsKey("load"));
             _loading.Present(server != null ? "Joining server" : choice.ContainsKey("load") ? "Loading saved game" : "Starting module", title,
-                FrontEndContent.Base, status: server != null ? "Connecting…" : "Loading the module…");
+                FrontEndContent.Base, status: server != null ? "Connecting…" : "Loading the module…", artPath: artPath, savingArt: choice.ContainsKey("load"));
             // Let the loader draw before the (synchronous) module load.
             _ = StartAfterFrames(menu);
         };
@@ -165,7 +167,7 @@ public partial class Main
         if (_args.TryGetValue("capture-connection-failure", out var failureDir)) _ = CaptureConnectionFailure(failureDir, failure);
         if (!_loading.Showing && !_args.ContainsKey("look") && !_args.ContainsKey("bench"))
             _loading.Present(singlePlayer ? "Starting module" : "Joining server", _args.GetValueOrDefault("connect") ?? _args.GetValueOrDefault("connect-nwn") ?? System.IO.Path.GetFileNameWithoutExtension(_args.GetValueOrDefault("module", _cfg.Module).TrimEnd('/', '\\')),
-                FrontEndContent.Base, status: "Loading…");
+                FrontEndContent.Base, status: "Loading…", artPath: LoadingScreen.ModuleArtPath(_args.GetValueOrDefault("module", _cfg.Module), _args.ContainsKey("load")), savingArt: _args.ContainsKey("load"));
         _gameMenu = new GameMenu { Name = "GameMenu", Session = _session, SinglePlayer = singlePlayer };
         _frontLayer.AddChild(_gameMenu);
         _options = OptionsWindow.Create();

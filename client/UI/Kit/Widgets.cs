@@ -165,8 +165,18 @@ public partial class Bar : Control
     public bool ShowTrail = true;
     public int FontSize = 12;
     public string? TextOverride;
+    /// <summary>贴图填充（如 DragonUI 的血条材质）；为空时用纯色渐变。</summary>
+    public Texture2D? FillTexture;
     float _value = 1, _trail = 1, _extra;
     float _max = 1, _current;
+
+    /// <summary>换填充贴图（血条按血量换色）并立即重绘。</summary>
+    public void SetFillTexture(Texture2D? tex)
+    {
+        if (ReferenceEquals(FillTexture, tex)) return;
+        FillTexture = tex;
+        QueueRedraw();
+    }
 
     public void Set(float current, float max, float extra = 0)
     {
@@ -199,9 +209,18 @@ public partial class Bar : Control
         if (_value > 0)
         {
             var fill = new Rect2(inner.Position, new Vector2(Math.Max(Radius * 2, inner.Size.X * _value), inner.Size.Y));
-            DrawStyleBox(Rounded(Fill), fill);
-            // Lighter top half for a little depth.
-            DrawStyleBox(Rounded(FillTop with { A = 0.35f }), new Rect2(fill.Position, new Vector2(fill.Size.X, fill.Size.Y * 0.45f)));
+            if (FillTexture != null)
+            {
+                // 贴图按整条满格宽度采样，只画出当前进度部分
+                float fullW = inner.Size.X;
+                var srcW = FillTexture.GetWidth() * (_value);
+                DrawTextureRectRegion(FillTexture, fill, new Rect2(0, 0, srcW, FillTexture.GetHeight()));
+            }
+            else
+            {
+                DrawStyleBox(Rounded(Fill), fill);
+                DrawStyleBox(Rounded(FillTop with { A = 0.35f }), new Rect2(fill.Position, new Vector2(fill.Size.X, fill.Size.Y * 0.45f)));
+            }
         }
         if (_extra > 0)
         {
@@ -242,18 +261,16 @@ public partial class IconButton : Button
         int pad = (size - iconSize) / 2;
         foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
         {
-            var s = Styles.Box(state switch
-            {
-                "hover" => new Color(1, 1, 1, 0.07f),
-                "pressed" or "hover_pressed" => Palette.Accent with { A = 0.16f },
-                _ => Colors.Transparent,
-            }, Palette.RadiusSmall, null, 0, pad, pad);
+            // 所有状态都不画底色：点击/悬停只让图标本身变亮
+            var s = Styles.Box(Colors.Transparent, Palette.RadiusSmall, null, 0, pad, pad);
             b.AddThemeStyleboxOverride(state, s);
         }
-        b.AddThemeColorOverride("icon_normal_color", Palette.TextSecondary);
-        b.AddThemeColorOverride("icon_hover_color", Palette.AccentBright);
-        b.AddThemeColorOverride("icon_pressed_color", Palette.AccentBright);
-        b.AddThemeColorOverride("icon_hover_pressed_color", Palette.AccentBright);
+        // [ZH] 图标不再染色：彩色皮肤（如 DragonUI）需要保留原色
+        b.AddThemeColorOverride("icon_normal_color", Colors.White);
+        b.AddThemeColorOverride("icon_hover_color", new Color(1.45f, 1.45f, 1.45f));
+        b.AddThemeColorOverride("icon_pressed_color", new Color(1.7f, 1.7f, 1.7f));
+        b.AddThemeColorOverride("icon_hover_pressed_color", new Color(1.7f, 1.7f, 1.7f));
+        b.AddThemeColorOverride("icon_disabled_color", new Color(1, 1, 1, 0.4f));
         if (pressed != null) b.Pressed += pressed;
         return b;
     }

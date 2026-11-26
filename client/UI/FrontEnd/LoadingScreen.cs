@@ -17,6 +17,7 @@ public partial class LoadingScreen : CanvasLayer
     Control _root = null!;
     TextureRect _art = null!;
     Control _frame = null!;
+    AspectRatioContainer _frameBox = null!;
     TextureRect[] _shots = null!;
     List<Texture2D> _pictures = new();
     int _picture;
@@ -72,13 +73,25 @@ public partial class LoadingScreen : CanvasLayer
         _root.AddChild(_art);
         _atmosphere = new Atmosphere { Smoke = 1, LeftShade = 0.45f, Vignette = 0.9f, Embers = 0.7f };
         _root.AddChild(_atmosphere);
+        // 居中一列：模组预览图 → 标题 → 提示 → 加载进度
+        var column = Ui.VBox(Palette.Space3);
+        column.AnchorLeft = column.AnchorRight = 0.5f;
+        column.AnchorTop = column.AnchorBottom = 0.5f;
+        column.OffsetLeft = -460; column.OffsetRight = 460;
+        column.OffsetTop = -330; column.OffsetBottom = 330;
+        column.Alignment = BoxContainer.AlignmentMode.Center;
+        column.MouseFilter = Control.MouseFilterEnum.Ignore;
+        _root.AddChild(column);
+
         var frameBox = new AspectRatioContainer
         {
-            Ratio = 1.92f, StretchMode = AspectRatioContainer.StretchModeEnum.Fit, AlignmentVertical = AspectRatioContainer.AlignmentMode.Begin,
-            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.1f, AnchorBottom = 0.6f, OffsetLeft = -420, OffsetRight = 420,
+            Ratio = 1.92f, StretchMode = AspectRatioContainer.StretchModeEnum.Fit,
+            AlignmentVertical = AspectRatioContainer.AlignmentMode.Begin,
+            CustomMinimumSize = new Vector2(880, 458),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _root.AddChild(frameBox);
+        _frameBox = frameBox;
+        column.AddChild(frameBox);
         var frame = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, ClipContents = true };
         var frameStyle = Styles.Box(Colors.Black, 4, Palette.Accent with { A = 0.55f }, 1, 0, shadow: 40, shadowAlpha: 0.7f);
         frame.AddThemeStyleboxOverride("panel", frameStyle);
@@ -101,79 +114,122 @@ public partial class LoadingScreen : CanvasLayer
         var rimStyle = Styles.Box(Colors.Transparent, 4, Palette.Accent with { A = 0.6f }, 1, 0);
         rim.AddThemeStyleboxOverride("panel", rimStyle);
         frame.AddChild(rim);
-        // A deep shade along the bottom for the text.
-        _root.AddChild(new ColorRect
+
+        // 图下：状态行 → 分隔线 → 进度 → 提示（参照原版加载画面）
+        _kicker = Ui.Text("", Ui.TextStyle.Caption, Palette.Accent, 12);
+        _kicker.AddThemeFontOverride("font", new FontVariation { BaseFont = Fonts.UiBold, SpacingGlyph = 3 });
+        _kicker.HorizontalAlignment = HorizontalAlignment.Center;
+        _kicker.Visible = false;                                   // 原版不显示模组名，保留供经典界面读取
+        column.AddChild(_kicker);
+        _title = Ui.Text("", Ui.TextStyle.Display, new Color("f4dca6"), 38);
+        _title.HorizontalAlignment = HorizontalAlignment.Center;
+        _title.ClipText = true;
+        _title.Visible = false;
+        column.AddChild(_title);
+
+        _status = Ui.Text("", Ui.TextStyle.Caption, Palette.TextSecondary, 15);
+        _status.HorizontalAlignment = HorizontalAlignment.Center;
+        column.AddChild(_status);
+
+        column.AddChild(new Divider
         {
-            AnchorRight = 1, AnchorBottom = 1, MouseFilter = Control.MouseFilterEnum.Ignore,
-            Material = new ShaderMaterial { Shader = new Shader { Code = "shader_type canvas_item; void fragment() { COLOR = vec4(0.02, 0.022, 0.03, smoothstep(0.5, 1.0, UV.y) * 0.85); }" } },
+            Color = Palette.Accent with { A = 0.55f }, Fade = Divider.FadeMode.None,
+            CustomMinimumSize = new Vector2(0, 1),
         });
 
-        // Bottom-left: module kicker, area title, status and progress.
-        var block = Ui.VBox(Palette.Space2);
-        block.AnchorTop = block.AnchorBottom = 1;
-        block.AnchorRight = 1;
-        block.OffsetLeft = 88; block.OffsetRight = -88; block.OffsetTop = -230; block.OffsetBottom = -56;
-        block.Alignment = BoxContainer.AlignmentMode.End;
-        block.MouseFilter = Control.MouseFilterEnum.Ignore;
-        _root.AddChild(block);
-
-        var row = Ui.HBox(Palette.Space6);
-        row.MouseFilter = Control.MouseFilterEnum.Ignore;
-        block.AddChild(row);
-        var left = Ui.VBox(2);
-        left.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        left.Alignment = BoxContainer.AlignmentMode.End;
-        left.MouseFilter = Control.MouseFilterEnum.Ignore;
-        row.AddChild(left);
-        _kicker = Ui.Text("", Ui.TextStyle.Caption, Palette.Accent, 13);
-        _kicker.AddThemeFontOverride("font", new FontVariation { BaseFont = Fonts.UiBold, SpacingGlyph = 3 });
-        left.AddChild(_kicker);
-        _title = Ui.Text("", Ui.TextStyle.Display, new Color("f4dca6"), 50);
-        _title.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.75f));
-        _title.AddThemeConstantOverride("shadow_outline_size", 10);
-        _title.AddThemeConstantOverride("shadow_offset_y", 2);
-        _title.ClipText = true;
-        left.AddChild(_title);
-
-        // Hint card on the right.
-        _hintBox = new PanelContainer { CustomMinimumSize = new Vector2(460, 0), SizeFlagsVertical = Control.SizeFlags.ShrinkEnd, MouseFilter = Control.MouseFilterEnum.Ignore };
-        var hintStyle = Styles.Box(new Color(0.04f, 0.045f, 0.06f, 0.72f), Palette.Radius, Palette.LineStrong, 1, 18, 14);
-        hintStyle.BorderColor = Palette.Accent with { A = 0.5f };
-        hintStyle.BorderWidthLeft = 3;
-        ((PanelContainer)_hintBox).AddThemeStyleboxOverride("panel", hintStyle);
-        var hintCol = Ui.VBox(4);
-        hintCol.MouseFilter = Control.MouseFilterEnum.Ignore;
-        _hintHead = Ui.Text("HINT", Ui.TextStyle.Caption, Palette.Accent);
-        _hintHead.AddThemeFontOverride("font", new FontVariation { BaseFont = Fonts.UiBold, SpacingGlyph = 2 });
-        hintCol.AddChild(_hintHead);
-        _hint = Ui.Text("", Ui.TextStyle.Reading, Palette.Text, 18);
-        _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _hint.CustomMinimumSize = new Vector2(420, 0);
-        hintCol.AddChild(_hint);
-        _hintBox.AddChild(hintCol);
-        row.AddChild(_hintBox);
-
-        block.AddChild(new Control { CustomMinimumSize = new Vector2(0, 10) });
         _progress = new ProgressLine { CustomMinimumSize = new Vector2(0, 3) };
-        block.AddChild(_progress);
+        column.AddChild(_progress);
+
+        _hintBox = Ui.VBox(2);
+        _hintBox.MouseFilter = Control.MouseFilterEnum.Ignore;
+        _hint = Ui.Text("", Ui.TextStyle.Reading, Palette.Text, 16);
+        _hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _hint.HorizontalAlignment = HorizontalAlignment.Center;
+        _hintBox.AddChild(_hint);
+        column.AddChild(_hintBox);
+        _hintHead = Ui.Text("", Ui.TextStyle.Caption, Palette.Accent);
+        _hintHead.Visible = false;
+        column.AddChild(_hintHead);
+
         var statusRow = Ui.HBox(Palette.Space2);
         statusRow.MouseFilter = Control.MouseFilterEnum.Ignore;
-        statusRow.AddChild(new Spinner { CustomMinimumSize = new Vector2(16, 16), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
-        _status = Ui.Text("", Ui.TextStyle.Caption, Palette.TextSecondary);
-        _status.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        statusRow.AddChild(_status);
+        statusRow.Alignment = BoxContainer.AlignmentMode.Center;
         _abort = Ui.Ghost("Back to the main menu", () => Abort?.Invoke());
         _abort.Icon = Icons.Get("exit", 28);
         _abort.Visible = false;
         statusRow.AddChild(_abort);
-        block.AddChild(statusRow);
+        column.AddChild(statusRow);
+    }
+
+
+    static readonly Dictionary<string, Texture2D?> ArtCache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// NWN loading art is a 512x512 texture with two mirrored 512x256 pictures stacked; the top one is the
+    /// picture, trimmed of its baked-in black frame. Cached per path; null when missing or unreadable.
+    /// </summary>
+    static Texture2D? LoadExternal(string? path)
+    {
+        if (string.IsNullOrEmpty(path)) return null;
+        if (ArtCache.TryGetValue(path, out var cached)) return cached;
+        Texture2D? tex = null;
+        if (System.IO.File.Exists(path))
+        {
+            var img = new Image();
+            if (img.Load(path) == Error.Ok)
+            {
+                if (img.IsCompressed()) img.Decompress();
+                int w = img.GetWidth(), h = img.GetHeight();
+                // 512x512: 取上半张（下半张是镜像备份）
+                int fh = h >= w * 2 - 2 ? h / 2 : h;
+                const int trim = 7;                     // 去掉原图自带的黑边
+                int tx = Math.Min(trim, w / 4), ty = Math.Min(trim, fh / 4);
+                var region = img.GetRegion(new Rect2I(tx, ty, Math.Max(1, w - tx * 2), Math.Max(1, fh - ty * 2)));
+                region.GenerateMipmaps();
+                tex = ImageTexture.CreateFromImage(region);
+            }
+        }
+        ArtCache[path] = tex;
+        return tex;
+    }
+
+    /// <summary>The loader's own art: &lt;exe&gt;/ui/loading/ls_load.tga (ls_save.tga for a save), if the skin ships one.</summary>
+    public static string? SkinArt(bool saving)
+    {
+        var dir = System.IO.Path.Combine(OS.GetExecutablePath().GetBaseDir(), "ui", "loading");
+        foreach (var name in new[] { saving ? "ls_save" : "ls_load", saving ? "ls_save" : "ls_load" })
+        {
+            foreach (var ext in new[] { ".png", ".tga", ".TGA", ".jpg" })
+            {
+                var p = System.IO.Path.Combine(dir, name + ext);
+                if (System.IO.File.Exists(p)) return p;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>The module folder's override/ls_load.tga (ls_save.tga when loading a save), if it has one.</summary>
+    public static string? ModuleArtPath(string modulePath, bool saving)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(modulePath) || !System.IO.Directory.Exists(modulePath)) return null;
+            var dir = System.IO.Path.Combine(modulePath, "override");
+            foreach (var name in new[] { saving ? "ls_save.tga" : "ls_load.tga", saving ? "ls_save.TGA" : "ls_load.TGA" })
+            {
+                var p = System.IO.Path.Combine(dir, name);
+                if (System.IO.File.Exists(p)) return p;
+            }
+        }
+        catch (Exception e) { GD.PrintErr("[ui] module art: " + e.Message); }
+        return null;
     }
 
     /// <summary>
     /// Shows the loader (or updates it when already up): <paramref name="title"/> large, <paramref name="kicker"/>
     /// above it, art from <paramref name="content"/> (null: the smoke backdrop), a hint when Options allow.
     /// </summary>
-    public void Present(string kicker, string title, ClientContent? content, int loadScreen = 0, string tileset = "", bool campaign = false, string status = "Loading…")
+    public void Present(string kicker, string title, ClientContent? content, int loadScreen = 0, string tileset = "", bool campaign = false, string status = "Loading…", string? artPath = null, bool savingArt = false)
     {
         _finishing = false;
         _fadeTween?.Kill();
@@ -183,11 +239,21 @@ public partial class LoadingScreen : CanvasLayer
         _title.Text = NwnText.Strip(title);
         _status.Text = status;
         _progress.Value = -1;
-        var artResRef = content == null ? "" : FrontEndContent.LoadScreen(content.Resources, loadScreen, tileset, (title + tileset).GetHashCode() & 0x7fffffff);
-        var pictures = content == null ? new List<Texture2D>() : FrontEndContent.LoadScreenShots(content, artResRef);
+        // 模组目录里的 override/ls_load.tga（存盘时 ls_save.tga）优先
+        var pictures = new List<Texture2D>();
+        string artResRef = "";
+        if (LoadExternal(artPath) is { } moduleArt) pictures.Add(moduleArt);
+        else if (LoadExternal(SkinArt(savingArt)) is { } skin) pictures.Add(skin);
+        else
+        {
+            artResRef = content == null ? "" : FrontEndContent.LoadScreen(content.Resources, loadScreen, tileset, (title + tileset).GetHashCode() & 0x7fffffff);
+            if (content != null) pictures = FrontEndContent.LoadScreenShots(content, artResRef);
+        }
         if (content != null && artResRef.Length > 0) (ArtContent, ArtResRef) = (content, artResRef);
         else if (!_root.Visible) (ArtContent, ArtResRef) = (null, "");
         var art = pictures.FirstOrDefault();
+        if (art != null && art.GetHeight() > 0)
+            _frameBox.Ratio = (float)art.GetWidth() / art.GetHeight();
         var hintSource = content?.Resources ?? FrontEndContent.Base?.Resources;
         var hint = Settings.Current.Gameplay.LoadingHints && hintSource != null ? FrontEndContent.Hint(hintSource, campaign) : "";
         if (hint.Length > 0 || !_root.Visible || art != null)

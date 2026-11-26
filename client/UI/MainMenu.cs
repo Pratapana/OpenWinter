@@ -27,6 +27,8 @@ public partial class MainMenu : Control
     Atmosphere _atmosphere = null!;
     ColorRect _fade = null!;
     VBoxContainer _rows = null!;
+    VBoxContainer _menuColumn = null!;
+    IconButton _closeButton = null!;
     PanelContainer _host = null!;
     Control? _screen;
     string _screenId = "";
@@ -52,58 +54,118 @@ public partial class MainMenu : Control
         column.AddThemeConstantOverride("separation", 0);
         AddChild(column);
         column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 40), SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 0.55f });
-        var title = new GlowTitle { Text = "OPENWINTER", FontSize = 88, Spacing = 0.1f };
-        column.AddChild(title);
-        // Narrow screens (or a large interface scale): a smaller title so the screens on the right have room.
+        // 原版无冬之夜的 Logo（透明 PNG，取自游戏数据），放在画面正中
+        var title = new TextureRect
+        {
+            Texture = Icons.Get("nwnlogo", 1024),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = MouseFilterEnum.Ignore,
+            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.30f, AnchorBottom = 0.30f,
+        };
+        AddChild(title);
+        float _logoAspect = 1991f / 2489f;
+        // 新游戏/选项等面板：水平居中，最宽 1480，两侧至少留 80
+        void CenterHost()
+        {
+            float vw = GetViewportRect().Size.X;
+            if (_host == null || vw <= 0) return;
+            float w = Math.Min(1480, vw - 160);
+            float left = (vw - w) / 2;
+            _host.OffsetLeft = left;
+            _host.OffsetRight = -(vw - w - left);
+            // 关闭按钮跟着面板右上角走（面板右缘再内缩 12px）
+            if (_closeButton != null && IsInstanceValid(_closeButton))
+            {
+                _closeButton.OffsetRight = _host.OffsetRight - 12;
+                _closeButton.OffsetLeft = _closeButton.OffsetRight - 30;
+            }
+        }
+
         void Fit()
         {
-            int size = GetViewportRect().Size.X >= 1500 ? 88 : 68;
-            if (title.FontSize == size) return;
-            title.FontSize = size;
-            title.CustomMinimumSize = Vector2.Zero;
-            title._Ready();
-            title.QueueRedraw();
+            CenterHost();
+            float w = GetViewportRect().Size.X >= 1500 ? 600 : 420;
+            float h = w * _logoAspect;
+            // 水平居中，垂直在 30% 处（偏上）
+            title.OffsetLeft = -w / 2; title.OffsetRight = w / 2;
+            title.OffsetTop = -h / 2; title.OffsetBottom = h / 2;
         }
         Resized += Fit;
         Callable.From(Fit).CallDeferred();
-        var kicker = Ui.Text("A NEVERWINTER NIGHTS ENGINE", Ui.TextStyle.Caption, Palette.TextSecondary, 13);
-        column.AddChild(Ui.Pad(Tracked(kicker, 5), 6, 2, 0, 0));
-        column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 22) });
-        column.AddChild(new Divider { Color = Palette.Accent with { A = 0.7f }, Fade = Divider.FadeMode.End, CustomMinimumSize = new Vector2(380, 1), SizeFlagsHorizontal = SizeFlags.ShrinkBegin });
-        column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 26) });
 
+
+        // Right column, bottom: the menu list, pinned to the bottom-right corner.
+        _menuColumn = new VBoxContainer
+        {
+            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.60f, AnchorBottom = 0.60f,
+            // 屏幕中间、Logo 下方
+            OffsetLeft = -300, OffsetRight = 300, OffsetTop = 0, OffsetBottom = 430,
+            Alignment = BoxContainer.AlignmentMode.Begin,
+        };
+        _menuColumn.AddThemeConstantOverride("separation", 0);
+        AddChild(_menuColumn);
         _rows = Ui.VBox(2);
-        _rows.CustomMinimumSize = new Vector2(360, 0);
-        _rows.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-        column.AddChild(_rows);
+        // 铺满菜单列宽度，条目文字才能真正居中
+        _rows.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _menuColumn.AddChild(_rows);
         var group = new ButtonGroup { AllowUnpress = true };
         _latest = SafeLatestSave();
-        _continue = Entry("continue", "Continue", _latest == null ? null : ContinueCaption(_latest), Continue, null);
+        _continue = Entry("continue", "继续", _latest == null ? null : ContinueCaption(_latest), Continue, null);
         _continue.Visible = _latest != null;
-        Entry("new", "New Game", null, () => Open("new"), group);
-        Entry("load", "Load Game", null, () => Open("load"), group);
-        Entry("multiplayer", "Multiplayer", null, () => Open("multiplayer"), group);
-        Entry("options", "Options", null, () => Open("options"), group);
-        Entry("credits", "Credits", null, () => Open("credits"), group);
-        Entry("quit", "Quit", null, () => GetTree().Quit(), null);
+        Entry("new", "新游戏", null, () => Open("new"), group);
+        Entry("load", "读取游戏", null, () => Open("load"), group);
+        Entry("multiplayer", "多人游戏", null, () => Open("multiplayer"), group);
+        Entry("options", "选项", null, () => Open("options"), group);
+        Entry("credits", "制作名单", null, () => Open("credits"), group);
+        Entry("quit", "退出", null, () => GetTree().Quit(), null);
 
         column.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
-        _sceneCaption = Ui.Text("", Ui.TextStyle.Caption, Palette.TextMuted);
-        column.AddChild(_sceneCaption);
-        column.AddChild(Ui.Text("OpenWinter  ·  " + OpenWinter.Net.NetworkVersion.Current.Engine, Ui.TextStyle.Caption, Palette.TextMuted with { A = 0.7f }));
-        column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 30) });
 
         // Right: the screen host.
-        _host = new PanelContainer { AnchorLeft = 0.36f, AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 0, OffsetRight = -64, OffsetTop = 64, OffsetBottom = -76, Visible = false };
-        _host.AddThemeStyleboxOverride("panel", Styles.Window(26));
-        Styles.ApplyGlass(_host, 0.86f);
+        _host = new PanelContainer { AnchorLeft = 0, AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 160, OffsetRight = -160, OffsetTop = 64, OffsetBottom = -76, Visible = false };
+        // 原版风格双线金色边框（9 宫格，线宽/间距参照 NWN 原版面板）
+        var frameStyle = new StyleBoxTexture { Texture = Icons.Get("nwnframe", 256) };
+        frameStyle.TextureMarginLeft = frameStyle.TextureMarginRight = 12;
+        frameStyle.TextureMarginTop = frameStyle.TextureMarginBottom = 12;
+        frameStyle.ContentMarginLeft = frameStyle.ContentMarginRight = 26;
+        frameStyle.ContentMarginTop = frameStyle.ContentMarginBottom = 26;
+        frameStyle.ModulateColor = new Color(0.80f, 0.68f, 0.42f);
+        _host.AddThemeStyleboxOverride("panel", frameStyle);
         AddChild(_host);
 
+        // 面板右上角的关闭按钮（Esc 等效）
+        _closeButton = IconButton.Create("close", "关闭 (Esc)", 30, 16, RequestCloseScreen);
+        _closeButton.AnchorLeft = _closeButton.AnchorRight = 1;
+        _closeButton.AnchorTop = _closeButton.AnchorBottom = 0;
+        _closeButton.OffsetLeft = -108; _closeButton.OffsetRight = -78;
+        _closeButton.OffsetTop = 76; _closeButton.OffsetBottom = 106;
+        _closeButton.Visible = false;
+        // 悬停：图标转金色 + 一层淡淡的圆底，白图标直接提亮是看不出来的
+        _closeButton.AddThemeColorOverride("icon_normal_color", Palette.TextSecondary);
+        _closeButton.AddThemeColorOverride("icon_hover_color", Palette.AccentBright);
+        _closeButton.AddThemeColorOverride("icon_pressed_color", Palette.AccentBright);
+        _closeButton.AddThemeColorOverride("icon_hover_pressed_color", Palette.AccentBright);
+        _closeButton.AddThemeStyleboxOverride("hover", Styles.Box(new Color(1f, 0.92f, 0.75f, 0.12f), 15, null, 0, 7, 7));
+        _closeButton.AddThemeStyleboxOverride("pressed", Styles.Box(new Color(0.83f, 0.65f, 0.34f, 0.22f), 15, null, 0, 7, 7));
+        _closeButton.AddThemeStyleboxOverride("hover_pressed", Styles.Box(new Color(0.83f, 0.65f, 0.34f, 0.22f), 15, null, 0, 7, 7));
+        AddChild(_closeButton);
+        CenterHost();
+
+        // 直接接在菜单下面：键位提示 → 场景名 → 版本，整体跟着菜单居中
+        _menuColumn.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
+
         var hints = FrontEndUi.KeyHints(("↑ ↓", "Navigate"), ("Enter", "Select"), ("Esc", "Back"));
-        hints.AnchorLeft = hints.AnchorRight = hints.AnchorTop = hints.AnchorBottom = 1;
-        hints.OffsetLeft = -420; hints.OffsetRight = -64; hints.OffsetTop = -50; hints.OffsetBottom = -26;
-        hints.Alignment = BoxContainer.AlignmentMode.End;
-        AddChild(hints);
+        hints.Alignment = BoxContainer.AlignmentMode.Center;
+        hints.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _menuColumn.AddChild(hints);
+
+        _sceneCaption = Ui.Text("", Ui.TextStyle.Caption, Palette.TextMuted);
+        _sceneCaption.HorizontalAlignment = HorizontalAlignment.Center;
+        _sceneCaption.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _menuColumn.AddChild(_sceneCaption);
+
+
 
         // Fade in from black; the menu entries appear one after another.
         _fade = new ColorRect { Color = Colors.Black, AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
@@ -130,7 +192,7 @@ public partial class MainMenu : Control
 
     MenuEntry Entry(string id, string title, string? caption, Action pressed, ButtonGroup? group)
     {
-        var e = MenuEntry.Create(title, caption, pressed);
+        var e = MenuEntry.Create(title, caption, pressed, align: HorizontalAlignment.Center);   // 靠右，向左延伸
         if (group != null) { e.ToggleMode = true; e.ButtonGroup = group; }
         _rows.AddChild(e);
         _entries[id] = e;
@@ -182,7 +244,10 @@ public partial class MainMenu : Control
         stage.Ready_ += ok =>
         {
             if (!ok || !IsInstanceValid(this)) return;
-            _sceneCaption.Text = stage.AreaName.Length > 0 ? NwnText.Strip(stage.AreaName) : "";
+            // 场景名与版本同一行，中间用 · 分隔
+        string areaName = stage.AreaName.Length > 0 ? NwnText.Strip(stage.AreaName) : "";
+        string version = "OpenWinter · " + OpenWinter.Net.NetworkVersion.Current.Engine;
+        _sceneCaption.Text = areaName.Length > 0 ? $"{areaName} · {version}" : version;
             // Cross-fade from smoke to the scene.
             var tw = CreateTween();
             tw.TweenMethod(Callable.From<float>(v => { _atmosphere.Smoke = v; _atmosphere.Refresh(); }), 1f, 0f, 1.6).SetEase(Tween.EaseType.InOut).SetTrans(Tween.TransitionType.Sine);
@@ -201,8 +266,23 @@ public partial class MainMenu : Control
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { return null; }
     }
 
-    static string ContinueCaption(SaveEntry s) =>
-        string.Join("  ·  ", new[] { s.Name, s.Area, FrontEndContent.FormatAgo(s.SavedAt) }.Where(x => x.Length > 0));
+    static string ContinueCaption(SaveEntry s)
+    {
+        string name = s.Name switch { "Quick Save" => "快速保存", "Auto Save" => "自动保存", "Quicksave" => "快速保存", _ => s.Name };
+        return string.Join(" · ", new[] { name, s.Area, Ago(s.SavedAt) }.Where(x => x.Length > 0));
+    }
+
+    /// <summary>Relative time in Chinese: 刚刚 / N 分钟前 / N 小时前 / N 天前 / 日期.</summary>
+    static string Ago(DateTime when)
+    {
+        var d = DateTime.Now - when;
+        if (d.TotalMinutes < 1) return "刚刚";
+        if (d.TotalHours < 1) return $"{(int)d.TotalMinutes} 分钟前";
+        if (d.TotalDays < 1) return $"{(int)d.TotalHours} 小时前";
+        if (d.TotalDays < 2) return "昨天";
+        if (d.TotalDays < 30) return $"{(int)d.TotalDays} 天前";
+        return when.ToString("yyyy-MM-dd");
+    }
 
     /// <summary>Continues the latest save (the Continue entry; scripted captures).</summary>
     public void Continue()
@@ -278,6 +358,8 @@ public partial class MainMenu : Control
         }
         else FrontEndUi.FadeIn(screen, 0.2);
         foreach (var (key, e) in _entries) e.SetActive(key == id);
+        _menuColumn.Visible = false;               // the screen takes the right side
+        _closeButton.Visible = true;
     }
 
     Control OptionsScreen()
@@ -318,7 +400,7 @@ public partial class MainMenu : Control
         tw.TweenCallback(Callable.From(() =>
         {
             screen.QueueFree();
-            if (_screen == null) _host.Visible = false;
+            if (_screen == null) { _host.Visible = false; _menuColumn.Visible = true; _closeButton.Visible = false; }
             _host.Modulate = Colors.White;
         }));
         (_entries.GetValueOrDefault(id) ?? _entries["new"]).GrabFocus();

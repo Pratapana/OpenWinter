@@ -38,8 +38,31 @@ public static class Fonts
         return result;
     }
 
+    static bool _overrideChecked;
+    static FontFile? _override;
+
+    /// <summary>A font dropped in &lt;exe&gt;/ui/fonts/ui.ttf replaces every interface face (skin support).</summary>
+    static FontFile? Override
+    {
+        get
+        {
+            if (_overrideChecked) return _override;
+            _overrideChecked = true;
+            var dir = System.IO.Path.Combine(OS.GetExecutablePath().GetBaseDir(), "ui", "fonts");
+            foreach (var name in new[] { "ui.ttf", "ui.otf", "ui.ttc" })
+            {
+                var path = System.IO.Path.Combine(dir, name);
+                if (!System.IO.File.Exists(path)) continue;
+                var font = new FontFile();
+                if (font.LoadDynamicFont(path) == Error.Ok) { _override = font; break; }
+            }
+            return _override;
+        }
+    }
+
     static FontFile? LoadFile(string file)
     {
+        if (Override is { } skin) return skin;
         if (Files.TryGetValue(file, out var f)) return f;
         string res = "res://Assets/Fonts/" + file;
         FontFile? font = null;

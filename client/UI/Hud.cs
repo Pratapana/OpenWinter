@@ -33,6 +33,8 @@ public partial class Hud : CanvasLayer
     public QuestTracker Tracker = null!;
     /// <summary>Bottom-centre holder for the action bar.</summary>
     public CenterContainer ActionBarSlot = null!;
+    /// <summary>The second and third quickbar rows of the expanded quickbar (hidden unless the option is on).</summary>
+    public Control QuickbarSlot2 = null!, QuickbarSlot3 = null!;
     Label _area = null!, _clock = null!, _fps = null!;
     TextureRect _dayIcon = null!;
     public static bool ShowFps;
@@ -106,6 +108,9 @@ public partial class Hud : CanvasLayer
         ActionBarSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
         AddChild(ActionBarSlot);
 
+        QuickbarSlot2 = BarSlot(-132);
+        QuickbarSlot3 = BarSlot(-184);
+
         Menu = new HudMenu { AnchorLeft = 1, AnchorRight = 1, AnchorTop = 1, AnchorBottom = 1, GrowHorizontal = Control.GrowDirection.Begin, GrowVertical = Control.GrowDirection.Begin, OffsetRight = -16, OffsetBottom = -16 };
         Menu.Entries.AddRange([
             ("character", "Character", "C", () => OpenCharacter?.Invoke()),
@@ -122,6 +127,8 @@ public partial class Hud : CanvasLayer
         UiLayout.Register("target", "目标与提示", top);
         UiLayout.Register("area", "区域、小地图、任务", TopRight);
         UiLayout.Register("quickbar", "快捷列", ActionBarSlot);
+        UiLayout.Register("quickbar2", "快捷列 二", QuickbarSlot2);
+        UiLayout.Register("quickbar3", "快捷列 三", QuickbarSlot3);
         UiLayout.Register("menu", "功能按钮", Menu);
         var arrange = new HudArrange { Name = "HudArrange" };
         AddChild(arrange);
@@ -133,6 +140,19 @@ public partial class Hud : CanvasLayer
             Menu.Attention("Character", true);
         };
         State.Changed += () => Menu.Attention("Character", State.CanLevelUp);
+    }
+
+    /// <summary>An extra quickbar row: bottom-centre anchors, moved up by <paramref name="top"/> so rows stack.</summary>
+    CenterContainer BarSlot(float top)
+    {
+        var slot = new CenterContainer
+        {
+            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1,
+            OffsetLeft = -400, OffsetRight = 400, OffsetTop = top, OffsetBottom = top + 72,
+            MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false,
+        };
+        AddChild(slot);
+        return slot;
     }
 
     /// <summary>Puts the minimap at the top of the right-hand column; it shows the area name itself, so the panel below keeps only the clock.</summary>
@@ -181,6 +201,7 @@ public partial class Hud : CanvasLayer
     }
 
     Vector2 _laidOutFor;
+    bool _expandShown;
     Control _backdrop = null!;
     bool? _inWorld;
 
@@ -194,12 +215,19 @@ public partial class Hud : CanvasLayer
         _inWorld = inWorld;
         _backdrop.Visible = !inWorld;
         TopRight.Visible = ActionBarSlot.Visible = Menu.Visible = inWorld;
+        bool expand = Settings.Current.Interface.ExpandedQuickbar;
+        QuickbarSlot2.Visible = QuickbarSlot3.Visible = inWorld && expand;
         foreach (var c in GetChildren())
             if (c is ChatLog or DM.ChatInput) ((Control)c).Visible = inWorld;
     }
 
     public override void _Process(double delta)
     {
+        if (_expandShown != Settings.Current.Interface.ExpandedQuickbar)
+        {
+            _expandShown = Settings.Current.Interface.ExpandedQuickbar;
+            _inWorld = null;                      // 选项一变，重新决定显隐
+        }
         LayoutBottomRow();
         ShowWorldPieces();
         _area.Text = NwnText.Strip(Session.Area?.Info.Name ?? "");

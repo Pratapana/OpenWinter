@@ -8,6 +8,45 @@ public static class Styles
     /// <summary>Panels blur what's behind them (Options → Interface can turn it off).</summary>
     public static bool GlassEnabled = true;
 
+    /// <summary>The window's double-line frame as a nine-slice, for rows and panels that should match it.</summary>
+    public static StyleBoxTexture NwnFrameBox(int padX = 14, int padY = 6, Color? modulate = null)
+    {
+        var box = new StyleBoxTexture { Texture = Icons.Get("nwnframe1", 256) };   // 单线框
+        box.TextureMarginLeft = box.TextureMarginRight = 12;
+        box.TextureMarginTop = box.TextureMarginBottom = 12;
+        box.ContentMarginLeft = box.ContentMarginRight = padX;
+        box.ContentMarginTop = box.ContentMarginBottom = padY;
+        box.ModulateColor = modulate ?? new Color(0.80f, 0.68f, 0.42f);
+        return box;
+    }
+
+    /// <summary>Gives a button the original's double-line frame (gold for primary, dark for secondary).</summary>
+    public static void NwnButtonFrame(Button b, bool primary)
+    {
+        string tex = primary ? "btnframe_black" : "btnframe_dark";
+        string texHover = tex + "_hover";
+        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
+        {
+            bool lit = state is "hover" or "pressed" or "hover_pressed" or "focus";
+            var box = new StyleBoxTexture { Texture = Icons.Get(lit ? texHover : tex, 128) };
+            box.TextureMarginLeft = box.TextureMarginRight = box.TextureMarginTop = box.TextureMarginBottom = 10;
+            box.ContentMarginLeft = box.ContentMarginRight = 18;
+            box.ContentMarginTop = box.ContentMarginBottom = 6;
+            if (state is "hover" or "hover_pressed") box.ModulateColor = new Color(1.18f, 1.18f, 1.12f);
+            else if (state == "pressed") box.ModulateColor = new Color(0.88f, 0.88f, 0.84f);
+            else if (state == "disabled") box.ModulateColor = new Color(0.62f, 0.62f, 0.60f, 0.65f);
+            b.AddThemeStyleboxOverride(state, box);
+        }
+        // 主按钮常态黑底浅金字，悬停/按下变金底深字；次按钮一直浅字
+        var textIdle = new Color(0.93f, 0.88f, 0.76f);
+        var textLit = primary ? new Color(0.14f, 0.11f, 0.06f) : new Color(0.93f, 0.88f, 0.76f);
+        b.AddThemeColorOverride("font_color", textIdle);
+        b.AddThemeColorOverride("font_hover_color", textLit);
+        b.AddThemeColorOverride("font_pressed_color", textLit);
+        b.AddThemeColorOverride("font_focus_color", textLit);
+        b.AddThemeColorOverride("font_disabled_color", new Color(textIdle.R, textIdle.G, textIdle.B, 0.55f));
+    }
+
     public static StyleBoxFlat Box(Color bg, int radius = Palette.Radius, Color? border = null, int borderWidth = 1, int padX = 12, int padY = -1,
         int shadow = 0, float shadowAlpha = 0.45f)
     {

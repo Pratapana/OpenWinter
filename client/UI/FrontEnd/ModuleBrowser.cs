@@ -23,6 +23,10 @@ public partial class ModuleBrowser : VBoxContainer
     Button _play = null!;
     LineEdit _filter = null!;
     readonly Dictionary<string, Texture2D?> _art = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string, Texture2D?> _covers = new(StringComparer.OrdinalIgnoreCase);
+    FrontEndContent.CampaignRepo? _repo;
+    /// <summary>Which groups are open, so rebuilding the list (e.g. after starring) keeps them open.</summary>
+    readonly Dictionary<string, bool> _foldOpen = new();
 
     public override void _Ready()
     {
@@ -73,7 +77,7 @@ public partial class ModuleBrowser : VBoxContainer
         heroText.AddChild(_title);
         _chips = Ui.HBox(6);
         heroText.AddChild(_chips);
-        detail.AddChild(heroFrame);
+
 
         var descScroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         _description = Ui.Text("", Ui.TextStyle.Reading, Palette.TextSecondary, 18);
@@ -82,36 +86,62 @@ public partial class ModuleBrowser : VBoxContainer
         var descPad = Ui.Pad(_description, 2, 0, 12, 0);
         descPad.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         descScroll.AddChild(descPad);
-        detail.AddChild(descScroll);
+
+        // 右半部分的整体边框（不含搜索框与开始游戏按钮）
+        var detailFrame = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        detailFrame.AddThemeStyleboxOverride("panel", Styles.NwnFrameBox(padX: 10, padY: 10));
+        var detailColumn = Ui.VBox(Palette.Space3);
+        detailColumn.SizeFlagsVertical = SizeFlags.ExpandFill;
+        detailColumn.AddChild(heroFrame);
+        detailColumn.AddChild(descScroll);
+        detailFrame.AddChild(detailColumn);
+        detail.AddChild(detailFrame);
 
         var actions = Ui.HBox(Palette.Space2);
         actions.Alignment = AlignmentMode.End;
         detail.AddChild(actions);
         _play = Ui.Primary("Play", () => { if (_selected != null) Play?.Invoke(_selected); });
         _play.CustomMinimumSize = new Vector2(200, 46);
+        Styles.NwnButtonFrame(_play, primary: true);
         _play.AddThemeFontSizeOverride("font_size", Palette.FontLarge);
         _play.FocusMode = FocusModeEnum.All;
         actions.AddChild(_play);
 
         foreach (var m in FrontEndContent.FindModules(Paths.Paths)) _modules.Add(m);
+        _repo = FrontEndContent.LoadCampaignRepo(Paths.Paths);
         BuildCards();
         if (_modules.Count == 0) _description.Text = "No modules found. Put modules (.mod files or module folders) in your Neverwinter Nights modules folder.";
         _ = DescribeAll();
     }
 
+    /// <summary>Cover art from the official repository (absolute path), cached.</summary>
+    Texture2D? Cover(string? path)
+    {
+        if (string.IsNullOrEmpty(path)) return null;
+        if (_covers.TryGetValue(path, out var cached)) return cached;
+        Texture2D? tex = null;
+        var img = new Image();
+        if (img.Load(path) == Error.Ok) tex = ImageTexture.CreateFromImage(img);
+        _covers[path] = tex;
+        return tex;
+    }
+
+    /// <summary>官方库里的战役名映射（原文是“哀泣之死”，界面上叫“无冬之夜”）。</summary>
+    static string CampaignName(string name) => name switch
+    {
+        "哀泣之死" => "无冬之夜",
+        _ => name,
+    };
+
+    string? AssetPath(string rel) =>
+        rel.Length == 0 ? null : System.IO.Path.Combine(Paths.Paths.GameRoot, "data", "nwm", rel.Replace('/', System.IO.Path.DirectorySeparatorChar));
+
     void BuildCards()
     {
-        string? group = null;
         var (normal, hover, selected) = FrontEndUi.CardStyles(8);
-        foreach (var m in _modules)
+
+        void AddCard(FrontEndContent.ModuleInfo m, Container into)
         {
-            if (m.Group != group)
-            {
-                group = m.Group;
-                var gap = new Control { CustomMinimumSize = new Vector2(0, _list.GetChildCount() == 0 ? 0 : 8) };
-                _list.AddChild(gap);
-                _list.AddChild(Ui.Section(group));
-            }
             var card = new PanelContainer { MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand, FocusMode = FocusModeEnum.All };
             card.AddThemeStyleboxOverride("panel", normal);
             var row = Ui.HBox(Palette.Space3);
@@ -121,6 +151,13 @@ public partial class ModuleBrowser : VBoxContainer
             thumbFrame.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Bg0, 6, Palette.Line, 1, 0));
             var thumb = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = MouseFilterEnum.Ignore };
             // A glyph until the art arrives (the art covers it).
+            if (Cover(m.CoverPath) is { } cover)
+                thumb.Texture = cover;
+            else if (m.IconName != null)
+            {
+                thumb.Texture = Icons.Get(m.IconName, 256);
+                thumb.StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered;
+            }
             thumbFrame.AddChild(new CenterContainer { MouseFilter = MouseFilterEnum.Ignore });
             thumbFrame.GetChild(0).AddChild(Icons.Rect(m.Official ? "book" : "map", 22, Palette.TextMuted with { A = 0.6f }));
             thumbFrame.AddChild(thumb);
@@ -129,10 +166,16 @@ public partial class ModuleBrowser : VBoxContainer
             text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             text.Alignment = AlignmentMode.Center;
             text.MouseFilter = MouseFilterEnum.Ignore;
-            var name = Ui.Text(m.FileName, Ui.TextStyle.Strong, Palette.Text, Palette.FontBody + 1);
+            string cardName = m.DisplayTitle ?? (m.Official ? ChapterLabel(m) : m.FileName);
+            if (!m.Official && ModuleFavorites.Has(m.Path)) cardName = "★ " + cardName;
+            var name = Ui.Text(cardName, Ui.TextStyle.Strong, Palette.Text, Palette.FontBody + 1);
             name.ClipText = true;
             text.AddChild(name);
-            var caption = Ui.Text(m.Official ? "Official campaign" : System.IO.Directory.Exists(m.Path) ? "Module folder" : "Module file", Ui.TextStyle.Caption, Palette.TextMuted);
+            var caption = Ui.Text(
+                m.Synthetic ? "战役 · 含全部章节"
+                : m.Official ? "官方章节"
+                : System.IO.Directory.Exists(m.Path) ? "模组文件夹" : "模组文件",
+                Ui.TextStyle.Caption, Palette.TextMuted);
             caption.ClipText = true;
             text.AddChild(caption);
             row.AddChild(text);
@@ -149,10 +192,288 @@ public partial class ModuleBrowser : VBoxContainer
                 else if (e.IsActionPressed("ui_accept")) Play?.Invoke(module);
             };
             card.FocusEntered += () => Select(module);
-            _list.AddChild(card);
+            if (!m.Official)
+                card.GuiInput += e =>
+                {
+                    if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
+                    {
+                        ModuleFavorites.Toggle(module.Path);
+                        Rebuild();
+                        card.AcceptEvent();
+                    }
+                };
+            into.AddChild(card);
             _cards.Add((m, card, thumb, name, caption));
         }
-        if (_modules.Count > 0) Select(_modules[0]);
+
+        // 官方战役按 原版 (Prelude/Chapter…) → 古城阴影 (XP1) → 幽城魔影 (XP2) 置顶
+        static string ChapterLabel(FrontEndContent.ModuleInfo m) => m.FileName switch
+        {
+            "Prelude" => "序章",
+            "Chapter1" => "第一章",
+            "Chapter1E" => "第一章尾声",
+            "Chapter2" => "第二章",
+            "Chapter2E" => "第二章尾声",
+            "Chapter3" => "第三章",
+            "Chapter4" => "第四章",
+            "XP1-Interlude" => "间章",
+            "XP1-Chapter 1" => "第一章",
+            "XP1-Chapter 2" => "第二章",
+            "XP2_Chapter1" => "第一章",
+            "XP2_Chapter2" => "第二章",
+            "XP2_Chapter3" => "第三章",
+            _ => m.FileName,
+        };
+
+        // 官方战役只认原版的三部曲：Prelude/Chapter 属 OC，XP1/XP2 是资料片，其余官方模组单列
+        static string CampaignOf(FrontEndContent.ModuleInfo m)
+        {
+            var n = m.FileName;
+            if (n.StartsWith("XP1", StringComparison.OrdinalIgnoreCase)) return "xp1";
+            if (n.StartsWith("XP2", StringComparison.OrdinalIgnoreCase)) return "xp2";
+            if (n.StartsWith("Prelude", StringComparison.OrdinalIgnoreCase)
+                || n.StartsWith("Chapter", StringComparison.OrdinalIgnoreCase)) return "oc";
+            return "premium";
+        }
+
+        var official = _modules.Where(m => m.Official).ToList();
+        var custom = _modules.Where(m => !m.Official).ToList();
+
+        // 折叠标题
+        Button Fold(string key, string title, VBoxContainer body, int fontSize, bool framed = false, bool openByDefault = false)
+        {
+            bool open = _foldOpen.TryGetValue(key, out var saved) ? saved : openByDefault;
+            body.Visible = open;
+            var head = Ui.Button((open ? "▾ " : "▸ ") + title, () => { }, "GhostButton");
+            head.Alignment = HorizontalAlignment.Left;
+            head.AddThemeFontSizeOverride("font_size", fontSize);
+            if (framed)
+            {
+                // 一级标题：套与窗口同款的双线金框
+                foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "focus" })
+                    head.AddThemeStyleboxOverride(state, Styles.NwnFrameBox(padX: 16, padY: 8));
+            }
+            head.Pressed += () =>
+            {
+                body.Visible = !body.Visible;
+                _foldOpen[key] = body.Visible;
+                head.Text = (body.Visible ? "▾ " : "▸ ") + title;
+            };
+            return head;
+        }
+
+        var byFile = official.ToDictionary(m => m.FileName, m => m, StringComparer.OrdinalIgnoreCase);
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        // 一个战役：二级标题按钮 + 三级章节
+        static string IdOf(FrontEndContent.CampaignRepo repo, string uuid) =>
+            repo.Modules.FirstOrDefault(x => x.Uuid == uuid)?.Identifier ?? "";
+
+        static bool IsClassicCampaign(FrontEndContent.CampaignRepo repo, FrontEndContent.CampaignRepo.Campaign camp)
+        {
+            foreach (var id in camp.Modules)
+            {
+                var ident = IdOf(repo, id);
+                if (ident.StartsWith("Prelude", StringComparison.OrdinalIgnoreCase)
+                    || ident.StartsWith("Chapter", StringComparison.OrdinalIgnoreCase)
+                    || ident.StartsWith("XP1", StringComparison.OrdinalIgnoreCase)
+                    || ident.StartsWith("XP2", StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+
+        void CampaignGroup(FrontEndContent.CampaignRepo.Campaign camp, VBoxContainer into, bool open, int indent)
+        {
+            var mods = camp.Modules
+                .Select(id => _repo!.Modules.FirstOrDefault(x => x.Uuid == id))
+                .Where(x => x != null && x.Identifier.Length > 0 && byFile.ContainsKey(x.Identifier))
+                .Select(x => x!)
+                .ToList();
+            if (mods.Count == 0) return;
+
+            string stateKey = "camp:" + camp.Name;
+            bool isOpen = _foldOpen.TryGetValue(stateKey, out var savedOpen) ? savedOpen : open;
+            var body = Ui.VBox(Palette.Space2);
+            body.Visible = isOpen;
+
+            var first = byFile[mods[0].Identifier];
+            var entry = new FrontEndContent.ModuleInfo
+            {
+                Path = first.Path, Group = first.Group,
+                Synthetic = true, Read = true, Readable = false,
+                DisplayTitle = CampaignName(camp.Name),
+                DisplayDesc = camp.Description.Trim(),
+                CoverPath = AssetPath(camp.HeaderImage),
+            };
+
+            var nameButton = Ui.Button((isOpen ? "▾ " : "▸ ") + CampaignName(camp.Name), () => { }, "GhostButton");
+            nameButton.Alignment = HorizontalAlignment.Left;
+            nameButton.AddThemeFontSizeOverride("font_size", Palette.FontBody + 1);
+            nameButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            nameButton.Pressed += () =>
+            {
+                body.Visible = !body.Visible;
+                _foldOpen[stateKey] = body.Visible;
+                nameButton.Text = (body.Visible ? "▾ " : "▸ ") + CampaignName(camp.Name);
+                if (body.Visible) Select(entry);
+            };
+
+            into.AddChild(Ui.Pad(nameButton, indent, 0, 0, 0));
+            into.AddChild(Ui.Pad(body, indent + 14, 0, 0, 0));
+
+            foreach (var rm in mods)
+            {
+                var m = byFile[rm.Identifier];
+                used.Add(m.FileName);
+                m.CoverPath = AssetPath(rm.HeaderImage);
+                m.DisplayTitle = ChapterLabel(m);
+                m.DisplayDesc = rm.Description.Trim().Length > 0 ? rm.Description.Trim() : null;
+                AddCard(m, body);
+            }
+        }
+
+        if (_repo != null)
+        {
+            var classic = _repo.Campaigns.Where(c => IsClassicCampaign(_repo, c)).ToList();
+            var extra = _repo.Campaigns.Where(c => !IsClassicCampaign(_repo, c)).ToList();
+
+            // 一级：经典战役（展开，但只到二级）
+            var classicBody = Ui.VBox(Palette.Space2);
+            _list.AddChild(Fold("classic", "经典战役", classicBody, Palette.FontBody + 3, framed: true, openByDefault: true));
+            _list.AddChild(classicBody);
+
+            // 若一个经典战役都没有，退化为按文件名前缀分组
+            if (classic.Count == 0)
+                foreach (var (key, title) in new[] { ("oc", "无冬之夜"), ("xp1", "古城阴影"), ("xp2", "幽城魔影") })
+                {
+                    var chapters = official.Where(m => CampaignOf(m) == key).ToList();
+                    if (chapters.Count == 0) continue;
+                    var body = Ui.VBox(Palette.Space2);
+                    body.Visible = false;
+                    var head = Fold("classic/" + title, title, body, Palette.FontBody + 1);
+                    classicBody.AddChild(Ui.Pad(head, 28, 0, 0, 0));
+                    classicBody.AddChild(Ui.Pad(body, 42, 0, 0, 0));
+                    foreach (var m in chapters) { used.Add(m.FileName); AddCard(m, body); }
+                }
+            else
+                foreach (var camp in classic) CampaignGroup(camp, classicBody, open: false, indent: 28);
+
+            // 一级：附加内容（默认收起）
+            var extraBody = Ui.VBox(Palette.Space2);
+            extraBody.Visible = false;
+            var extraHead = Fold("extra", "附加内容", extraBody, Palette.FontBody + 3, framed: true);
+            _list.AddChild(extraHead);
+            _list.AddChild(extraBody);
+
+            foreach (var camp in extra) CampaignGroup(camp, extraBody, open: false, indent: 28);
+
+            // 附加内容里没有归入任何战役的官方条目
+            foreach (var rm in _repo.Modules)
+            {
+                if (rm.Identifier.Length == 0 || used.Contains(rm.Identifier)) continue;
+                if (!byFile.TryGetValue(rm.Identifier, out var m)) continue;
+                m.CoverPath = AssetPath(rm.HeaderImage);
+                if (rm.Name.Length > 0) m.DisplayTitle = rm.Name;
+                if (rm.Description.Trim().Length > 0) m.DisplayDesc = rm.Description.Trim();
+                used.Add(m.FileName);
+                AddCard(m, extraBody);
+            }
+        }
+        else
+        {
+            // 没有 repository.json：只保留经典战役的分组回退
+            var classicBody = Ui.VBox(Palette.Space2);
+            _list.AddChild(Fold("classic", "经典战役", classicBody, Palette.FontBody + 3, framed: true, openByDefault: true));
+            _list.AddChild(classicBody);
+            foreach (var (key, title) in new[] { ("oc", "无冬之夜"), ("xp1", "古城阴影"), ("xp2", "幽城魔影") })
+            {
+                var chapters = official.Where(m => CampaignOf(m) == key).ToList();
+                if (chapters.Count == 0) continue;
+                var body = Ui.VBox(Palette.Space2);
+                body.Visible = false;
+                classicBody.AddChild(Ui.Pad(Fold("classic/" + title, title, body, Palette.FontBody + 1), 28, 0, 0, 0));
+                classicBody.AddChild(Ui.Pad(body, 42, 0, 0, 0));
+                foreach (var m in chapters) { used.Add(m.FileName); AddCard(m, body); }
+            }
+        }
+
+        // 一级：本地模组（自定义模块全部收在二级）
+        if (custom.Count > 0)
+        {
+            var localBody = Ui.VBox(Palette.Space2);
+            localBody.Visible = false;
+            if (_list.GetChildCount() > 0)
+            {
+                _list.AddChild(new Control { CustomMinimumSize = new Vector2(0, 10) });
+                _list.AddChild(new Divider
+                {
+                    Color = Palette.LineStrong, Fade = Divider.FadeMode.None,
+                    CustomMinimumSize = new Vector2(0, 1),
+                });
+                _list.AddChild(new Control { CustomMinimumSize = new Vector2(0, 10) });
+            }
+            _list.AddChild(Fold("local", "本地模组", localBody, Palette.FontBody + 3, framed: true));
+            _list.AddChild(localBody);
+
+            // 收藏的模组单独置顶（右键卡片切换）
+            var favorites = custom.Where(m => ModuleFavorites.Has(m.Path)).ToList();
+            custom = custom.Where(m => !ModuleFavorites.Has(m.Path)).ToList();
+            if (favorites.Count > 0)
+            {
+                var favBody = Ui.VBox(Palette.Space2);
+                localBody.AddChild(Ui.Pad(Fold("local/fav", "★ 收藏", favBody, Palette.FontBody + 1, openByDefault: true), 28, 0, 0, 0));
+                localBody.AddChild(Ui.Pad(favBody, 42, 0, 0, 0));
+                foreach (var m in favorites) AddCard(m, favBody);
+            }
+
+            // 玩家用 modules 下的文件夹自行组织：第一层目录 → 二级菜单，第二层目录 → 三级菜单
+            static string Seg(FrontEndContent.ModuleInfo m, int index)
+            {
+                var parts = m.RelPath.Split(new[] { System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar },
+                    StringSplitOptions.RemoveEmptyEntries);
+                return index < parts.Length - 1 ? parts[index] : "";
+            }
+
+            // 有分组（二级菜单）的排前面，未分组的模块排在最后
+            foreach (var g2 in custom.GroupBy(m => Seg(m, 0))
+                         .OrderBy(g => g.Key.Length == 0 ? 1 : 0)
+                         .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                if (g2.Key.Length == 0)
+                {
+                    foreach (var m in g2) AddCard(m, localBody);      // 根目录下的模块直接列出
+                    continue;
+                }
+                var body2 = Ui.VBox(Palette.Space2);
+                body2.Visible = false;
+                localBody.AddChild(Ui.Pad(Fold("local/" + g2.Key, g2.Key, body2, Palette.FontBody + 1), 28, 0, 0, 0));
+                localBody.AddChild(Ui.Pad(body2, 42, 0, 0, 0));
+
+                foreach (var g3 in g2.GroupBy(m => Seg(m, 1)).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+                {
+                    if (g3.Key.Length == 0)
+                    {
+                        foreach (var m in g3) AddCard(m, body2);
+                        continue;
+                    }
+                    var body3 = Ui.VBox(Palette.Space2);
+                    body3.Visible = false;
+                    body2.AddChild(Ui.Pad(Fold("local/" + g2.Key + "/" + g3.Key, g3.Key, body3, Palette.FontBody + 1), 14, 0, 0, 0));
+                    body2.AddChild(Ui.Pad(body3, 28, 0, 0, 0));
+                    foreach (var m in g3) AddCard(m, body3);
+                }
+            }
+        }
+
+        if (_modules.Count > 0) Select(official.Count > 0 ? official[0] : _modules[0]);
+    }
+
+    /// <summary>Rebuilds the list after the player starred or regrouped something.</summary>
+    void Rebuild()
+    {
+        foreach (var child in _list.GetChildren()) child.QueueFree();
+        _cards.Clear();
+        Callable.From(() => { BuildCards(); _ = DescribeAll(); }).CallDeferred();
     }
 
     void Filter()
@@ -169,18 +490,18 @@ public partial class ModuleBrowser : VBoxContainer
         foreach (var c in _cards) c.Card.AddThemeStyleboxOverride("panel", c.Module == m ? selected : normal);
         _title.Text = m.Title;
         FrontEndUi.Clear(_chips);
-        _chips.AddChild(FrontEndUi.Chip(m.Official ? "Official campaign" : "Custom module", m.Official ? Palette.Accent : Palette.Info));
+        _chips.AddChild(FrontEndUi.Chip(m.Synthetic ? "战役" : m.Official ? "官方章节" : "自定义模组", m.Official ? Palette.Accent : Palette.Info));
         if (m.Read)
         {
             if (m.SizeBytes > 0) _chips.AddChild(FrontEndUi.Chip(FrontEndContent.FormatSize(m.SizeBytes)));
             if (m.AreaCount > 0) _chips.AddChild(FrontEndUi.Chip($"{m.AreaCount} areas"));
             if (m.Haks.Count > 0) _chips.AddChild(FrontEndUi.Chip(m.Haks.Count == 1 ? "1 hak" : $"{m.Haks.Count} haks", m.MissingHaks.Count > 0 ? Palette.Danger : null));
-            var text = m.Description.Length > 0 ? m.Description : "No description.";
+            var text = m.DisplayDesc ?? (m.Description.Length > 0 ? m.Description : "无介绍。");
             if (m.MissingHaks.Count > 0) text = $"Missing hak files: {string.Join(", ", m.MissingHaks)}. Their content will be absent.\n\n" + text;
             _description.Text = text;
         }
         else _description.Text = "Reading module…";
-        _heroImage.Texture = _art.GetValueOrDefault(m.Path);
+        _heroImage.Texture = Cover(m.CoverPath) ?? (m.IconName != null ? Icons.Get(m.IconName, 1024) : _art.GetValueOrDefault(m.Path));
         FrontEndUi.FadeIn(_heroImage, 0.25);
     }
 
@@ -193,7 +514,8 @@ public partial class ModuleBrowser : VBoxContainer
             await Task.Run(() => FrontEndContent.Describe(m, paths, talk));
             if (!IsInstanceValid(this)) return;
             var card = _cards.FirstOrDefault(c => c.Module == m);
-            if (card.Name != null) card.Name.Text = m.Title;
+            if (card.Name != null && !m.Official) card.Name.Text = m.Title;
+            if (card.Caption != null && m.Official && m.Title.Length > 0) card.Caption.Text = "官方章节 · " + m.Title;
             if (_selected == m) Select(m);
         }
         // Art needs the base game's textures.
@@ -206,12 +528,13 @@ public partial class ModuleBrowser : VBoxContainer
             var tex = FrontEndContent.LoadScreenShots(content, resref).FirstOrDefault();
             _art[m.Path] = tex;
             var card = _cards.FirstOrDefault(c => c.Module == m);
-            if (card.Thumb != null)
+            // 有官方封面（repository.json 的 header_image）时优先用它，不用载入画面截图
+            if (card.Thumb != null && m.CoverPath == null)
             {
                 card.Thumb.Texture = tex;
                 FrontEndUi.FadeIn(card.Thumb, 0.3);
             }
-            if (_selected == m) { _heroImage.Texture = tex; FrontEndUi.FadeIn(_heroImage, 0.35); }
+            if (_selected == m && m.CoverPath == null) { _heroImage.Texture = tex; FrontEndUi.FadeIn(_heroImage, 0.35); }
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (!IsInstanceValid(this)) return;
         }

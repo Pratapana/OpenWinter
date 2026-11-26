@@ -14,8 +14,9 @@ public partial class MenuEntry : Button
     Label? _caption;
     Control _inner = null!;
     bool _active;
+    int _size = 24;
 
-    public static MenuEntry Create(string title, string? caption = null, Action? pressed = null, int size = 24)
+    public static MenuEntry Create(string title, string? caption = null, Action? pressed = null, int size = 24, HorizontalAlignment align = HorizontalAlignment.Left)
     {
         var b = new MenuEntry { ThemeTypeVariation = "MenuRow", FocusMode = FocusModeEnum.All, CustomMinimumSize = new Vector2(0, caption != null ? 62 : 50) };
         var idle = Styles.Box(Colors.Transparent, Palette.RadiusSmall, null, 0, 20, 8);
@@ -23,19 +24,37 @@ public partial class MenuEntry : Button
         var hot = Styles.Box(new Color(1f, 0.92f, 0.75f, 0.06f), Palette.RadiusSmall, null, 0, 20, 8);
         var open = Styles.Box(new Color(0.83f, 0.65f, 0.34f, 0.13f), Palette.RadiusSmall, null, 0, 20, 8);
         open.BorderColor = Palette.Accent;
-        open.BorderWidthLeft = 3;
+        if (align == HorizontalAlignment.Right) open.BorderWidthRight = 3; else open.BorderWidthLeft = 3;
         foreach (var state in new[] { "normal", "disabled" }) b.AddThemeStyleboxOverride(state, idle);
         foreach (var state in new[] { "hover", "focus" }) b.AddThemeStyleboxOverride(state, hot);
         foreach (var state in new[] { "pressed", "hover_pressed" }) b.AddThemeStyleboxOverride(state, open);
-        b._inner = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 22, OffsetRight = -12, Alignment = BoxContainer.AlignmentMode.Center };
+        b._inner = new VBoxContainer
+        {
+            MouseFilter = MouseFilterEnum.Ignore, AnchorRight = 1, AnchorBottom = 1,
+            // 居中/右对齐时左右内边距对称，否则左 22 / 右 12
+            OffsetLeft = align == HorizontalAlignment.Left ? 22 : 22,
+            OffsetRight = align == HorizontalAlignment.Left ? -12 : -22,
+            Alignment = BoxContainer.AlignmentMode.Center,
+        };
         b._inner.AddThemeConstantOverride("separation", 1);
+        b._size = size;
         b._title = Ui.Text(title, Ui.TextStyle.Title, Palette.Text, size);
         b._title.AddThemeFontOverride("font", Fonts.Display);
+        if (align != HorizontalAlignment.Left)
+        {
+            b._title.HorizontalAlignment = align;
+            b._title.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        }
         b._inner.AddChild(b._title);
         if (caption != null)
         {
             b._caption = Ui.Text(caption, Ui.TextStyle.Caption, Palette.TextMuted, Palette.FontCaption);
             b._caption.ClipText = true;
+            if (align != HorizontalAlignment.Left)
+            {
+                b._caption.HorizontalAlignment = align;
+                b._caption.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            }
             b._inner.AddChild(b._caption);
         }
         b.AddChild(b._inner);
@@ -66,13 +85,17 @@ public partial class MenuEntry : Button
         if (active == _active) return;
         _active = active;
         _title.AddThemeColorOverride("font_color", Disabled ? Palette.TextMuted : active ? Palette.AccentBright : Palette.Text);
-        var tw = CreateTween().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
-        tw.TweenProperty(_inner, "offset_left", active ? 30f : 22f, 0.14);
+        // 悬停/选中：字号大一号，而不是整行走位
+        _title.AddThemeFontSizeOverride("font_size", active ? _size + 1 : _size);
     }
 
     public override void _Notification(int what)
     {
-        if (what == NotificationReady) _title.AddThemeColorOverride("font_color", Disabled ? Palette.TextMuted : Palette.Text);
+        if (what == NotificationReady)
+        {
+            _title.AddThemeColorOverride("font_color", Disabled ? Palette.TextMuted : Palette.Text);
+            _title.AddThemeFontSizeOverride("font_size", _size);
+        }
     }
 }
 

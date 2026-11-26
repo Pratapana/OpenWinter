@@ -133,13 +133,112 @@ public static class FrontEndContent
         public required string Group;
         public string FileName => System.IO.Path.GetFileNameWithoutExtension(Path.TrimEnd('/', '\\'));
         public string Name = "", Description = "", EntryArea = "", Tileset = "", MinVersion = "";
+        /// <summary>Path relative to the modules folder: its folders become the local browser's submenus.</summary>
+        public string RelPath = "";
         public List<string> Haks = new();
         public List<string> MissingHaks = new();
         public int LoadScreen, AreaCount;
         public long SizeBytes;
         public bool Read, Readable;
         public bool Official => Group == "Official campaign";
-        public string Title => Name.Length > 0 ? Name : FileName;
+        /// <summary>战役入口（不是磁盘上的模块文件）：标题/描述/封面由界面给定。</summary>
+        public bool Synthetic;
+        public string? DisplayTitle, DisplayDesc, IconName;
+        /// <summary>封面图（绝对路径，来自官方 repository.json 的 assets）。</summary>
+        public string? CoverPath;
+        public string Title => DisplayTitle ?? (Name.Length > 0 ? Name : FileName);
+    }
+
+    /// <summary>The official campaigns repository (data/nwm/repository.json): names, blurbs and cover art.</summary>
+    public sealed class CampaignRepo
+    {
+        public sealed class Campaign
+        {
+            public string Name = "", Description = "", HeaderImage = "";
+            public List<string> Modules = new();
+        }
+
+        public sealed class Module
+        {
+            public string Uuid = "", Name = "", Description = "", HeaderImage = "", Identifier = "";
+        }
+
+        public string Name = "", HeaderImage = "";
+        public List<Campaign> Campaigns = new();
+        public List<Module> Modules = new();
+    }
+
+    /// <summary>Reads the official campaign repository; null when the install has none.</summary>
+    public static CampaignRepo? LoadCampaignRepo(GamePaths paths)
+    {
+        try
+        {
+            var path = System.IO.Path.Combine(paths.GameRoot, "data", "nwm", "repository.json");
+            if (!System.IO.File.Exists(path)) return null;
+            using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(path));
+            var root = doc.RootElement;
+            var repo = new CampaignRepo
+            {
+                Name = Str(root, "name"),
+                HeaderImage = Str(root, "header_image"),
+            };
+            if (root.TryGetProperty("campaigns", out var camps) && camps.ValueKind == System.Text.Json.JsonValueKind.Array)
+                foreach (var c in camps.EnumerateArray())
+                {
+                    var camp = new CampaignRepo.Campaign
+                    {
+                        Name = Str(c, "name"),
+                        Description = Str(c, "description"),
+                        HeaderImage = Str(c, "header_image"),
+                    };
+                    if (c.TryGetProperty("modules", out var ms) && ms.ValueKind == System.Text.Json.JsonValueKind.Array)
+                        foreach (var m in ms.EnumerateArray())
+                            if (m.ValueKind == System.Text.Json.JsonValueKind.String)
+                                camp.Modules.Add(m.GetString() ?? "");
+                    repo.Campaigns.Add(camp);
+                }
+            if (root.TryGetProperty("modules", out var mods) && mods.ValueKind == System.Text.Json.JsonValueKind.Array)
+                foreach (var m in mods.EnumerateArray())
+                {
+                    var mod = new CampaignRepo.Module
+                    {
+                        Uuid = Str(m, "uuid"),
+                        Name = Str(m, "name"),
+                        Description = Str(m, "description"),
+                        HeaderImage = Str(m, "header_image"),
+                    };
+                    if (m.TryGetProperty("versions", out var vs) && vs.ValueKind == System.Text.Json.JsonValueKind.Array)
+                        foreach (var v in vs.EnumerateArray())
+                        {
+                            var id = Str(v, "identifier");
+                            if (id.Length > 0) { mod.Identifier = id; break; }
+                        }
+                    repo.Modules.Add(mod);
+                }
+            return repo;
+        }
+        catch (Exception e)
+        {
+            Godot.GD.PrintErr("[ui] repository.json: " + e.Message);
+            return null;
+        }
+
+        static string Str(System.Text.Json.JsonElement e, string name) =>
+            Repair(e.TryGetProperty(name, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() ?? "" : "");
+
+        // 这份 repository.json 是“UTF-8 字节被当成 Latin-1 再存成 UTF-8”的，需要还原一次
+        static string Repair(string text)
+        {
+            if (text.Length == 0) return text;
+            var bytes = new byte[text.Length];
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] > 0xFF) return text;
+                bytes[i] = (byte)text[i];
+            }
+            var fixedText = System.Text.Encoding.UTF8.GetString(bytes);
+            return fixedText.Contains('\uFFFD') ? text : fixedText;
+        }
     }
 
     /// <summary>The playable modules: the player's modules folder (folders and .mod files), then the official campaign in story order.</summary>
@@ -149,10 +248,23 @@ public static class FrontEndContent
         var userModules = System.IO.Path.Combine(paths.UserRoot, "modules");
         if (Directory.Exists(userModules))
         {
-            foreach (var dir in Directory.EnumerateDirectories(userModules).Where(d => File.Exists(System.IO.Path.Combine(d, "module.ifo"))).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
-                list.Add(new ModuleInfo { Path = dir, Group = "Your modules" });
-            foreach (var mod in Directory.EnumerateFiles(userModules, "*.mod").OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
-                list.Add(new ModuleInfo { Path = mod, Group = "Your modules" });
+            // 模块文件夹：最多两层子目录（对应浏览器里的二级/三级菜单）
+            foreach (var dir in Directory.EnumerateDirectories(userModules, "*", SearchOption.AllDirectories)
+                         .Where(d => File.Exists(System.IO.Path.Combine(d, "module.ifo")))
+                         .OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
+            {
+                var rel = System.IO.Path.GetRelativePath(userModules, dir);
+                if (rel.Count(c => c == System.IO.Path.DirectorySeparatorChar) > 1) continue;   // 最多两级
+                list.Add(new ModuleInfo { Path = dir, Group = "Your modules", RelPath = rel });
+            }
+            // .mod 文件：同样支持放在子目录里
+            foreach (var mod in Directory.EnumerateFiles(userModules, "*.mod", SearchOption.AllDirectories)
+                         .OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
+            {
+                var rel = System.IO.Path.GetRelativePath(userModules, mod);
+                if (rel.Count(c => c == System.IO.Path.DirectorySeparatorChar) > 2) continue;
+                list.Add(new ModuleInfo { Path = mod, Group = "Your modules", RelPath = rel });
+            }
         }
         var campaign = System.IO.Path.Combine(paths.GameRoot, "data", "nwm");
         if (Directory.Exists(campaign))
