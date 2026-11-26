@@ -311,6 +311,8 @@ public partial class Main : Node3D
         // Action bar, radial (right-click) menu and abilities window (K).
         ActionBar = new ActionBar { Session = _session, Casting = Casting };
         hud.ActionBarSlot.AddChild(ActionBar);
+        hud.QuickbarSlot2.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 1 });
+        hud.QuickbarSlot3.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 2 });
         Spellbook.AddToQuickbar = ActionBar.Add;
         Inventory.Radial = new RadialMenu { Session = _session, Casting = Casting, Examine = Examine.Examine };
         hud.AddChild(Inventory.Radial);

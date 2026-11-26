@@ -33,6 +33,10 @@ public partial class Hud : CanvasLayer
     public QuestTracker Tracker = null!;
     /// <summary>Bottom-centre holder for the action bar.</summary>
     public CenterContainer ActionBarSlot = null!;
+    /// <summary>The second and third quickbar rows (shown by their keys or the options).</summary>
+    public CenterContainer QuickbarSlot2 = null!, QuickbarSlot3 = null!;
+    const float RowStep = 66;
+    int _extraRows;
     Label _area = null!, _clock = null!, _fps = null!;
     TextureRect _dayIcon = null!;
     public static bool ShowFps;
@@ -105,6 +109,8 @@ public partial class Hud : CanvasLayer
         ActionBarSlot = new CenterContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -400, OffsetRight = 400, OffsetTop = -84, OffsetBottom = -12 };
         ActionBarSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
         AddChild(ActionBarSlot);
+        QuickbarSlot2 = ExtraBarSlot(1);
+        QuickbarSlot3 = ExtraBarSlot(2);
 
         Menu = new HudMenu { AnchorLeft = 1, AnchorRight = 1, AnchorTop = 1, AnchorBottom = 1, GrowHorizontal = Control.GrowDirection.Begin, GrowVertical = Control.GrowDirection.Begin, OffsetRight = -16, OffsetBottom = -16 };
         Menu.Entries.AddRange([
@@ -122,6 +128,8 @@ public partial class Hud : CanvasLayer
         UiLayout.Register("target", "Target and hints", top);
         UiLayout.Register("area", "Area, minimap, quests", TopRight);
         UiLayout.Register("quickbar", "Quickbar", ActionBarSlot);
+        UiLayout.Register("quickbar2", "Quickbar row 2", QuickbarSlot2);
+        UiLayout.Register("quickbar3", "Quickbar row 3", QuickbarSlot3);
         UiLayout.Register("menu", "Menu buttons", Menu);
         var arrange = new HudArrange { Name = "HudArrange" };
         AddChild(arrange);
@@ -133,6 +141,28 @@ public partial class Hud : CanvasLayer
             Menu.Attention("Character", true);
         };
         State.Changed += () => Menu.Attention("Character", State.CanLevelUp);
+    }
+
+    /// <summary>A holder like the action bar's, <paramref name="above"/> rows higher.</summary>
+    CenterContainer ExtraBarSlot(int above)
+    {
+        var slot = new CenterContainer
+        {
+            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -400, OffsetRight = 400,
+            OffsetTop = -84 - above * RowStep, OffsetBottom = -12 - above * RowStep, MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false,
+        };
+        AddChild(slot);
+        return slot;
+    }
+
+    /// <summary>The extra rows follow the main bar (hidden with it: before the world, in the classic interface).</summary>
+    void ShowExtraRows()
+    {
+        var i = Settings.Current.Interface;
+        QuickbarSlot2.Visible = ActionBarSlot.Visible && i.QuickbarRow2;
+        QuickbarSlot3.Visible = ActionBarSlot.Visible && i.QuickbarRow3;
+        int rows = (i.QuickbarRow2 ? 1 : 0) + (i.QuickbarRow3 ? 1 : 0);
+        if (rows != _extraRows) { _extraRows = rows; _laidOutFor = default; }
     }
 
     /// <summary>Puts the minimap at the top of the right-hand column; it shows the area name itself, so the panel below keeps only the clock.</summary>
@@ -164,7 +194,7 @@ public partial class Hud : CanvasLayer
         foreach (var c in ActionBarSlot.GetChildren()) if (c is Control ctl && ctl.Visible) bar = Math.Max(bar, ctl.GetCombinedMinimumSize().X);
         if (bar <= 0) bar = 740;
         float side = (view.X - bar) / 2 - 16 - 12;       // free width either side of the bar
-        float raise = ActionBarSlot.OffsetBottom - ActionBarSlot.OffsetTop + 12;
+        float raise = ActionBarSlot.OffsetBottom - ActionBarSlot.OffsetTop + 12 + _extraRows * RowStep;
         // Menu buttons: beside the bar if they fit, otherwise stacked above its right end.
         float menuW = Menu.GetCombinedMinimumSize().X;
         Menu.OffsetBottom = menuW <= side ? -16 : -16 - raise;
@@ -200,6 +230,7 @@ public partial class Hud : CanvasLayer
 
     public override void _Process(double delta)
     {
+        ShowExtraRows();
         LayoutBottomRow();
         ShowWorldPieces();
         _area.Text = NwnText.Strip(Session.Area?.Info.Name ?? "");

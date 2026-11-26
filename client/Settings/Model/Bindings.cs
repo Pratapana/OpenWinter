@@ -93,6 +93,7 @@ public static class ActionCatalog
     public const string Inventory = "inventory", Character = "character", Journal = "journal", Map = "map", Spellbook = "spellbook", PlayerList = "player_list", QuickChat = "quick_chat", SaveLoad = "save_load", Options = "options", Chat = "chat";
     public const string InventoryPrevious = "inventory_previous", InventoryNext = "inventory_next", ToggleGui = "toggle_gui", ToggleKeyhole = "toggle_keyhole";
     public const string QuickSave = "quicksave", QuickLoad = "quickload", Screenshot = "screenshot", GameMenu = "game_menu";
+    public const string QuickbarRow2 = "quickbar_row_2", QuickbarRow3 = "quickbar_row_3";
     public const int QuickGroups = 4;
     public static string Quickbar(int slot) => "quickbar_" + (slot + 1);
     /// <summary>The radial menu wedge in a compass direction (numpad 1-9 around 5).</summary>
@@ -173,6 +174,9 @@ public static class ActionCatalog
         for (int i = 0; i < QuickGroups; i++) list.Add(new(QuickGroupSet(i), $"Set quick group {i + 1}", "Quick groups", []));
         for (int i = 0; i < QuickGroups; i++) list.Add(new(QuickGroupPick(i), $"Select quick group {i + 1}", "Quick groups", []));
         for (int i = 0; i < 12; i++) list.Add(new(Quickbar(i), $"Quickbar slot {i + 1}", "Quickbar", [K("F" + (i + 1))]));
+        // Ours: the original has nothing on the number keys outside conversations and the radial menu.
+        list.Add(new(QuickbarRow2, "Show / hide quickbar row 2", "Quickbar", [K("Key2")]));
+        list.Add(new(QuickbarRow3, "Show / hide quickbar row 3", "Quickbar", [K("Key3")]));
         list.Add(new(QuickSave, "Quick save", "System", [K("G")]));
         list.Add(new(QuickLoad, "Quick load", "System", []));
         list.Add(new(Screenshot, "Screenshot", "System", [K("Print")]));

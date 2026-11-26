@@ -100,7 +100,11 @@ public sealed class SettingsTests
         Assert.Empty(set.Conflicts());
         Assert.Equal(new KeyBind("W"), set.Get(ActionCatalog.MoveForward, 0));
         Assert.Equal(new KeyBind("G"), set.Get(ActionCatalog.QuickSave, 0));
-        Assert.Equal(12, ActionCatalog.All.Count(a => a.Category == "Quickbar"));
+        Assert.Equal(14, ActionCatalog.All.Count(a => a.Category == "Quickbar"));
+        // The number keys open the extra quickbar rows and take nothing from another action.
+        Assert.Equal(new KeyBind("Key2"), set.Get(ActionCatalog.QuickbarRow2, 0));
+        Assert.Equal(new KeyBind("Key3"), set.Get(ActionCatalog.QuickbarRow3, 0));
+        Assert.Empty(set.Conflicts());
     }
 
     [Fact]
