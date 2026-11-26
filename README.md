@@ -44,21 +44,19 @@
 
 ---
 
-## 编译与游玩
+## 下载与游玩
 
-本分叉目前只发布源代码。
+到 [Releases](https://github.com/owenKu1010/OpenWinter/releases/latest) 下载 `OpenWinter-ZH-…-windows-x64.zip`，解压后运行 `OpenWinter\OpenWinter.exe`。不需要安装 .NET 或 Godot。程序没有数字签名，Windows 可能弹出安全提示。详细说明见包内的 `请先看.txt`。
 
 ### 需要准备
 
 - Windows 10 或 11（64 位），显卡支持 Vulkan 或 Direct3D 12。
 - 你自己拥有的《无冬之夜：增强版》（Neverwinter Nights: Enhanced Edition），从 Steam、GOG 或 Beamdog 安装。
 - 「无冬之夜 EE 简体汉化完整版」（提供中文 `dialog.tlk` 与 `lang\cn\data\ovr` 的中文字体）。
-- .NET 10 SDK。
-- 上游同版本的发行包 [`OpenWinter-0.2.0-windows-x64.zip`](https://github.com/Ambitosis/OpenWinter/releases)。
 
-### 打包中文版
+### 从源代码打包（开发者）
 
-不需要 Godot：只重新编译 .NET 组件，套在上游发行包上。在仓库根目录执行：
+需要 .NET 10 SDK 和上游同版本的发行包 [`OpenWinter-0.2.0-windows-x64.zip`](https://github.com/Ambitosis/OpenWinter/releases)。不需要 Godot：只重新编译 .NET 组件，套在上游发行包上。在仓库根目录执行：
 
 ```powershell
 dotnet test tests\OpenWinter.Tests
