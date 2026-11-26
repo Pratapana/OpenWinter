@@ -472,7 +472,7 @@ public partial class CharGenWindow : UiTheme.Window
         var (scroll, grid) = WizardFrame.CardGrid(2);
         var column = Ui.VBox(8);
         column.SizeFlagsVertical = SizeFlags.ExpandFill;
-        column.AddChild(_raceCards.Header(canHide: false, "搜索种族：中文名、拼音首字母、英文"));
+        column.AddChild(_raceCards.Header(canHide: false, "Search races: Chinese name, pinyin initials, English"));
         column.AddChild(scroll);
         _f.Content.AddChild(column);
         var raceTable = Session.Content?.Resources.TwoDA("racialtypes");

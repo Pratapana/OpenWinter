@@ -118,11 +118,11 @@ public partial class Hud : CanvasLayer
         ]);
         AddChild(Menu);
 
-        UiLayout.Register("player", "头像与队伍", left);
-        UiLayout.Register("target", "目标与提示", top);
-        UiLayout.Register("area", "区域、小地图、任务", TopRight);
-        UiLayout.Register("quickbar", "快捷列", ActionBarSlot);
-        UiLayout.Register("menu", "功能按钮", Menu);
+        UiLayout.Register("player", "Portrait and party", left);
+        UiLayout.Register("target", "Target and hints", top);
+        UiLayout.Register("area", "Area, minimap, quests", TopRight);
+        UiLayout.Register("quickbar", "Quickbar", ActionBarSlot);
+        UiLayout.Register("menu", "Menu buttons", Menu);
         var arrange = new HudArrange { Name = "HudArrange" };
         AddChild(arrange);
         UiLayout.Arrange = arrange.Open;

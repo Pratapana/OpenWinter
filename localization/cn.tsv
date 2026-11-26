@@ -1151,3 +1151,62 @@ Verifying and installing…	校验并安装中…
 Installed, but it could not be started. Run it from: {0}	已安装，但无法自动启动。请从这里运行：{0}
 Update failed; this version is unchanged. {0}	更新失败，当前版本没有改动。{0}
 Chinese community maintainers	中文社区维护者
+Chat and messages	聊天与讯息
+Portrait and party	头像与队伍
+Target and hints	目标与提示
+Area, minimap, quests	区域、小地图、任务
+Menu buttons	功能按钮
+Drag a box to move it · it snaps to edges and other boxes · hold Shift to skip snapping	拖动方框调整位置 · 靠近边缘或其他方框会自动吸附 · 按住 Shift 不吸附
+Reset all	全部还原
+Search races: Chinese name, pinyin initials, English	搜索种族：中文名、拼音首字母、英文
+Search classes: Chinese name, pinyin initials, English, PRC8 / ZH	搜索职业：中文名、拼音首字母、英文、PRC8 / ZH
+Available only	只看可选
+Expand description	展开说明
+Restore	还原
+Let the description fill the right column (press again to restore)	让说明占满右栏（再按一次还原）
+Arrange interface	调整界面位置
+Automatic ({0}%)	自动（{0}%）
+Default (1600 × 900)	默认（1600 × 900）
+None (smoke and embers)	无（烟与余烬）
+Your configured module	你设定的模组
+The download is larger than announced.	下载内容比公告的更大。
+Resting... ({0:0} s)	休息中…（{0:0} 秒）
+Achievement unlocked: 	成就解锁：
+You were removed from the game: 	你已被移出游戏：
+PAUSED	已暂停
+UNPAUSED	已取消暂停
+Paused	已暂停
+Disconnected	已断线
+Respawn	复活
+Wait for help	等待救援
+You have fallen	你倒下了
+Your journey is not over. Return to the living, or wait for an ally to raise you.	你的旅程尚未结束。回到生者的世界，或等待盟友将你救起。
+You feel refreshed.	你感觉精神焕发。
+Your rest was interrupted.	你的休息被打断了。
+Rested	已休息
+Rest interrupted	休息被打断
+Miss	未命中
+Absorbed	已吸收
+Concealed	隐蔽
+Deflected	偏折
+Dodged	闪避
+Parried	招架
+Game menu	游戏菜单
+Empty slot	空格
+Abilities (K): feats, skills, items, emotes · drag them onto the bar	能力（K）：专长、技能、物品、表情 · 拖到快捷列上
+Click a pip or scroll to switch bars	点击圆点或滚动滚轮切换快捷列
+Drag spells, items, feats and skills here, or right-click to choose	把法术、物品、专长或技能拖到这里，或按右键选择
+K opens your abilities	按 K 打开能力窗口
+Right-click to change or empty it, or drag it off the bar	按右键更换或清空，或把它拖出快捷列
+Open the map (M)	打开地图（M）
+Stolen	赃物
+Cursed: it cannot be dropped or sold	受诅咒：无法丢弃或出售
+Its properties are unknown until it is identified.	鉴定后才能得知它的特性。
+Armour & apparel	护甲与服饰
+Consumables	消耗品
+All items	所有物品
+Shown on the quickbar slot.	显示在快捷列格子上。
+Sent to chat when the slot is used: /p for party, /w whisper, /tk talk; otherwise it is shouted.	使用此格时发送到聊天：/p 队伍、/w 悄悄话、/tk 交谈；否则会以喊话发出。
+Connecting…	连接中…
+NWN:EE server (WSNetLayer)	NWN:EE 服务器（WSNetLayer）
+Save	保存

@@ -135,9 +135,9 @@ public sealed class WizardFrame
         f.DescTitle.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         f.DescTitle.CustomMinimumSize = new Vector2(150, 0);
         titleRow.AddChild(f.DescTitle);
-        f._expand = new Button { Text = "展开说明", ToggleMode = true, FocusMode = Control.FocusModeEnum.None, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, TooltipText = "让说明占满右栏（再按一次还原）" };
+        f._expand = new Button { Text = "Expand description", ToggleMode = true, FocusMode = Control.FocusModeEnum.None, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, TooltipText = "Let the description fill the right column (press again to restore)" };
         f._expand.AddThemeFontSizeOverride("font_size", Palette.FontSmall);
-        f._expand.Toggled += on => { f._summaryHolder.Visible = !on; f._expand.Text = on ? "还原" : "展开说明"; };
+        f._expand.Toggled += on => { f._summaryHolder.Visible = !on; f._expand.Text = on ? "Restore" : "Expand description"; };
         titleRow.AddChild(f._expand);
         descBox.AddChild(new Divider { Color = Palette.AccentDim, Fade = Divider.FadeMode.End, CustomMinimumSize = new Vector2(0, 1) });
         f.Desc = new RichTextLabel { SizeFlagsVertical = Control.SizeFlags.ExpandFill, ScrollActive = true, FitContent = false, BbcodeEnabled = false };

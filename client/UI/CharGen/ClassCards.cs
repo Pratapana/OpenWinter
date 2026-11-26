@@ -17,7 +17,7 @@ public class ClassCards
     readonly List<(Control Card, string[] Keys, bool Available)> _cards = new();
 
     /// <summary>The search box (and, where some classes can't be taken, the "available only" switch).</summary>
-    public Control Header(bool canHide, string hint = "搜索职业：中文名、拼音首字母、英文、PRC8 / ZH")
+    public Control Header(bool canHide, string hint = "Search classes: Chinese name, pinyin initials, English, PRC8 / ZH")
     {
         _cards.Clear();
         var row = Ui.HBox(10);
@@ -26,7 +26,7 @@ public class ClassCards
         row.AddChild(edit);
         if (canHide)
         {
-            var only = new CheckButton { Text = "只看可选", ButtonPressed = _availableOnly, FocusMode = Control.FocusModeEnum.None, Name = "ClassAvailableOnly" };
+            var only = new CheckButton { Text = "Available only", ButtonPressed = _availableOnly, FocusMode = Control.FocusModeEnum.None, Name = "ClassAvailableOnly" };
             only.Toggled += on => { _availableOnly = on; Apply(); };
             row.AddChild(only);
         }

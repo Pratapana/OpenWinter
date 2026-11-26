@@ -27,9 +27,9 @@ public partial class HudArrange : Control
         panel.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Bg1 with { A = 0.96f }, Palette.Radius, Palette.Accent, 1, 16, 10));
         panel.AddChild(_bar);
         AddChild(panel);
-        _bar.AddChild(Ui.Text("拖动方框调整位置 · 靠近边缘或其他方框会自动吸附 · 按住 Shift 不吸附", Ui.TextStyle.Small, Palette.Text));
-        _bar.AddChild(Ui.Button("全部还原", () => { UiLayout.ResetAll(); QueueRedraw(); }, "GhostButton"));
-        _bar.AddChild(Ui.Button("完成", Leave, "PrimaryButton"));
+        _bar.AddChild(Ui.Text("Drag a box to move it · it snaps to edges and other boxes · hold Shift to skip snapping", Ui.TextStyle.Small, Palette.Text));
+        _bar.AddChild(Ui.Button("Reset all", () => { UiLayout.ResetAll(); QueueRedraw(); }, "GhostButton"));
+        _bar.AddChild(Ui.Button("Done", Leave, "PrimaryButton"));
     }
 
     public void Open()
@@ -100,7 +100,7 @@ public partial class HudArrange : Control
             var r = p.Bounds();
             DrawRect(r, (p == _held ? Palette.AccentBright : Palette.Accent) with { A = 0.18f });
             DrawRect(r, p == _held ? Palette.AccentBright : Palette.Accent, filled: false, width: p == _held ? 2 : 1);
-            DrawString(Fonts.UiBold, r.Position + new Vector2(6, 16), p.Title, HorizontalAlignment.Left, -1, 13, Colors.White);
+            DrawString(Fonts.UiBold, r.Position + new Vector2(6, 16), UiLanguage.T(p.Title), HorizontalAlignment.Left, -1, 13, Colors.White);
         }
         if (_guideX is { } x) DrawLine(new Vector2(x, 0), new Vector2(x, Size.Y), Palette.AccentBright, 1);
         if (_guideY is { } y) DrawLine(new Vector2(0, y), new Vector2(Size.X, y), Palette.AccentBright, 1);
