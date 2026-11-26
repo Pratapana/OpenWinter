@@ -1141,5 +1141,12 @@ Check for updates	检查更新
 Open download page	打开下载页面
 Checking…	检查中…
 Could not check for updates. Try again later.	无法检查更新，请稍后再试。
-New version available: {0}. Saves are in the userdata folder beside the program: copy it into the new version.	有新版本：{0}。存档在程序旁的 userdata 文件夹，请复制到新版里。
 You have the latest version ({0}).	已经是最新版本（{0}）。
+Download and install	下载并安装
+Update now?	现在更新？
+Download {0:0} MB from GitHub and install {1} to:\n{2}\n\nSaves and settings are copied there, then the new version starts. This version is kept. Progress you haven't saved is lost.	将从 GitHub 下载 {0:0} MB，把 {1} 安装到：\n{2}\n\n存档和设置会复制过去，然后启动新版本。当前版本会保留。尚未存档的进度会丢失。
+New version available: {0}.	有新版本：{0}。
+Downloading… {0}%	下载中… {0}%
+Verifying and installing…	校验并安装中…
+Installed, but it could not be started. Run it from: {0}	已安装，但无法自动启动。请从这里运行：{0}
+Update failed; this version is unchanged. {0}	更新失败，当前版本没有改动。{0}

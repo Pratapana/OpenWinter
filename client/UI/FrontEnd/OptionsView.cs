@@ -452,8 +452,8 @@ public partial class OptionsView : VBoxContainer
     }
 
     /// <summary>
-    /// Asks GitHub for this fork's latest release, only when the button is pressed. It downloads nothing: a newer
-    /// release gets a button that opens the download page in the browser.
+    /// Asks GitHub for this fork's latest release, only when the button is pressed. A newer one can be installed
+    /// beside this copy (<see cref="OpenWinter.Content.ForkUpdate"/>), after the player agrees to the download.
     /// </summary>
     void BuildUpdates()
     {
@@ -465,21 +465,32 @@ public partial class OptionsView : VBoxContainer
         status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         status.CustomMinimumSize = new Vector2(240, 0);
         row.AddChild(status);
-        var open = Ui.Primary("Open download page", () => OS.ShellOpen(OpenWinter.Content.ForkRelease.DownloadPage));
+        var open = Ui.Button("Open download page", () => OS.ShellOpen(OpenWinter.Content.ForkRelease.DownloadPage));
         open.Visible = false;
         row.AddChild(open);
-        Button check = null!;
+        OpenWinter.Content.ForkUpdate.Asset? found = null;
+        Button install = null!, check = null!;
+        install = Ui.Primary("Download and install", () =>
+        {
+            if (found is not { } asset) return;
+            string target = OpenWinter.Content.ForkUpdate.TargetFolder(ProgramFolder(), asset.Tag);
+            Dialogs.Confirm(this, "Update now?",
+                UiLanguage.F("Download {0:0} MB from GitHub and install {1} to:\n{2}\n\nSaves and settings are copied there, then the new version starts. This version is kept. Progress you haven't saved is lost.",
+                    asset.Size / 1048576.0, asset.Tag, target),
+                "Download and install", () => DownloadAndInstall(asset, status, check, install, open));
+        });
+        install.Visible = false;
+        row.AddChild(install);
         check = Ui.Button("Check for updates", async () =>
         {
             check.Disabled = true;
-            open.Visible = false;
+            open.Visible = install.Visible = false;
             status.Text = "Checking…";
-            string? latest = null;
+            string? reply = null;
             try
             {
-                using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 1 << 20 };
-                http.DefaultRequestHeaders.UserAgent.ParseAdd("OpenWinter-ZH");
-                latest = OpenWinter.Content.ForkRelease.TagOf(await http.GetStringAsync(OpenWinter.Content.ForkRelease.LatestApi));
+                using var http = UpdateClient(TimeSpan.FromSeconds(10));
+                reply = await http.GetStringAsync(OpenWinter.Content.ForkRelease.LatestApi);
             }
             catch (Exception e) when (e is System.Net.Http.HttpRequestException or System.Threading.Tasks.TaskCanceledException)
             {
@@ -487,14 +498,83 @@ public partial class OptionsView : VBoxContainer
             }
             if (!IsInstanceValid(status)) return; // the page was rebuilt while we waited
             check.Disabled = false;
+            string? latest = reply == null ? null : OpenWinter.Content.ForkRelease.TagOf(reply);
             bool newer = latest != null && OpenWinter.Content.ForkRelease.IsNewer(latest, OpenWinter.Content.ForkRelease.Current);
+            found = newer ? OpenWinter.Content.ForkUpdate.AssetOf(reply!) : null;
             open.Visible = newer;
+            // Installing needs the packaged Windows program; anywhere else the download page is the way.
+            install.Visible = found != null && OperatingSystem.IsWindows()
+                && System.IO.Path.GetFileName(OS.GetExecutablePath()).Equals("OpenWinter.exe", StringComparison.OrdinalIgnoreCase);
             status.Text = latest == null ? "Could not check for updates. Try again later."
-                : newer ? UiLanguage.F("New version available: {0}. Saves are in the userdata folder beside the program: copy it into the new version.", latest)
+                : newer ? UiLanguage.F("New version available: {0}.", latest)
                 : UiLanguage.F("You have the latest version ({0}).", OpenWinter.Content.ForkRelease.Current);
         });
         row.AddChild(check);
         _content.AddChild(row);
+    }
+
+    static string ProgramFolder() => System.IO.Path.GetFullPath(System.IO.Path.GetDirectoryName(OS.GetExecutablePath())!);
+
+    static System.Net.Http.HttpClient UpdateClient(TimeSpan timeout)
+    {
+        var http = new System.Net.Http.HttpClient { Timeout = timeout, MaxResponseContentBufferSize = 1 << 20 };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("OpenWinter-ZH");
+        return http;
+    }
+
+    async void DownloadAndInstall(OpenWinter.Content.ForkUpdate.Asset asset, Label status, Button check, Button install, Button open)
+    {
+        check.Disabled = install.Disabled = true;
+        string zip = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "openwinter-update-" + Guid.NewGuid().ToString("N") + ".zip");
+        string? exe = null;
+        try
+        {
+            using (var http = UpdateClient(TimeSpan.FromMinutes(30)))
+            using (var response = await http.GetAsync(asset.Url, System.Net.Http.HttpCompletionOption.ResponseHeadersRead))
+            {
+                response.EnsureSuccessStatusCode();
+                await using var source = await response.Content.ReadAsStreamAsync();
+                await using var file = System.IO.File.Create(zip);
+                var buffer = new byte[1 << 17];
+                long done = 0;
+                int shown = -1, read;
+                // A stalled connection gives up after a minute without data.
+                using var idle = new System.Threading.CancellationTokenSource();
+                while (true)
+                {
+                    idle.CancelAfter(TimeSpan.FromMinutes(1));
+                    if ((read = await source.ReadAsync(buffer, idle.Token)) == 0) break;
+                    if (!IsInstanceValid(status)) return; // options closed: give up and clean up
+                    if ((done += read) > asset.Size) throw new System.IO.InvalidDataException("The download is larger than announced.");
+                    await file.WriteAsync(buffer.AsMemory(0, read));
+                    int percent = (int)(done * 100 / asset.Size);
+                    if (percent != shown) status.Text = UiLanguage.F("Downloading… {0}%", shown = percent);
+                }
+            }
+            if (!IsInstanceValid(status)) return;
+            status.Text = "Verifying and installing…";
+            string folder = ProgramFolder();
+            exe = await System.Threading.Tasks.Task.Run(() => OpenWinter.Content.ForkUpdate.Install(zip, asset, folder));
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe)
+                { WorkingDirectory = System.IO.Path.GetDirectoryName(exe)!, UseShellExecute = true });
+            GetTree().Quit();
+        }
+        catch (Exception e) when (e is System.Net.Http.HttpRequestException or System.OperationCanceledException or System.IO.IOException
+            or System.IO.InvalidDataException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            GD.PrintErr("[update] install failed: " + e);
+            if (!IsInstanceValid(status)) return;
+            status.Text = exe != null
+                ? UiLanguage.F("Installed, but it could not be started. Run it from: {0}", exe)
+                : UiLanguage.F("Update failed; this version is unchanged. {0}", e.Message);
+            check.Disabled = install.Disabled = false;
+            open.Visible = true;
+        }
+        finally
+        {
+            try { System.IO.File.Delete(zip); }
+            catch (System.IO.IOException) { }
+        }
     }
 
     /// <summary>What each difficulty changes (measured on the original: docs/DIFFICULTY.md).</summary>
