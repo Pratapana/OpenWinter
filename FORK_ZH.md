@@ -17,7 +17,7 @@
 | Rules: EpicLevel -1 is a base class | 原本只要有先决条件表就当进阶职业，PRC8 的基础职业（战士、法师等）因此 1 级不能选；现在 `classes.2da` 的 `EpicLevel` 为 -1 的算基础职业，表里的脚本开关照常检查（依栏位语义与资料推断，未与原版对照） |
 | Rules: a class may use the default package it borrows | PRC 有 23 个基础职业（武士、灵能者等）没有自己的套组，`classes.2da` 指向别的职业的套组，原本会被建角检查拒绝；现在接受职业表指定的默认套组，套组画面也会列出它（建角画面尚未进游戏实测） |
 | Spells: PRC caster level for classes past 255 | PRC8 脚本按写死的职业名单算施法者等级，认不得第 256 列以后的职业；法术脚本执行期间把这些职业的加级加进 `PRC_CASTERLEVEL_ADJUSTMENT`，跑完扣回（物品、天生能力、作弊施放不加；延迟指令与范围效果心跳看不到） |
-| UI: translatable interface text | OpenWinter 写死的英文改由 `localization/cn.tsv` 提供译文（Godot 内建翻译；改译文不用编译）。目前涵盖主菜单、选项、按键、读档、建角、升级、角色卡、物品栏、商店、法术书等；拼出来的句子和直接绘制的文字还没接上。参与方法见 `docs/TRANSLATING.md` |
+| UI: translatable interface text | OpenWinter 写死的英文改由 `localization/cn.tsv` 提供译文（Godot 内建翻译；改译文不用编译）。目前涵盖主菜单、选项、按键、读档、建角、升级、角色卡、物品栏、商店、法术书、轮盘菜单、能力面板、DM 工具等；其他界面拼出来的句子和直接绘制的文字还没接上。参与方法见 `docs/TRANSLATING.md` |
 
 已在游戏里实测：中文菜单、建角、职业说明、中文角色名与存档名；第 256 号职业的角色建角、存档、关闭程序后读档都正确。
 
@@ -44,6 +44,6 @@ powershell -File build\zh\make-release.ps1 -Upstream OpenWinter-0.2.0-windows-x6
 
 ## 已知问题
 
-- 部分界面文字还是英文（轮盘菜单、DM 工具、拼接出来的句子等）。实机只确认过现代界面的主菜单、模块列表、选项与按键页。
+- 部分界面文字还是英文（多为拼接出来的句子）。实机只确认过现代界面的主菜单、模块列表、选项、按键页、DM 工具列与对生物打开的轮盘菜单。
 - 升级选新职业、对话、任务日志、头顶气泡尚未完整实测。
 - 修改了界面资源（场景、图片）时，需要用 Godot 4.7 .NET 版重新导出 `.pck`，上面的打包方式不够用。

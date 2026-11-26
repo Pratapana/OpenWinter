@@ -337,7 +337,7 @@ public partial class RadialMenu : Control
         var ring = FixedRing(
             (3, new RadialEntry
             {
-                Label = $"Use : {look.Name}", Look = look, Glyph = look.Glyph, Disabled = !look.Usable,
+                Label = UiLanguage.F("Use : {0}", look.Name), Look = look, Glyph = look.Glyph, Disabled = !look.Usable,
                 Act = () => _user.Use(slot),
             }),
             (4, Icon(new RadialEntry { Label = Tlk(1389, "Empty Quickslot"), Glyph = "cancel", Sound = "gui_quick_erase", Act = () => assign?.Invoke(null) }, "ir_emptyqs")));
@@ -543,7 +543,7 @@ public partial class RadialMenu : Control
             _shown = ring.Entries.Skip(ring.Page * per).Take(per).ToList();
             _shown.Add(new RadialEntry
             {
-                Label = "More", Detail = $"Page {ring.Page + 1} of {pages}", Glyph = "menu",
+                Label = "More", Detail = UiLanguage.F("Page {0} of {1}", ring.Page + 1, pages), Glyph = "menu",
                 Act = () => { ring.Page = (ring.Page + 1) % pages; _hover = -1; Rebuild(); Animate(0.97f); },
             });
         }
@@ -807,7 +807,7 @@ public partial class RadialMenu : Control
 
             // Short label under the icon.
             const int fs = 11;
-            string label = Fit(font, e.Label, arc - 10, fs);
+            string label = Fit(font, UiLanguage.T(e.Label), arc - 10, fs);
             var ts = font.GetStringSize(label, HorizontalAlignment.Left, -1, fs);
             var lp = new Vector2(c.X - ts.X / 2, rect.End.Y + 12);
             o.DrawStringOutline(font, lp, label, HorizontalAlignment.Left, -1, fs, 3, new Color(0, 0, 0, 0.7f));
@@ -842,7 +842,7 @@ public partial class RadialMenu : Control
         DrawCentred(o, Fonts.UiMedium, detail, _centre + new Vector2(0, 26), 10, _hover == -2 ? Palette.AccentBright : detailColor, CentreR * 2 - 14, 1);
 
         // Breadcrumb above the ring.
-        var crumbs = string.Join("  ›  ", _stack.Select(s => s.Title));
+        var crumbs = string.Join("  ›  ", _stack.Select(s => UiLanguage.T(s.Title)));
         var cf = Fonts.Display;
         var cs = cf.GetStringSize(crumbs, HorizontalAlignment.Left, -1, 15);
         var cp = new Vector2(_centre.X - cs.X / 2, _centre.Y - Outer - 26);
@@ -851,6 +851,7 @@ public partial class RadialMenu : Control
         var hint = ItemContext ? "Release over a command or click to choose"
             : _assign != null ? "Click to put it on the slot · right-click to go back"
             : _shown.Any(x => x.Slot != null) ? "Click to use · drag onto the action bar · right-click to go back" : "Click to choose · right-click to go back";
+        hint = UiLanguage.T(hint);
         var hf = Fonts.Ui;
         var hs = hf.GetStringSize(hint, HorizontalAlignment.Left, -1, 11);
         var hp = new Vector2(_centre.X - hs.X / 2, _centre.Y + Outer + 38);
@@ -869,6 +870,7 @@ public partial class RadialMenu : Control
     static void DrawCentred(Control o, Font font, string text, Vector2 at, int size, Color color, float width, int lines)
     {
         if (text.Length == 0) return;
+        text = UiLanguage.T(text);
         var words = text.Split(' ');
         var rows = new List<string>();
         var cur = "";
@@ -1066,7 +1068,7 @@ public partial class RadialMenu : Control
         }
         if (Interaction.ExtendMenu != null && Dm(t) is { Count: > 0 } dm)
         {
-            var tools = new RadialEntry { Label = "DM tools", Glyph = "magic", Detail = $"Dungeon Master · {dm.Count} tools", Open = () => Dm(t) };
+            var tools = new RadialEntry { Label = "DM tools", Glyph = "magic", Detail = UiLanguage.F("Dungeon Master · {0} tools", dm.Count), Open = () => Dm(t) };
             int free = list.FindIndex(entry => entry.Hidden);
             if (free >= 0) list[free] = tools;
             else if (list.Count == 8 && list[6].Open is { } abilities)
@@ -1270,7 +1272,7 @@ public partial class RadialMenu : Control
         return new RadialEntry
         {
             Label = label, Glyph = glyph, Open = count > 0 ? build : null, Disabled = count == 0,
-            Detail = entries.Count == 0 ? "None" : $"{entries.Count} · {usable} ready",
+            Detail = entries.Count == 0 ? "None" : UiLanguage.F("{0} · {1} ready", entries.Count, usable),
         };
     }
 
@@ -1317,7 +1319,7 @@ public partial class RadialMenu : Control
             var entry = Icon(new RadialEntry
             {
                 Label = _book.ClassNames.GetValueOrDefault(cls, "Spells"), Glyph = "spellbook",
-                Detail = $"{book.Sum(s => s.Ready)} ready", Open = () => SpellLevels(book, t, self),
+                Detail = UiLanguage.F("{0} ready", book.Sum(s => s.Ready)), Open = () => SpellLevels(book, t, self),
             }, _book.ClassIcons.GetValueOrDefault(cls, "ir_splbook"));
             // Wizard SW is measured against EE. Other/custom classes retain a usable stable fallback.
             int slot = cls == 10 ? 5 : ring.FindIndex(e => e.Hidden);
@@ -1344,8 +1346,8 @@ public partial class RadialMenu : Control
     {
         RadialEntry Level(int level) => Icon(new RadialEntry
         {
-            Label = level == 0 ? "Cantrips" : $"Level {level}", Glyph = "magic",
-            Detail = $"{spells.Where(s => s.Level == level).Sum(s => s.Ready)} ready",
+            Label = level == 0 ? "Cantrips" : UiLanguage.F("Level {0}", level), Glyph = "magic",
+            Detail = UiLanguage.F("{0} ready", spells.Where(s => s.Level == level).Sum(s => s.Ready)),
             Open = () => SpellList(spells.Where(s => s.Level == level).ToList(), t, self),
         }, level == 0 ? "ir_cantrips" : level <= 6 ? $"ir_level{level}" : "ir_level789");
         var levels = Enumerable.Range(0, 7).Select(Level).ToList();
@@ -1367,7 +1369,7 @@ public partial class RadialMenu : Control
             }
             int ready = g.Sum(x => x.Ready), total = g.Sum(x => x.Total);
             e.Look = e.Look! with { Uses = ready };
-            e.Detail = $"{ready} of {total} ready";
+            e.Detail = UiLanguage.F("{0} of {1} ready", ready, total);
             e.Disabled = ready == 0;
             return e;
         }).ToList();
@@ -1385,7 +1387,7 @@ public partial class RadialMenu : Control
                 var first = feats[0];
                 list.Add(new RadialEntry
                 {
-                    Label = first.MasterName.Length > 0 ? first.MasterName : first.Name, Detail = $"{feats.Count} feats",
+                    Label = first.MasterName.Length > 0 ? first.MasterName : first.Name, Detail = UiLanguage.F("{0} feats", feats.Count),
                     Look = new SlotLook(first.MasterName, [first.MasterIcon], "feat", -1, false, true, "", ""),
                     Open = () => feats.Select(f => FeatEntry(f, t, Fits)).ToList(),
                 });
@@ -1402,7 +1404,7 @@ public partial class RadialMenu : Control
             var look = _user.Look(new BarSlot { Kind = "feat", Id = f.Feat });
             return new RadialEntry
             {
-                Label = f.Name, Look = look, Detail = look.Detail.Length > 0 ? look.Detail : $"{f.Subs.Length} choices", Disabled = !f.Ready,
+                Label = f.Name, Look = look, Detail = look.Detail.Length > 0 ? look.Detail : UiLanguage.F("{0} choices", f.Subs.Length), Disabled = !f.Ready,
                 Slot = new BarSlot { Kind = "feat", Id = f.Feat },
                 Open = () => f.Subs.Where(s => fits(s.TargetType > 0 ? s.TargetType : f.TargetType)).Select(s =>
                     SlotEntry(new BarSlot { Kind = "feat", Id = f.Feat, Sub = s.Id }, Given(s.TargetType > 0 ? s.TargetType : f.TargetType, t), s.Name)).ToList(),
@@ -1421,7 +1423,7 @@ public partial class RadialMenu : Control
             if (s.Subs.Length > 0)
                 list.Add(new RadialEntry
                 {
-                    Label = s.Name, Look = _user.Look(new BarSlot { Kind = "skill", Id = s.Skill }), Detail = $"Rank {s.Rank}",
+                    Label = s.Name, Look = _user.Look(new BarSlot { Kind = "skill", Id = s.Skill }), Detail = UiLanguage.F("Rank {0}", s.Rank),
                     Open = () => s.Subs.Select(sub => SlotEntry(new BarSlot { Kind = "skill", Id = s.Skill, Sub = sub.Id }, Given(s.TargetType, t), sub.Name, "trap")).ToList(),
                 });
             else list.Add(SlotEntry(new BarSlot { Kind = "skill", Id = s.Skill }, Given(s.TargetType, t)));
@@ -1441,13 +1443,13 @@ public partial class RadialMenu : Control
             if (powers.Count == 1)
             {
                 var e = SlotEntry(new BarSlot { Kind = "item", Item = item.Item, Prop = powers[0].Index, Name = item.Name }, Given(powers[0].TargetType, t));
-                e.Detail = powers[0].Name + (e.Look!.Uses >= 0 ? $" · {e.Look.Uses} left" : "");
+                e.Detail = powers[0].Name + (e.Look!.Uses >= 0 ? UiLanguage.F(" · {0} left", e.Look.Uses) : "");
                 list.Add(e);
                 continue;
             }
             list.Add(new RadialEntry
             {
-                Label = item.Name, Look = new SlotLook(item.Name, item.Icon, "bag", -1, false, item.Usable, "", ""), Detail = $"{powers.Count} powers",
+                Label = item.Name, Look = new SlotLook(item.Name, item.Icon, "bag", -1, false, item.Usable, "", ""), Detail = UiLanguage.F("{0} powers", powers.Count),
                 Disabled = !item.Usable, Slot = new BarSlot { Kind = "item", Item = item.Item, Name = item.Name },
                 Open = () => powers.Select(p =>
                 {

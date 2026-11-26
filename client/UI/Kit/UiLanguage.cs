@@ -6,10 +6,16 @@ namespace OpenWinter.Client.UI.Kit;
 /// <summary>
 /// Translates OpenWinter's own interface text through Godot's TranslationServer: a Label or Button whose whole text is
 /// in the table shows the translation by itself. Text drawn with DrawString or built with a format string is not
-/// covered and has to call <c>TranslationServer.Translate</c> where it is made.
+/// covered, nor are chat lines: those call <see cref="T"/> or <see cref="F"/> where they are made.
 /// </summary>
 public static class UiLanguage
 {
+    /// <summary>The table's translation of a text, or the text itself. For what Godot does not translate on its own.</summary>
+    public static string T(string text) => text.Length == 0 ? text : TranslationServer.Translate(text).ToString();
+
+    /// <summary>A translated format string, e.g. F("{0} ready", n); the table holds the template with its {0}.</summary>
+    public static string F(string template, params object[] args) => string.Format(T(template), args);
+
     /// <summary>Loads localization/&lt;language&gt;.tsv from beside the program (or the repository, in development).</summary>
     public static void Install(string language)
     {

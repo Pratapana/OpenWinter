@@ -1,3 +1,4 @@
+using OpenWinter.Client.UI.Kit;
 using System.Text.Json;
 using OpenWinter.Client.Gameplay;
 using OpenWinter.Net;
@@ -216,7 +217,7 @@ public partial class DmListWindow : UiTheme.Window
             row.AddThemeConstantOverride("separation", 4);
             string text = e.GetProperty("name").GetString() ?? "";
             if (_kind == "dm-players")
-                text += $"  ({e.GetProperty("player").GetString()}{(e.GetProperty("dm").GetBoolean() ? ", DM" : "")}{(e.GetProperty("muted").GetBoolean() ? ", muted" : "")})  {e.GetProperty("area").GetString()}";
+                text += $"  ({e.GetProperty("player").GetString()}{(e.GetProperty("dm").GetBoolean() ? ", DM" : "")}{(e.GetProperty("muted").GetBoolean() ? UiLanguage.T(", muted") : "")})  {e.GetProperty("area").GetString()}";
             var label = UiTheme.Label(text, 14);
             label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             label.ClipText = true;
@@ -233,7 +234,7 @@ public partial class DmListWindow : UiTheme.Window
                 Btn("Go to", new { action = "goto", target = id });
                 Btn("Summon", new { action = "summon", target = id });
                 Btn(e.GetProperty("muted").GetBoolean() ? "Unmute" : "Mute", new { action = e.GetProperty("muted").GetBoolean() ? "unmute" : "mute", target = id });
-                Btn("Boot", new { action = "boot", target = id, reason = "Booted by a Dungeon Master." });
+                Btn("Boot", new { action = "boot", target = id, reason = UiLanguage.T("Booted by a Dungeon Master.") });
             }
             _rows.AddChild(row);
         }

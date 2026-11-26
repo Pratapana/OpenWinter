@@ -836,3 +836,230 @@ Sound effects	音效
 Voices	语音
 Music	音乐
 3D resolution relative to the window. Below 100% is faster; above sharpens (supersampling).	3D 画面相对窗口的分辨率。低于 100% 更流畅；高于 100% 更清晰（超级采样）。
+
+# ---- 轮盘菜单、能力面板、DM 工具 ----
+Channels: /s shout · /w whisper · /p party · /dm Dungeon Master	频道：/s 喊话 · /w 低语 · /p 队伍 · /dm 地下城主
+Press Enter to chat	按 Enter 聊天
+Creator	创建器
+Creatures	生物
+Encounters	遭遇
+Items	物品
+Placeables	可放置物件
+Sounds	声音
+Stores	商店
+Triggers	触发器
+Waypoints	路径点
+Loading palette...	载入调色板中…
+Nothing matches.	没有符合的项目。
+Search name or resref	搜索名称或 resref
+Area default	区域默认
+Boot	踢出
+Booted by a Dungeon Master.	被地下城主踢出。
+Bring here	拉到这里
+DM Examine	DM 检视
+Go to	前往
+Hour	小时
+Limbo	虚空区
+Mute	禁言
+Unmute	解除禁言
+No players.	没有玩家。
+Nobody is in limbo.	虚空区里没有人。
+Players	玩家
+Rain	雨
+Snow	雪
+Set time	设置时间
+Summon	召唤
+Time & Weather	时间与天气
+Weather in this area	本区域天气
+Appear	现身
+Disappear	隐身
+Blueprint palettes: place creatures, items, placeables, encounters...	蓝图面板：放置生物、物品、物件、遭遇…
+Boot player	踢出玩家
+Connected players: go to, summon, mute, boot	在线玩家：前往、召唤、禁言、踢出
+Creatures taken out of the world	被移出世界的生物
+Destroy	摧毁
+Dungeon Master	地下城主
+Experience points (negative takes):	经验值（负数为扣除）：
+Gold pieces (negative takes):	金币（负数为扣除）：
+Force rest	强制休息
+Full examine of the creature under the cursor	完整检视鼠标指向的生物
+Give experience	给予经验值
+Give experience...	给予经验值…
+Give gold	给予金币
+Give gold...	给予金币…
+Give level	给予等级
+Grr! Who goes there?	吼！来者何人？
+Heal	治疗
+Jump all players here	把所有玩家传到这里
+Jump here	传送到这里
+Kill	杀死
+Let players see your avatar	让玩家看见你的化身
+Login refused: 	登录被拒：
+Open creator	打开创建器
+Players can see you. Become invisible again.	玩家看得见你。点此再次隐身。
+You are invisible to players. Let them see you.	玩家看不见你。点此现身。
+Possess	附身
+Unpossess	解除附身
+Possess the creature under the cursor (or right-click it)	附身鼠标指向的生物（或右键点它）
+Right-click a creature and choose Possess.	右键点生物并选择「附身」。
+Reason:	原因：
+Summon here	召唤到这里
+Time	时间
+Time of day and weather	时间与天气
+Toggle AI	切换 AI
+Toggle immortal	切换不死
+Toggle invulnerable	切换无敌
+Toggle lock	切换上锁
+Visual effect	视觉效果
+Visual effect...	视觉效果…
+Visual effect here...	在此放视觉效果…
+You are a Dungeon Master. Right-click creatures and the ground for DM tools; /dm talks on the DM channel.	你是地下城主。右键点生物或地面可使用 DM 工具；/dm 在 DM 频道发言。
+, muted	，已禁言
+{0} blueprints	{0} 个蓝图
+Click to place {0} (right-click cancels)	点击放置{0}（右键取消）
+Possessing {0}	附身中：{0}
+Give {0}	给予{0}
+Put {0} inside	把{0}放进去
+Create {0} here	在此创建{0}
+Action	动作
+An item in the pair is missing	成对装备中缺少一件
+An item in this equipment pair is missing.	这组成对装备缺少一件。
+Attack Nearest	攻击最近目标
+Attack a creature or object	攻击生物或物件
+Barter with another player	与其他玩家交易
+Click to equip	点击装备
+Click to equip both	点击同时装备
+Craft a trap, potion, scroll or wand	制作陷阱、药水、卷轴或魔杖
+Crafting Skills	制作技能
+Draw or sheathe your weapons	拔出或收起武器
+Emote	表情动作
+Emotes	表情动作
+Equipped	已装备
+Equipped · click to take off both	已装备 · 点击同时卸下
+Examine a creature or object	检视生物或物件
+Feat	专长
+Skill	技能
+Spell	法术
+Follow	跟随
+Form ability	形态能力
+Guard Me	保护我
+Heal Me	治疗我
+Mode	模式
+Modes	模式
+None left	用完了
+Off · click to turn on	关闭中 · 点击开启
+On · click to turn off	开启中 · 点击关闭
+Paired equipment	成对装备
+Power no longer available	能力已无法使用
+Rest to recover hit points, spells and feat uses	休息以恢复生命值、法术与专长次数
+Stand Your Ground	原地坚守
+Talk to a creature	与生物交谈
+Text macro	文字宏
+That item power is no longer available.	这个物品能力已无法使用。
+Unlimited uses	次数无限
+You cannot cast spells while polymorphed.	变形时不能施法。
+You cannot use this item	你无法使用这件物品
+Your associates attack the nearest enemy	同伴攻击最近的敌人
+Your associates follow you	同伴跟随你
+Your associates guard you	同伴保护你
+Your associates heal you	同伴治疗你
+Your associates hold their ground	同伴原地坚守
+Click to use · drag onto the action bar	点击使用 · 拖到动作栏
+Click to use · drag onto the action bar · spells are in the spellbook	点击使用 · 拖到动作栏 · 法术在法术书里
+Search abilities	搜索能力
+No uses of {0} left.	{0}没有剩余次数。
+You have no {0} left.	你没有{0}了。
+such item	这种物品
+{0} has no uses left.	{0}没有剩余次数。
+You cannot use {0}.	你无法使用{0}。
+That is not a valid target for {0}.	这不是{0}的有效目标。
+{0} spell	{0}法术
+{0} of {1} ready	可用 {0} / {1}
+{0} uses left today	今天剩 {0} 次
+{0} uses left	剩 {0} 次
+Rank {0}	{0} 级
+Drop	丢弃
+Item power	物品能力
+Sell	出售
+Split	拆分
+Unequip	卸下
+Use : 	使用：
+Use : {0}	使用：{0}
+Accept Invitation from	接受邀请：
+Ignore Invitations from	忽略邀请：
+Invite Into Party	邀请入队
+Leave Party	离开队伍
+Reject Invitation from	拒绝邀请：
+Transfer Leadership	移交队长
+Asks for a value	需要输入数值
+Assign Animal Empathy	指定「动物共鸣」
+Assign Barter	指定「交易」
+Assign Command	指定指令
+Assign Examine	指定「检视」
+Assign Open Lock	指定「开锁」
+Assign Other Actions	指定其他动作
+Assign Pick Pocket	指定「扒窃」
+Assign Special Abilities	指定特殊能力
+Assign Special Attacks	指定特殊攻击
+Assign Spell	指定法术
+Assign Talk To	指定「交谈」
+Bash	砸开
+Cancel Polymorph	解除变形
+Cast Spell	施放法术
+Character Sheet	角色卡
+Click to choose · right-click to go back	点击选择 · 右键返回
+Click to put it on the slot · right-click to go back	点击放到格子上 · 右键返回
+Click to use · drag onto the action bar · right-click to go back	点击使用 · 拖到动作栏 · 右键返回
+Release over a command or click to choose	在指令上松开，或点击选择
+Counterspell	反制法术
+Craft	制作
+Custom Text Macro	自定义文字宏
+DM tools	DM 工具
+Disable Trap	解除陷阱
+Disarm trap	解除陷阱
+Disarm, examine, flag or recover	解除、检视、标记或回收
+Edit Command	编辑指令
+Edit Label	编辑标签
+Empty Quickslot	清空快捷格
+Enter Label	输入标签
+Equip Offhand	装备到副手
+Execute Command	执行指令
+Flag Trap	标记陷阱
+Ground	地面
+Hostile	敌对
+Not hostile	取消敌对
+Input Command	输入指令
+Issue Command	下达指令
+Levels 7-9	7-9 级
+Lock	上锁
+Unlock	开锁
+Locked	已上锁
+More Actions	更多动作
+More Emotes	更多表情
+Move To	移动到
+Non-Combat Commands	非战斗指令
+Open	打开
+Pick Lock	撬锁
+Pick up	捡起
+Possess Familiar	附身魔宠
+Unpossess Familiar	解除附身魔宠
+Recover Trap	回收陷阱
+Release from Domination	解除支配
+Remove From Party	移出队伍
+Special Abilities	特殊能力
+Special Attacks	特殊攻击
+Spellcasting Abilities	施法能力
+Toggle Search Mode	切换搜索模式
+Toggle Spell-Casting	切换施法
+Toggle Stealth Mode	切换潜行模式
+Unsummon	遣散
+Use	使用
+Page {0} of {1}	第 {0} / {1} 页
+Dungeon Master · {0} tools	地下城主 · {0} 个工具
+{0} · {1} ready	{0} 项 · {1} 项可用
+{0} ready	可用 {0}
+Level {0}	{0} 级
+{0} feats	{0} 个专长
+{0} choices	{0} 个选项
+ · {0} left	 · 剩 {0}
+{0} powers	{0} 个能力

@@ -1,3 +1,4 @@
+using OpenWinter.Client.UI.Kit;
 using System.Text.Json;
 using OpenWinter.Client.Gameplay;
 using OpenWinter.Net;
@@ -120,7 +121,7 @@ public partial class DmCreatorWindow : UiTheme.Window
         var root = _tree.CreateItem();
         int shown = 0;
         foreach (var node in tree.EnumerateArray()) shown += Add(root, node, q, depth: 0);
-        _status.Text = shown == 0 ? "Nothing matches." : $"{shown} blueprint{(shown == 1 ? "" : "s")}";
+        _status.Text = shown == 0 ? "Nothing matches." : UiLanguage.F("{0} blueprints", shown);
     }
 
     int Add(TreeItem parent, JsonElement node, string q, int depth)
@@ -177,7 +178,7 @@ public partial class DmCreatorWindow : UiTheme.Window
     public void Place()
     {
         if (Selected is not { } sel) return;
-        _status.Text = $"Click to place {sel.Name} (right-click cancels)";
+        _status.Text = UiLanguage.F("Click to place {0} (right-click cancels)", sel.Name);
         // The original's create cursor (MOUSECURSOR_CREATE) while placing.
         HudParts.Cursors.TargetCursor = HudParts.Cursors.BadTargetCursor = 47;
         Interaction.Targeting = (target, ground) =>

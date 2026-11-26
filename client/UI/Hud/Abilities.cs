@@ -1,3 +1,4 @@
+using OpenWinter.Client.UI.Kit;
 using System.Text.Json;
 using OpenWinter.Client.Gameplay;
 using OpenWinter.Client.Views;
@@ -421,7 +422,7 @@ public sealed class AbilityUser
             {
                 var f = Book.Feat(s.Id);
                 if (f == null && Book.Modes.FirstOrDefault(m => m.Feat == s.Id) is { } modeFeat) { ToggleMode(modeFeat.Mode); break; }
-                if (f != null && !f.Ready) { Feedback?.Invoke($"No uses of {f.Name} left."); return; }
+                if (f != null && !f.Ready) { Feedback?.Invoke(UiLanguage.F("No uses of {0} left.", f.Name)); return; }
                 int types = f?.TargetType ?? TargetSelf;
                 if (s.Sub != 0 && f?.Subs.FirstOrDefault(x => x.Id == s.Sub) is { TargetType: > 0 } sub) types = sub.TargetType;
                 Aim(types, target, f?.Name ?? "the feat", (t, pos) => Session.Request("use-feat", Args(new() { ["feat"] = s.Id, ["sub"] = s.Sub }, t, pos)), ground: ground);
@@ -440,14 +441,14 @@ public sealed class AbilityUser
             {
                 if (s.Paired)
                 {
-                    if (s.Item == 0 || s.SecondaryItem == 0) { Feedback?.Invoke("An item in this equipment pair is missing."); return; }
+                    if (s.Item == 0 || s.SecondaryItem == 0) { Feedback?.Invoke(UiLanguage.T("An item in this equipment pair is missing.")); return; }
                     Session.Request("equip-pair", new { item = s.Item, secondaryItem = s.SecondaryItem });
                     break;
                 }
                 var item = Book.ResolveItem(s);
-                if (item == null && (s.ItemHasPower || s.Prop >= 0)) { Feedback?.Invoke($"You have no {(s.Name.Length > 0 ? s.Name : "such item")} left."); return; }
+                if (item == null && (s.ItemHasPower || s.Prop >= 0)) { Feedback?.Invoke(UiLanguage.F("You have no {0} left.", s.Name.Length > 0 ? s.Name : UiLanguage.T("such item"))); return; }
                 var power = item == null ? null : Book.ResolvePower(s, item);
-                if (power == null && s.Prop >= 0) { Feedback?.Invoke("That item power is no longer available."); return; }
+                if (power == null && s.Prop >= 0) { Feedback?.Invoke(UiLanguage.T("That item power is no longer available.")); return; }
                 if (power == null)
                 {
                     // No powers: the bar equips (or takes off) the item, like the original's quickbar.
@@ -455,7 +456,7 @@ public sealed class AbilityUser
                     else Session.Request("equip", new { item = s.Item });
                     break;
                 }
-                if (!power.Ready || item!.Usable == false) { Feedback?.Invoke(item!.Usable ? $"{item.Name} has no uses left." : $"You cannot use {item.Name}."); return; }
+                if (!power.Ready || item!.Usable == false) { Feedback?.Invoke(UiLanguage.F(item!.Usable ? "{0} has no uses left." : "You cannot use {0}.", item.Name)); return; }
                 uint itemId = item.Item;
                 Aim(power.TargetType, target, $"{item.Name}: {power.Name}", (t, pos) =>
                     Session.Request("use-item", Args(new() { ["item"] = (long)itemId, ["prop"] = power.Index }, t, pos)), ground: ground);
@@ -540,7 +541,7 @@ public sealed class AbilityUser
             if (t != null)
             {
                 if (Fits(types, t)) send(t.ObjectId, null);
-                else Feedback?.Invoke($"That is not a valid target for {what}.");
+                else Feedback?.Invoke(UiLanguage.F("That is not a valid target for {0}.", UiLanguage.T(what)));
             }
             else if (pickedGround is { } g && (types & TargetGround) != 0) send(null, g);
         };
@@ -583,9 +584,9 @@ public sealed class AbilityUser
                 var counts = Book.SpellUses(s.Id, s.Class, s.Meta);
                 string cls = Book.ClassNames.GetValueOrDefault(s.Class, "");
                 return new SlotLook(info != null ? Kit.NwnText.Strip(info.Name) : $"Spell {s.Id}", info?.Icon is { Length: > 0 } ic ? [ic] : [], "magic",
-                    counts.Badge, false, counts.Usable && !(Book.Polymorphed && s.Class != 255), cls.Length > 0 ? $"{cls} spell" : "Spell",
+                    counts.Badge, false, counts.Usable && !(Book.Polymorphed && s.Class != 255), cls.Length > 0 ? UiLanguage.F("{0} spell", cls) : "Spell",
                     Book.Polymorphed && s.Class != 255 ? "You cannot cast spells while polymorphed."
-                        : counts.Loaded ? $"{counts.Ready} of {counts.Total} ready" : "");
+                        : counts.Loaded ? UiLanguage.F("{0} of {1} ready", counts.Ready, counts.Total) : "");
             }
             case "feat":
             {
@@ -595,7 +596,7 @@ public sealed class AbilityUser
                     string name = sub != null ? $"{f.Name}: {sub.Name}" : f.Name;
                     string icon = sub?.Icon is { Length: > 0 } si ? si : f.Icon;
                     return new SlotLook(name, [icon], "feat", f.Unlimited ? -1 : f.Uses, false, f.Ready, "Feat",
-                        f.Unlimited ? "" : $"{f.Uses} use{(f.Uses == 1 ? "" : "s")} left today");
+                        f.Unlimited ? "" : UiLanguage.F("{0} uses left today", f.Uses));
                 }
                 if (Book.Modes.FirstOrDefault(m => m.Feat == s.Id) is { } mf)
                     return new SlotLook(mf.Name, [mf.Icon], BarCatalog.ModeGlyph(mf.Mode), -1, mf.On, true, "Mode", mf.On ? "On" : "Off");
@@ -608,7 +609,7 @@ public sealed class AbilityUser
                 string name = s.Sub != 0 && sub?.Name is { Length: > 0 } subName ? subName : sk?.Name ?? $"Skill {s.Id}";
                 string icon = sub?.Icon is { Length: > 0 } subIcon ? subIcon : sk?.Icon ?? "";
                 return new SlotLook(name, icon.Length > 0 ? [icon] : [], "skill", -1, false,
-                    sk != null || !Book.Loaded, "Skill", sk != null ? $"Rank {sk.Rank}" : "");
+                    sk != null || !Book.Loaded, "Skill", sk != null ? UiLanguage.F("Rank {0}", sk.Rank) : "");
             }
             case "item":
             {
@@ -640,7 +641,7 @@ public sealed class AbilityUser
                     return new SlotLook(item.Name, item.Icon, "bag", item.Stack > 1 ? item.Stack : -1, item.Equipped, true, "Item", item.Equipped ? "Equipped" : "Click to equip");
                 int count = power.Uses;
                 bool ready = item.Usable && power.Ready;
-                string uses = count < 0 ? "Unlimited uses" : $"{count} use{(count == 1 ? "" : "s")} left";
+                string uses = count < 0 ? "Unlimited uses" : UiLanguage.F("{0} uses left", count);
                 return new SlotLook(item.Name, item.Icon, "potion", count, false, ready, power.Name, item.Usable ? uses : "You cannot use this item");
             }
             case "mode":

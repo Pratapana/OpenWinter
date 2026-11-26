@@ -1,3 +1,4 @@
+using OpenWinter.Client.UI.Kit;
 using System.Text.Json;
 using OpenWinter.Client.Gameplay;
 using OpenWinter.Client.Views;
@@ -98,14 +99,14 @@ public partial class DmUi : CanvasLayer
                 _possessed = d.GetProperty("possessed").GetUInt32();
                 _hidden = d.GetProperty("hidden").GetBoolean();
                 string who = d.GetProperty("possessedName").GetString() ?? "";
-                _banner.Text = _possessed != _avatar && who.Length > 0 && _possessed != 0x7F000000 ? $"Possessing {who}" : "";
+                _banner.Text = _possessed != _avatar && who.Length > 0 && _possessed != 0x7F000000 ? UiLanguage.F("Possessing {0}", who) : "";
                 _possessButton.Text = _banner.Text.Length > 0 ? "Unpossess" : "Possess";
                 _appearButton.Text = _hidden ? "Appear" : "Disappear";
                 _appearButton.TooltipText = _hidden ? "You are invisible to players. Let them see you." : "Players can see you. Become invisible again.";
                 break;
             }
             case "login-refused":
-                Chat.Feedback("Login refused: " + JsonDocument.Parse(m.Json).RootElement.GetProperty("reason").GetString(), "#ff8080");
+                Chat.Feedback(UiLanguage.T("Login refused: ") + JsonDocument.Parse(m.Json).RootElement.GetProperty("reason").GetString(), "#ff8080");
                 break;
         }
     }
@@ -118,7 +119,7 @@ public partial class DmUi : CanvasLayer
         Interaction.ExtendMenu = ExtendMenu;
         Interaction.MenuChosen = MenuChosen;
         Interaction.GroundMenu = ShowGroundMenu;
-        Chat.Feedback("You are a Dungeon Master. Right-click creatures and the ground for DM tools; /dm talks on the DM channel.", "#e090ff");
+        Chat.Feedback(UiLanguage.T("You are a Dungeon Master. Right-click creatures and the ground for DM tools; /dm talks on the DM channel."), "#e090ff");
     }
 
     public override void _Process(double delta)
@@ -157,7 +158,7 @@ public partial class DmUi : CanvasLayer
             Item("Give experience...", IdXP);
             Item("Give level", IdLevel);
             Item("Give gold...", IdGold);
-            if (Creator.Selected is { Kind: "item" } sel) Item($"Give {sel.Name}", IdGiveItem);
+            if (Creator.Selected is { Kind: "item" } sel) Item(UiLanguage.F("Give {0}", sel.Name), IdGiveItem);
             Item("Limbo", IdLimbo);
             Item("Mute", IdMute);
             Item("Unmute", IdUnmute);
@@ -167,7 +168,7 @@ public partial class DmUi : CanvasLayer
         {
             Item("Toggle lock", IdLock);
             Item("Heal", IdHeal);
-            if (Creator.Selected is { Kind: "item" } sel) Item($"Put {sel.Name} inside", IdGiveItem);
+            if (Creator.Selected is { Kind: "item" } sel) Item(UiLanguage.F("Put {0} inside", sel.Name), IdGiveItem);
         }
         Item("Visual effect...", IdVfx);
         Item("Destroy", IdDestroy);
@@ -206,7 +207,7 @@ public partial class DmUi : CanvasLayer
             case IdXP: Ask("Give experience", "Experience points (negative takes):", "1000", v => Act("give-xp", target, new { amount = v })); break;
             case IdGold: Ask("Give gold", "Gold pieces (negative takes):", "100", v => Act("give-gold", target, new { amount = v })); break;
             case IdVfx: Ask("Visual effect", "visualeffects.2da row:", "20", v => Act("vfx", target, new { value = v })); break;
-            case IdBoot: _prompt.Ask("Boot player", "Reason:", "Booted by a Dungeon Master.", r => Act("boot", target, new { reason = r })); break;
+            case IdBoot: _prompt.Ask("Boot player", "Reason:", UiLanguage.T("Booted by a Dungeon Master."), r => Act("boot", target, new { reason = r })); break;
         }
     }
 
@@ -225,7 +226,7 @@ public partial class DmUi : CanvasLayer
         _groundPoint = point;
         _groundMenu.Clear();
         _groundMenu.AddSeparator("Dungeon Master");
-        if (Creator.Selected is { } sel) _groundMenu.AddItem($"Create {sel.Name} here", 1);
+        if (Creator.Selected is { } sel) _groundMenu.AddItem(UiLanguage.F("Create {0} here", sel.Name), 1);
         _groundMenu.AddItem("Jump here", 2);
         _groundMenu.AddItem("Jump all players here", 3);
         _groundMenu.AddItem("Visual effect here...", 4);
@@ -288,7 +289,7 @@ public partial class DmUi : CanvasLayer
             Interaction.CloseRadial?.Invoke();
             Session.Request("dm-action", new { action = "possess", target = npc.ObjectId });
             await wait(1.5);
-            Session.Send(new ChatSendMessage { Text = "Grr! Who goes there?" }.Write());
+            Session.Send(new ChatSendMessage { Text = UiLanguage.T("Grr! Who goes there?") }.Write());
             await wait(1.0);
             await shot(dir, "34_dm_possessed");
             Session.Request("dm-action", new { action = "unpossess" });

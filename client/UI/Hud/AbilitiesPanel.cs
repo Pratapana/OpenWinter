@@ -146,7 +146,7 @@ public partial class AbilitiesPanel : UiTheme.Window
             // Name, up to two lines.
             var font = Fonts.Ui;
             const int fs = 11;
-            var words = look.Name.Split(' ');
+            var words = UiLanguage.T(look.Name).Split(' ');
             var lines = new List<string>();
             var cur = "";
             foreach (var w in words)
