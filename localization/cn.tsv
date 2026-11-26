@@ -1216,3 +1216,7 @@ Spellcasting	施法
 PRC8	PRC8
 PRC Classic	PRC Classic
 ZH	ZH
+Base classes	基础职业
+Prestige classes	进阶职业
+Prestige classes can't be taken at level 1. Browse them here; you pick one when levelling up, once you meet its requirements.	进阶职业不能在 1 级选择。这里可以先浏览；等满足条件后，升级时再选。
+Prestige class: take it by levelling up once you meet the requirements.	进阶职业：满足条件后，在升级时选择。

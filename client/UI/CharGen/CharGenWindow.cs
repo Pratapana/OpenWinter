@@ -576,16 +576,29 @@ public partial class CharGenWindow : UiTheme.Window
 
     readonly ClassCards _classCards = new(), _raceCards = new();
 
+    bool _prestigeTab;
+
     void RenderClass()
     {
         var m = _model!;
         var (scroll, grid) = WizardFrame.CardGrid(2);
         var column = Ui.VBox(8);
         column.SizeFlagsVertical = SizeFlags.ExpandFill;
-        column.AddChild(_classCards.Header(canHide: false, filters: true));
+        // Two tabs: the classes to start with, and the prestige classes (not takeable at level 1, listed so a new player can see what the game offers).
+        var tabs = Ui.HBox(6);
+        var group = new ButtonGroup();
+        foreach (var (text, prestige) in new[] { ("Base classes", false), ("Prestige classes", true) })
+        {
+            var tab = new Button { Text = text, ToggleMode = true, ButtonGroup = group, ButtonPressed = _prestigeTab == prestige, FocusMode = FocusModeEnum.None, Name = prestige ? "PrestigeTab" : "BaseTab" };
+            tab.Pressed += () => { if (_prestigeTab != prestige) { _prestigeTab = prestige; Render(); } };
+            tabs.AddChild(tab);
+        }
+        column.AddChild(tabs);
+        if (_prestigeTab) column.AddChild(Ui.Text("Prestige classes can't be taken at level 1. Browse them here; you pick one when levelling up, once you meet its requirements.", Ui.TextStyle.Caption, Palette.TextMuted));
+        column.AddChild(_classCards.Header(canHide: false, filters: true, kindChips: false));
         column.AddChild(scroll);
         _f.Content.AddChild(column);
-        foreach (var c in m.Classes.Values.Where(c => c.Bool("player") && !c.Bool("prestige")).OrderBy(c => c.Name))
+        foreach (var c in m.Classes.Values.Where(c => c.Bool("player") && c.Bool("prestige") == _prestigeTab).OrderBy(c => c.Name))
         {
             var card = SelectCard.Create(c.Name, UiLanguage.F("d{0} hit die  ·  {1} + INT skill points", c.Int("hitDie"), c.Int("skillPoints")), ChargenModel.Icon(Session.Content, c.Icon), 38);
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -593,13 +606,24 @@ public partial class CharGenWindow : UiTheme.Window
             if (m.Races.GetValueOrDefault(_n.Race)?.Int("favored", -1) == c.Id) card.Trailing.AddChild(Chip.Create("Favoured", Palette.Accent, tooltip: "Your race's favoured class: no multiclass experience penalty"));
             card.Selected = c.Id == _n.Level.Class;
             int id = c.Id;
-            card.Pressed += () => SetClass(id);
-            card.DoubleClicked += () => { SetClass(id); Go(+1); };
+            if (_prestigeTab)
+            {
+                // Browsing only: shows the class's description without choosing it.
+                card.Disabled = true;
+                card.Trailing.AddChild(Chip.Create("Prestige", Palette.Plot));
+                var entry = c;
+                card.Pressed += () => SetDescription(entry.Name, UiLanguage.T("Prestige class: take it by levelling up once you meet the requirements.") + "\n\n" + entry.Description, entry.Icon);
+            }
+            else
+            {
+                card.Pressed += () => SetClass(id);
+                card.DoubleClicked += () => { SetClass(id); Go(+1); };
+            }
             _classCards.Add(card, c, c.Name);
             grid.AddChild(card);
         }
         _classCards.Apply();
-        if (m.Classes.TryGetValue(_n.Level.Class, out var sel)) ShowClass(sel);
+        if (!_prestigeTab && m.Classes.TryGetValue(_n.Level.Class, out var sel)) ShowClass(sel);
     }
 
     void ShowClass(ChargenEntry c)

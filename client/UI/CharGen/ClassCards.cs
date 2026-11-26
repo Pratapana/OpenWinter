@@ -19,7 +19,7 @@ public class ClassCards
     bool _casterOnly;
 
     /// <summary>The search box (and, where some classes can't be taken, the "available only" switch).</summary>
-    public Control Header(bool canHide, string hint = "Search classes: Chinese name, pinyin initials, English, PRC8 / ZH", bool filters = false)
+    public Control Header(bool canHide, string hint = "Search classes: Chinese name, pinyin initials, English, PRC8 / ZH", bool filters = false, bool kindChips = true)
     {
         _cards.Clear();
         var row = Ui.HBox(10);
@@ -47,7 +47,8 @@ public class ClassCards
         }
         foreach (var o in new[] { ClassFilter.Original, ProgressionRules.PrcClassTag, ProgressionRules.ClassicClassTag, ProgressionRules.ForkClassTag, ClassFilter.Monster })
             Chip(o, _origins.Contains(o), v => { if (v) _origins.Add(o); else _origins.Remove(o); });
-        foreach (var k in new[] { ClassFilter.Base, ClassFilter.Prestige })
+        _kinds.Clear();
+        if (kindChips) foreach (var k in new[] { ClassFilter.Base, ClassFilter.Prestige })
             Chip(k, _kinds.Contains(k), v => { if (v) _kinds.Add(k); else _kinds.Remove(k); });
         Chip("Spellcasting", _casterOnly, v => _casterOnly = v);
         box.AddChild(chips);
