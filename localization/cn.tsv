@@ -1151,3 +1151,137 @@ Verifying and installing…	校验并安装中…
 Installed, but it could not be started. Run it from: {0}	已安装，但无法自动启动。请从这里运行：{0}
 Update failed; this version is unchanged. {0}	更新失败，当前版本没有改动。{0}
 Chinese community maintainers	中文社区维护者
+Chat and messages	聊天与讯息
+Portrait and party	头像与队伍
+Target and hints	目标与提示
+Area, minimap, quests	区域、小地图、任务
+Menu buttons	功能按钮
+Drag a box to move it · it snaps to edges and other boxes · hold Shift to skip snapping	拖动方框调整位置 · 靠近边缘或其他方框会自动吸附 · 按住 Shift 不吸附
+Reset all	全部还原
+Search races: Chinese name, pinyin initials, English	搜索种族：中文名、拼音首字母、英文
+Search classes: Chinese name, pinyin initials, English, PRC8 / ZH	搜索职业：中文名、拼音首字母、英文、PRC8 / ZH
+Available only	只看可选
+Expand description	展开说明
+Restore	还原
+Let the description fill the right column (press again to restore)	让说明占满右栏（再按一次还原）
+Arrange interface	调整界面位置
+Automatic ({0}%)	自动（{0}%）
+Default (1600 × 900)	默认（1600 × 900）
+None (smoke and embers)	无（烟与余烬）
+Your configured module	你设定的模组
+The download is larger than announced.	下载内容比公告的更大。
+Resting... ({0:0} s)	休息中…（{0:0} 秒）
+Achievement unlocked: 	成就解锁：
+You were removed from the game: 	你已被移出游戏：
+PAUSED	已暂停
+UNPAUSED	已取消暂停
+Paused	已暂停
+Disconnected	已断线
+Respawn	复活
+Wait for help	等待救援
+You have fallen	你倒下了
+Your journey is not over. Return to the living, or wait for an ally to raise you.	你的旅程尚未结束。回到生者的世界，或等待盟友将你救起。
+You feel refreshed.	你感觉精神焕发。
+Your rest was interrupted.	你的休息被打断了。
+Rested	已休息
+Rest interrupted	休息被打断
+Miss	未命中
+Absorbed	已吸收
+Concealed	隐蔽
+Deflected	偏折
+Dodged	闪避
+Parried	招架
+Game menu	游戏菜单
+Empty slot	空格
+Abilities (K): feats, skills, items, emotes · drag them onto the bar	能力（K）：专长、技能、物品、表情 · 拖到快捷列上
+Click a pip or scroll to switch bars	点击圆点或滚动滚轮切换快捷列
+Drag spells, items, feats and skills here, or right-click to choose	把法术、物品、专长或技能拖到这里，或按右键选择
+K opens your abilities	按 K 打开能力窗口
+Right-click to change or empty it, or drag it off the bar	按右键更换或清空，或把它拖出快捷列
+Open the map (M)	打开地图（M）
+Stolen	赃物
+Cursed: it cannot be dropped or sold	受诅咒：无法丢弃或出售
+Its properties are unknown until it is identified.	鉴定后才能得知它的特性。
+Armour & apparel	护甲与服饰
+Consumables	消耗品
+All items	所有物品
+Shown on the quickbar slot.	显示在快捷列格子上。
+Sent to chat when the slot is used: /p for party, /w whisper, /tk talk; otherwise it is shouted.	使用此格时发送到聊天：/p 队伍、/w 悄悄话、/tk 交谈；否则会以喊话发出。
+Connecting…	连接中…
+NWN:EE server (WSNetLayer)	NWN:EE 服务器（WSNetLayer）
+Save	保存
+Original	原版
+Monster	怪物
+Spellcasting	施法
+PRC8	PRC8
+PRC Classic	PRC Classic
+ZH	ZH
+Base classes	基础职业
+Prestige classes	进阶职业
+Prestige classes can't be taken at level 1. Browse them here; you pick one when levelling up, once you meet its requirements.	进阶职业不能在 1 级选择。这里可以先浏览；等满足条件后，升级时再选。
+Prestige class: take it by levelling up once you meet the requirements.	进阶职业：满足条件后，在升级时选择。
+Quickbar row 2	快捷栏第二排
+Quickbar row 3	快捷栏第三排
+Show the Shift bar above the quickbar (modern interface). Its key is set under Controls (2 by default); drag it in the arrange mode.	在快捷栏上方显示 Shift 那一排（现代界面）。按键在「控制」里设置（默认 2）；位置可在「调整界面位置」里拖动。
+Show the Ctrl bar above the quickbar (modern interface). Its key is set under Controls (3 by default); drag it in the arrange mode.	在快捷栏上方显示 Ctrl 那一排（现代界面）。按键在「控制」里设置（默认 3）；位置可在「调整界面位置」里拖动。
+Show / hide quickbar row 2	显示／隐藏快捷栏第二排
+Show / hide quickbar row 3	显示／隐藏快捷栏第三排
+Quickbar	快捷栏
+Quickbar slot 1	快捷栏第 1 格
+Quickbar slot 2	快捷栏第 2 格
+Quickbar slot 3	快捷栏第 3 格
+Quickbar slot 4	快捷栏第 4 格
+Quickbar slot 5	快捷栏第 5 格
+Quickbar slot 6	快捷栏第 6 格
+Quickbar slot 7	快捷栏第 7 格
+Quickbar slot 8	快捷栏第 8 格
+Quickbar slot 9	快捷栏第 9 格
+Quickbar slot 10	快捷栏第 10 格
+Quickbar slot 11	快捷栏第 11 格
+Quickbar slot 12	快捷栏第 12 格
+
+# ---- 点法导入／导出 ----
+Import build	导入点法
+Export build	导出点法
+Fill in the picks from a build file	从点法文件填入各项选择
+Save these picks to a file, to keep or share	把目前的选择存成文件，可保留或分享
+Saved to {0}	已保存到 {0}
+The file is too large to be a build.	文件太大，不是点法文件。
+The file is not valid JSON.	文件内容无法读取（不是有效的 JSON）。
+This is not an OpenWinter build file.	这不是 OpenWinter 的点法文件。
+This build file is from another version of OpenWinter.	这个点法文件来自其他版本的 OpenWinter。
+The build names no class.	点法文件里没有职业。
+The build is filled in. Check each step: choices the rules refuse are marked there.	点法已填入。请逐步检查：不符合规则的选择会在该步骤标出。
+Left out, not in this module:	本模组没有、已略过的项目：
+{0} can't be taken at first level.	{0}不能在 1 级选择。
+{0} can't be taken now.	目前不能选择{0}。
+The file was made for another race ({0}); your race is unchanged.	这个文件是为其他种族（{0}）做的；你的种族不变。
+
+# ---- 主菜单与模组浏览器 ----
+Prologue	序章
+Chapter 1 epilogue	第一章尾声
+Chapter 2 epilogue	第二章尾声
+Interlude	间章
+Chapter 1	第一章
+Chapter 2	第二章
+Chapter 3	第三章
+Chapter 4	第四章
+Campaign · all chapters	战役 · 含全部章节
+Official chapter	官方章节
+Official chapter · {0}	官方章节 · {0}
+Campaign	战役
+Neverwinter Nights	无冬之夜
+Shadows of Undrentide	古城阴影
+Hordes of the Underdark	幽城魔影
+Classic campaigns	经典战役
+Add-ons	附加内容
+Local modules	本地模组
+★ Favorites	★ 收藏
+Close (Esc)	关闭 (Esc)
+OK	确定
+Auto save	自动保存
+Just now	刚刚
+{0} min ago	{0} 分钟前
+{0} h ago	{0} 小时前
+Yesterday	昨天
+{0} days ago	{0} 天前

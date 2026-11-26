@@ -91,7 +91,7 @@ public partial class OptionsView : VBoxContainer
         Styles.NwnButtonFrame(_apply, primary: false);
         footer.AddChild(_apply);
         // 确定：应用后直接关闭选项界面
-        var ok = Ui.Primary("确定", () => { Apply(); Done?.Invoke(); });
+        var ok = Ui.Primary("OK", () => { Apply(); Done?.Invoke(); });
         ok.CustomMinimumSize = new Vector2(110, 38);
         Styles.NwnButtonFrame(ok, primary: true);
         footer.AddChild(ok);
@@ -436,7 +436,7 @@ public partial class OptionsView : VBoxContainer
             new List<(string, string)> { ("classic", "Classic"), ("modern", "Modern") }, i.Style, v => i.Style = v);
         int auto = (int)MathF.Round(InterfaceSettings.AutoScale((int)GetTree().Root.Size.Y) * 100);
         Choice("Interface scale", "Automatic follows the window height (100% up to 1080 lines).",
-            new[] { 0f, 0.75f, 0.85f, 1f, 1.1f, 1.25f, 1.5f, 1.75f, 2f }.Select(s => (s, s == 0 ? $"Automatic ({auto}%)" : $"{s * 100:0}%")).ToList(),
+            new[] { 0f, 0.75f, 0.85f, 1f, 1.1f, 1.25f, 1.5f, 1.75f, 2f }.Select(s => (s, s == 0 ? UiLanguage.F("Automatic ({0}%)", auto) : $"{s * 100:0}%")).ToList(),
             i.UiScale, v => i.UiScale = v);
         Toggle("Frosted glass", "Panels blur what is behind them. Turn off on slower graphics cards.", i.Glass, v => i.Glass = v);
         var scenes = new List<(string, string)> { ("", "Default") };
@@ -453,8 +453,10 @@ public partial class OptionsView : VBoxContainer
             v => { i.OriginalCursors = v; HudParts.Cursors.InstallPointer(); });
         Toggle("Quickbar key labels", "Show each classic quickbar slot's key (F1 ...) over what it holds too; the original shows it only on empty slots.",
             i.QuickbarKeyLabels, v => i.QuickbarKeyLabels = v);
-        Toggle("展开快捷栏", "同时显示三排快捷栏（第一排 / Shift / Ctrl），每排都能在「调整界面位置」里单独拖动并吸附。",
-            i.ExpandedQuickbar, v => i.ExpandedQuickbar = v);
+        Toggle("Quickbar row 2", "Show the Shift bar above the quickbar (modern interface). Its key is set under Controls (2 by default); drag it in the arrange mode.",
+            i.QuickbarRow2, v => i.QuickbarRow2 = v);
+        Toggle("Quickbar row 3", "Show the Ctrl bar above the quickbar (modern interface). Its key is set under Controls (3 by default); drag it in the arrange mode.",
+            i.QuickbarRow3, v => i.QuickbarRow3 = v);
         Slider("Chat text size", null, i.ChatFontSize, 11, 24, 1, v => $"{v:0} px", v => i.ChatFontSize = (int)v);
         Toggle("High-resolution font", "Use the original serif face for classic chat, conversations and creature labels. Takes effect in the next game.", i.HighResolutionFont, v => i.HighResolutionFont = v);
         Slider("Overhead text size", "What creatures say and floating text over them.", i.OverheadTextSize, 11, 30, 1, v => $"{v:0} px", v => i.OverheadTextSize = (int)v);
@@ -562,7 +564,7 @@ public partial class OptionsView : VBoxContainer
                     idle.CancelAfter(TimeSpan.FromMinutes(1));
                     if ((read = await source.ReadAsync(buffer, idle.Token)) == 0) break;
                     if (!IsInstanceValid(status)) return; // options closed: give up and clean up
-                    if ((done += read) > asset.Size) throw new System.IO.InvalidDataException("The download is larger than announced.");
+                    if ((done += read) > asset.Size) throw new System.IO.InvalidDataException(UiLanguage.T("The download is larger than announced."));
                     await file.WriteAsync(buffer.AsMemory(0, read));
                     int percent = (int)(done * 100 / asset.Size);
                     if (percent != shown) status.Text = UiLanguage.F("Downloading… {0}%", shown = percent);

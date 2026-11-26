@@ -63,6 +63,7 @@ public partial class MainMenu : Control
             MouseFilter = MouseFilterEnum.Ignore,
             AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.30f, AnchorBottom = 0.30f,
         };
+        if (title.Texture == null) title.AddChild(new Label { Text = "OpenWinter", AnchorRight = 1, AnchorBottom = 1, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, ThemeTypeVariation = "HeaderLarge" });
         AddChild(title);
         float _logoAspect = 1991f / 2489f;
         // 新游戏/选项等面板：水平居中，最宽 1480，两侧至少留 80
@@ -111,14 +112,14 @@ public partial class MainMenu : Control
         _menuColumn.AddChild(_rows);
         var group = new ButtonGroup { AllowUnpress = true };
         _latest = SafeLatestSave();
-        _continue = Entry("continue", "继续", _latest == null ? null : ContinueCaption(_latest), Continue, null);
+        _continue = Entry("continue", "Continue", _latest == null ? null : ContinueCaption(_latest), Continue, null);
         _continue.Visible = _latest != null;
-        Entry("new", "新游戏", null, () => Open("new"), group);
-        Entry("load", "读取游戏", null, () => Open("load"), group);
-        Entry("multiplayer", "多人游戏", null, () => Open("multiplayer"), group);
-        Entry("options", "选项", null, () => Open("options"), group);
-        Entry("credits", "制作名单", null, () => Open("credits"), group);
-        Entry("quit", "退出", null, () => GetTree().Quit(), null);
+        Entry("new", "New game", null, () => Open("new"), group);
+        Entry("load", "Load game", null, () => Open("load"), group);
+        Entry("multiplayer", "Multiplayer", null, () => Open("multiplayer"), group);
+        Entry("options", "Options", null, () => Open("options"), group);
+        Entry("credits", "Credits", null, () => Open("credits"), group);
+        Entry("quit", "Quit", null, () => GetTree().Quit(), null);
 
         column.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
 
@@ -135,7 +136,7 @@ public partial class MainMenu : Control
         AddChild(_host);
 
         // 面板右上角的关闭按钮（Esc 等效）
-        _closeButton = IconButton.Create("close", "关闭 (Esc)", 30, 16, RequestCloseScreen);
+        _closeButton = IconButton.Create("close", "Close (Esc)", 30, 16, RequestCloseScreen);
         _closeButton.AnchorLeft = _closeButton.AnchorRight = 1;
         _closeButton.AnchorTop = _closeButton.AnchorBottom = 0;
         _closeButton.OffsetLeft = -108; _closeButton.OffsetRight = -78;
@@ -268,19 +269,19 @@ public partial class MainMenu : Control
 
     static string ContinueCaption(SaveEntry s)
     {
-        string name = s.Name switch { "Quick Save" => "快速保存", "Auto Save" => "自动保存", "Quicksave" => "快速保存", _ => s.Name };
+        string name = s.Name switch { "Quick Save" or "Quicksave" => UiLanguage.T("Quick save"), "Auto Save" => UiLanguage.T("Auto save"), _ => s.Name };
         return string.Join(" · ", new[] { name, s.Area, Ago(s.SavedAt) }.Where(x => x.Length > 0));
     }
 
-    /// <summary>Relative time in Chinese: 刚刚 / N 分钟前 / N 小时前 / N 天前 / 日期.</summary>
+    /// <summary>How long ago, in words; the date after a month.</summary>
     static string Ago(DateTime when)
     {
         var d = DateTime.Now - when;
-        if (d.TotalMinutes < 1) return "刚刚";
-        if (d.TotalHours < 1) return $"{(int)d.TotalMinutes} 分钟前";
-        if (d.TotalDays < 1) return $"{(int)d.TotalHours} 小时前";
-        if (d.TotalDays < 2) return "昨天";
-        if (d.TotalDays < 30) return $"{(int)d.TotalDays} 天前";
+        if (d.TotalMinutes < 1) return UiLanguage.T("Just now");
+        if (d.TotalHours < 1) return UiLanguage.F("{0} min ago", (int)d.TotalMinutes);
+        if (d.TotalDays < 1) return UiLanguage.F("{0} h ago", (int)d.TotalHours);
+        if (d.TotalDays < 2) return UiLanguage.T("Yesterday");
+        if (d.TotalDays < 30) return UiLanguage.F("{0} days ago", (int)d.TotalDays);
         return when.ToString("yyyy-MM-dd");
     }
 

@@ -129,7 +129,7 @@ public partial class ModuleBrowser : VBoxContainer
     /// <summary>官方库里的战役名映射（原文是“哀泣之死”，界面上叫“无冬之夜”）。</summary>
     static string CampaignName(string name) => name switch
     {
-        "哀泣之死" => "无冬之夜",
+        "哀泣之死" => UiLanguage.T("Neverwinter Nights"),
         _ => name,
     };
 
@@ -172,9 +172,9 @@ public partial class ModuleBrowser : VBoxContainer
             name.ClipText = true;
             text.AddChild(name);
             var caption = Ui.Text(
-                m.Synthetic ? "战役 · 含全部章节"
-                : m.Official ? "官方章节"
-                : System.IO.Directory.Exists(m.Path) ? "模组文件夹" : "模组文件",
+                m.Synthetic ? "Campaign · all chapters"
+                : m.Official ? "Official chapter"
+                : System.IO.Directory.Exists(m.Path) ? "Module folder" : "Module file",
                 Ui.TextStyle.Caption, Palette.TextMuted);
             caption.ClipText = true;
             text.AddChild(caption);
@@ -209,19 +209,19 @@ public partial class ModuleBrowser : VBoxContainer
         // 官方战役按 原版 (Prelude/Chapter…) → 古城阴影 (XP1) → 幽城魔影 (XP2) 置顶
         static string ChapterLabel(FrontEndContent.ModuleInfo m) => m.FileName switch
         {
-            "Prelude" => "序章",
-            "Chapter1" => "第一章",
-            "Chapter1E" => "第一章尾声",
-            "Chapter2" => "第二章",
-            "Chapter2E" => "第二章尾声",
-            "Chapter3" => "第三章",
-            "Chapter4" => "第四章",
-            "XP1-Interlude" => "间章",
-            "XP1-Chapter 1" => "第一章",
-            "XP1-Chapter 2" => "第二章",
-            "XP2_Chapter1" => "第一章",
-            "XP2_Chapter2" => "第二章",
-            "XP2_Chapter3" => "第三章",
+            "Prelude" => UiLanguage.T("Prologue"),
+            "Chapter1" => UiLanguage.T("Chapter 1"),
+            "Chapter1E" => UiLanguage.T("Chapter 1 epilogue"),
+            "Chapter2" => UiLanguage.T("Chapter 2"),
+            "Chapter2E" => UiLanguage.T("Chapter 2 epilogue"),
+            "Chapter3" => UiLanguage.T("Chapter 3"),
+            "Chapter4" => UiLanguage.T("Chapter 4"),
+            "XP1-Interlude" => UiLanguage.T("Interlude"),
+            "XP1-Chapter 1" => UiLanguage.T("Chapter 1"),
+            "XP1-Chapter 2" => UiLanguage.T("Chapter 2"),
+            "XP2_Chapter1" => UiLanguage.T("Chapter 1"),
+            "XP2_Chapter2" => UiLanguage.T("Chapter 2"),
+            "XP2_Chapter3" => UiLanguage.T("Chapter 3"),
             _ => m.FileName,
         };
 
@@ -339,12 +339,12 @@ public partial class ModuleBrowser : VBoxContainer
 
             // 一级：经典战役（展开，但只到二级）
             var classicBody = Ui.VBox(Palette.Space2);
-            _list.AddChild(Fold("classic", "经典战役", classicBody, Palette.FontBody + 3, framed: true, openByDefault: true));
+            _list.AddChild(Fold("classic", UiLanguage.T("Classic campaigns"), classicBody, Palette.FontBody + 3, framed: true, openByDefault: true));
             _list.AddChild(classicBody);
 
             // 若一个经典战役都没有，退化为按文件名前缀分组
             if (classic.Count == 0)
-                foreach (var (key, title) in new[] { ("oc", "无冬之夜"), ("xp1", "古城阴影"), ("xp2", "幽城魔影") })
+                foreach (var (key, title) in new[] { ("oc", UiLanguage.T("Neverwinter Nights")), ("xp1", UiLanguage.T("Shadows of Undrentide")), ("xp2", UiLanguage.T("Hordes of the Underdark")) })
                 {
                     var chapters = official.Where(m => CampaignOf(m) == key).ToList();
                     if (chapters.Count == 0) continue;
@@ -361,7 +361,7 @@ public partial class ModuleBrowser : VBoxContainer
             // 一级：附加内容（默认收起）
             var extraBody = Ui.VBox(Palette.Space2);
             extraBody.Visible = false;
-            var extraHead = Fold("extra", "附加内容", extraBody, Palette.FontBody + 3, framed: true);
+            var extraHead = Fold("extra", UiLanguage.T("Add-ons"), extraBody, Palette.FontBody + 3, framed: true);
             _list.AddChild(extraHead);
             _list.AddChild(extraBody);
 
@@ -383,9 +383,9 @@ public partial class ModuleBrowser : VBoxContainer
         {
             // 没有 repository.json：只保留经典战役的分组回退
             var classicBody = Ui.VBox(Palette.Space2);
-            _list.AddChild(Fold("classic", "经典战役", classicBody, Palette.FontBody + 3, framed: true, openByDefault: true));
+            _list.AddChild(Fold("classic", UiLanguage.T("Classic campaigns"), classicBody, Palette.FontBody + 3, framed: true, openByDefault: true));
             _list.AddChild(classicBody);
-            foreach (var (key, title) in new[] { ("oc", "无冬之夜"), ("xp1", "古城阴影"), ("xp2", "幽城魔影") })
+            foreach (var (key, title) in new[] { ("oc", UiLanguage.T("Neverwinter Nights")), ("xp1", UiLanguage.T("Shadows of Undrentide")), ("xp2", UiLanguage.T("Hordes of the Underdark")) })
             {
                 var chapters = official.Where(m => CampaignOf(m) == key).ToList();
                 if (chapters.Count == 0) continue;
@@ -412,7 +412,7 @@ public partial class ModuleBrowser : VBoxContainer
                 });
                 _list.AddChild(new Control { CustomMinimumSize = new Vector2(0, 10) });
             }
-            _list.AddChild(Fold("local", "本地模组", localBody, Palette.FontBody + 3, framed: true));
+            _list.AddChild(Fold("local", UiLanguage.T("Local modules"), localBody, Palette.FontBody + 3, framed: true));
             _list.AddChild(localBody);
 
             // 收藏的模组单独置顶（右键卡片切换）
@@ -421,7 +421,7 @@ public partial class ModuleBrowser : VBoxContainer
             if (favorites.Count > 0)
             {
                 var favBody = Ui.VBox(Palette.Space2);
-                localBody.AddChild(Ui.Pad(Fold("local/fav", "★ 收藏", favBody, Palette.FontBody + 1, openByDefault: true), 28, 0, 0, 0));
+                localBody.AddChild(Ui.Pad(Fold("local/fav", UiLanguage.T("★ Favorites"), favBody, Palette.FontBody + 1, openByDefault: true), 28, 0, 0, 0));
                 localBody.AddChild(Ui.Pad(favBody, 42, 0, 0, 0));
                 foreach (var m in favorites) AddCard(m, favBody);
             }
@@ -490,13 +490,13 @@ public partial class ModuleBrowser : VBoxContainer
         foreach (var c in _cards) c.Card.AddThemeStyleboxOverride("panel", c.Module == m ? selected : normal);
         _title.Text = m.Title;
         FrontEndUi.Clear(_chips);
-        _chips.AddChild(FrontEndUi.Chip(m.Synthetic ? "战役" : m.Official ? "官方章节" : "自定义模组", m.Official ? Palette.Accent : Palette.Info));
+        _chips.AddChild(FrontEndUi.Chip(m.Synthetic ? "Campaign" : m.Official ? "Official chapter" : "Custom module", m.Official ? Palette.Accent : Palette.Info));
         if (m.Read)
         {
             if (m.SizeBytes > 0) _chips.AddChild(FrontEndUi.Chip(FrontEndContent.FormatSize(m.SizeBytes)));
             if (m.AreaCount > 0) _chips.AddChild(FrontEndUi.Chip($"{m.AreaCount} areas"));
             if (m.Haks.Count > 0) _chips.AddChild(FrontEndUi.Chip(m.Haks.Count == 1 ? "1 hak" : $"{m.Haks.Count} haks", m.MissingHaks.Count > 0 ? Palette.Danger : null));
-            var text = m.DisplayDesc ?? (m.Description.Length > 0 ? m.Description : "无介绍。");
+            var text = m.DisplayDesc ?? (m.Description.Length > 0 ? m.Description : UiLanguage.T("No description."));
             if (m.MissingHaks.Count > 0) text = $"Missing hak files: {string.Join(", ", m.MissingHaks)}. Their content will be absent.\n\n" + text;
             _description.Text = text;
         }
@@ -515,7 +515,7 @@ public partial class ModuleBrowser : VBoxContainer
             if (!IsInstanceValid(this)) return;
             var card = _cards.FirstOrDefault(c => c.Module == m);
             if (card.Name != null && !m.Official) card.Name.Text = m.Title;
-            if (card.Caption != null && m.Official && m.Title.Length > 0) card.Caption.Text = "官方章节 · " + m.Title;
+            if (card.Caption != null && m.Official && m.Title.Length > 0) card.Caption.Text = UiLanguage.F("Official chapter · {0}", m.Title);
             if (_selected == m) Select(m);
         }
         // Art needs the base game's textures.

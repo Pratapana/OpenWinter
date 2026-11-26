@@ -169,10 +169,10 @@ public partial class PlayerFx : CanvasLayer
             }
             case "boot":
                 _banner.Text = "Disconnected";
-                Chat.Feedback("You were removed from the game: " + (d.TryGetProperty("reason", out var reason) ? reason.GetString() : ""), "#ff8080");
+                Chat.Feedback(UiLanguage.T("You were removed from the game: ") + (d.TryGetProperty("reason", out var reason) ? reason.GetString() : ""), "#ff8080");
                 break;
             case "achievement":
-                Chat.Feedback("Achievement unlocked: " + d.GetProperty("id").GetString(), "#ffd060");
+                Chat.Feedback(UiLanguage.T("Achievement unlocked: ") + d.GetProperty("id").GetString(), "#ffd060");
                 break;
             case "targeting-mode": Targeting(d); break;
             case "rest" when mine:
@@ -183,9 +183,9 @@ public partial class PlayerFx : CanvasLayer
                 {
                     // The server sends the original's "Resting." / "Done resting." / "Cancelled Rest." lines;
                     // the classic interface keeps to those.
-                    case "started": if (!_classicRest) Chat.Feedback($"Resting... ({d.GetProperty("duration").GetSingle():0} s)", "#b0c8ff"); _banner.Text = _paused ? "Paused" : _classicRest ? "" : "Resting\u2026"; break;
-                    case "finished": if (!_classicRest) Chat.Feedback("You feel refreshed.", "#b0c8ff"); _banner.Text = _paused ? "Paused" : ""; HudParts.Toasts.Instance?.Show("Rested", "You feel refreshed.", "rest", Palette.Info); break;
-                    case "cancelled": if (!_classicRest) Chat.Feedback("Your rest was interrupted.", "#ffb080"); _banner.Text = _paused ? "Paused" : ""; HudParts.Toasts.Instance?.Show("Rest interrupted", "", "rest", Palette.Warning); break;
+                    case "started": if (!_classicRest) Chat.Feedback(UiLanguage.F("Resting... ({0:0} s)", d.GetProperty("duration").GetSingle()), "#b0c8ff"); _banner.Text = _paused ? "Paused" : _classicRest ? "" : "Resting\u2026"; break;
+                    case "finished": if (!_classicRest) Chat.Feedback(UiLanguage.T("You feel refreshed."), "#b0c8ff"); _banner.Text = _paused ? "Paused" : ""; HudParts.Toasts.Instance?.Show("Rested", "You feel refreshed.", "rest", Palette.Info); break;
+                    case "cancelled": if (!_classicRest) Chat.Feedback(UiLanguage.T("Your rest was interrupted."), "#ffb080"); _banner.Text = _paused ? "Paused" : ""; HudParts.Toasts.Instance?.Show("Rest interrupted", "", "rest", Palette.Warning); break;
                 }
                 break;
             case "action-mode":
