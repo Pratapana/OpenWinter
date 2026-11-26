@@ -409,7 +409,7 @@ public partial class CharGenWindow : UiTheme.Window
         name.ClipText = true;
         name.CustomMinimumSize = new Vector2(200, 0);
         who.AddChild(name);
-        who.AddChild(Ui.Text($"{(_n.Gender == 1 ? "Female" : "Male")} {_model.Races.GetValueOrDefault(_n.Race)?.Name}", Ui.TextStyle.Small));
+        who.AddChild(Ui.Text(UiLanguage.T(_n.Gender == 1 ? "Female" : "Male") + " " + _model.Races.GetValueOrDefault(_n.Race)?.Name, Ui.TextStyle.Small));
         if (_n.Level.Class >= 0) who.AddChild(Ui.Text(_model.ClassName(_n.Level.Class) + " 1", Ui.TextStyle.Small, Palette.Text));
         if (_step > Step.Alignment) who.AddChild(Ui.Text(_model.Alignments.FirstOrDefault(a => a.LawChaos == _n.LawChaos && a.GoodEvil == _n.GoodEvil).Name ?? "", Ui.TextStyle.Small));
         if (_plan is { Abilities.Length: 6 } p && _step > Step.Abilities)
@@ -473,14 +473,14 @@ public partial class CharGenWindow : UiTheme.Window
         foreach (var r in m.Races.Values.OrderBy(r => r.Id))
         {
             int fav = r.Int("favored", -1);
-            var card = SelectCard.Create(r.Name, fav >= 0 ? $"Favoured class: {m.ClassName(fav)}" : "Favoured class: any");
+            var card = SelectCard.Create(r.Name, fav >= 0 ? UiLanguage.F("Favoured class: {0}", m.ClassName(fav)) : "Favoured class: any");
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             card.CustomMinimumSize = new Vector2(0, 92);
             var adj = r.Ints("adjust");
             var chips = Ui.HBox(6);
             chips.MouseFilter = MouseFilterEnum.Ignore;
             for (int i = 0; i < 6 && i < adj.Length; i++)
-                if (adj[i] != 0) chips.AddChild(Chip.Create($"{ChargenModel.AbilityShort[i]} {ChargenModel.Signed(adj[i])}", adj[i] > 0 ? Palette.Success : Palette.Danger));
+                if (adj[i] != 0) chips.AddChild(Chip.Create($"{UiLanguage.T(ChargenModel.AbilityShort[i])} {ChargenModel.Signed(adj[i])}", adj[i] > 0 ? Palette.Success : Palette.Danger));
             if (chips.GetChildCount() == 0) chips.AddChild(Chip.Create("No adjustments", Palette.TextSecondary));
             card.Body.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4), MouseFilter = MouseFilterEnum.Ignore });
             card.Body.AddChild(chips);
@@ -497,7 +497,7 @@ public partial class CharGenWindow : UiTheme.Window
     {
         var m = _model!;
         int fav = r.Int("favored", -1);
-        SetDescription(r.Name, r.Description + $"\n\nAbility points: {r.Int("budget")}" + (fav >= 0 ? $"\nFavoured class: {m.ClassName(fav)}" : "\nFavoured class: any"));
+        SetDescription(r.Name, r.Description + "\n\n" + UiLanguage.F("Ability points: {0}", r.Int("budget")) + "\n" + (fav >= 0 ? UiLanguage.F("Favoured class: {0}", m.ClassName(fav)) : UiLanguage.T("Favoured class: any")));
     }
 
     public void SetRace(int race)
@@ -573,7 +573,7 @@ public partial class CharGenWindow : UiTheme.Window
         _f.Content.AddChild(scroll);
         foreach (var c in m.Classes.Values.Where(c => c.Bool("player") && !c.Bool("prestige")).OrderBy(c => c.Name))
         {
-            var card = SelectCard.Create(c.Name, $"d{c.Int("hitDie")} hit die  ·  {c.Int("skillPoints")} + INT skill points", ChargenModel.Icon(Session.Content, c.Icon), 38);
+            var card = SelectCard.Create(c.Name, UiLanguage.F("d{0} hit die  ·  {1} + INT skill points", c.Int("hitDie"), c.Int("skillPoints")), ChargenModel.Icon(Session.Content, c.Icon), 38);
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             if (c.Bool("caster")) card.Trailing.AddChild(Chip.Create("Spells", Palette.Magic));
             if (m.Races.GetValueOrDefault(_n.Race)?.Int("favored", -1) == c.Id) card.Trailing.AddChild(Chip.Create("Favoured", Palette.Accent, tooltip: "Your race's favoured class: no multiclass experience penalty"));
@@ -590,8 +590,8 @@ public partial class CharGenWindow : UiTheme.Window
     {
         var m = _model!;
         var allowed = c.Bools("alignments");
-        string align = allowed.All(x => x) ? "any" : string.Join(", ", m.Alignments.Where((a, i) => i < allowed.Length && allowed[i]).Select(a => a.Name));
-        SetDescription(c.Name, $"Hit die: d{c.Int("hitDie")}\nSkill points: {c.Int("skillPoints")} + INT per level\nAlignment: {align}\n\n{c.Description}", c.Icon);
+        string align = allowed.All(x => x) ? UiLanguage.T("any") : string.Join(", ", m.Alignments.Where((a, i) => i < allowed.Length && allowed[i]).Select(a => UiLanguage.T(a.Name)));
+        SetDescription(c.Name, UiLanguage.F("Hit die: d{0}\nSkill points: {1} + INT per level\nAlignment: {2}", c.Int("hitDie"), c.Int("skillPoints"), align) + "\n\n" + c.Description, c.Icon);
     }
 
     public void SetClass(int cls)
@@ -640,7 +640,7 @@ public partial class CharGenWindow : UiTheme.Window
             card.Selected = _n.LawChaos == lc && _n.GoodEvil == ge;
             bool ok = i >= allowed.Length || allowed[i];
             card.Disabled = !ok;
-            if (!ok) card.Tooltip = () => Tip.Card(name, "Not allowed", footer: $"{cls?.Name} characters can't be {name.ToLowerInvariant()}.", width: 240);
+            if (!ok) card.Tooltip = () => Tip.Card(name, "Not allowed", footer: UiLanguage.F("{0} characters can't be {1}.", cls?.Name ?? "", UiLanguage.T(name)), width: 240);
             else card.Pressed += () => SetAlignment(lc, ge);
             grid.AddChild(card);
         }
@@ -678,7 +678,7 @@ public partial class CharGenWindow : UiTheme.Window
         var tl = Ui.VBox(0);
         tl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         tl.AddChild(Ui.Text("POINTS REMAINING", Ui.TextStyle.Caption, Palette.TextSecondary));
-        tl.AddChild(Ui.Text($"Scores start at {m.AbilityMin} and go up to {m.AbilityMax} before racial adjustments.", Ui.TextStyle.Small));
+        tl.AddChild(Ui.Text(UiLanguage.F("Scores start at {0} and go up to {1} before racial adjustments.", m.AbilityMin, m.AbilityMax), Ui.TextStyle.Small));
         tr.AddChild(tl);
         tr.AddChild(Ui.Text(left.ToString(), Ui.TextStyle.Display, left == 0 ? Palette.Success : left < 0 ? Palette.Danger : Palette.AccentBright, 34));
         var of = Ui.Text($"/ {budget}", Ui.TextStyle.Secondary);
@@ -714,12 +714,12 @@ public partial class CharGenWindow : UiTheme.Window
             bas.CustomMinimumSize = new Vector2(44, 0);
             row.AddChild(bas);
             var plus = RoundButton("+", _n.Abilities[i] >= m.AbilityMax || spent + nextCost > budget, () => SetAbility(a, _n.Abilities[a] + 1),
-                _n.Abilities[i] >= m.AbilityMax ? "At the maximum" : $"Raise (costs {nextCost} point{(nextCost == 1 ? "" : "s")})");
+                _n.Abilities[i] >= m.AbilityMax ? "At the maximum" : UiLanguage.F("Raise (costs {0} points)", nextCost));
             row.AddChild(plus);
             var racial = Ui.HBox(0);
             racial.CustomMinimumSize = new Vector2(64, 0);
             racial.Alignment = BoxContainer.AlignmentMode.Center;
-            if (adj.Length > i && adj[i] != 0) racial.AddChild(Chip.Create($"{ChargenModel.Signed(adj[i])} race", adj[i] > 0 ? Palette.Success : Palette.Danger));
+            if (adj.Length > i && adj[i] != 0) racial.AddChild(Chip.Create(UiLanguage.F("{0} race", ChargenModel.Signed(adj[i])), adj[i] > 0 ? Palette.Success : Palette.Danger));
             row.AddChild(racial);
             int score = _n.Abilities[i] + (adj.Length > i ? adj[i] : 0);
             var arrow = Ui.Text("→", Ui.TextStyle.Secondary, Palette.TextMuted);
@@ -1085,7 +1085,7 @@ public partial class CharGenWindow : UiTheme.Window
         top.AddChild(info);
         info.AddChild(Ui.Text(_n.FullName.Length > 0 ? _n.FullName : "Unnamed hero", Ui.TextStyle.Heading));
         var align = m.Alignments.FirstOrDefault(a => a.LawChaos == _n.LawChaos && a.GoodEvil == _n.GoodEvil).Name;
-        info.AddChild(Ui.Text($"{(_n.Gender == 1 ? "Female" : "Male")} {m.Races.GetValueOrDefault(_n.Race)?.Name}   ·   {align}" + (_n.Deity.Length > 0 ? $"   ·   {_n.Deity}" : ""), Ui.TextStyle.Secondary));
+        info.AddChild(Ui.Text(UiLanguage.T(_n.Gender == 1 ? "Female" : "Male") + $" {m.Races.GetValueOrDefault(_n.Race)?.Name}   ·   {UiLanguage.T(align ?? "")}" + (_n.Deity.Length > 0 ? $"   ·   {_n.Deity}" : ""), Ui.TextStyle.Secondary));
         var chips = Ui.HBox(8);
         var cls = m.Classes.GetValueOrDefault(_n.Level.Class);
         chips.AddChild(ClassChip(cls));
@@ -1111,7 +1111,7 @@ public partial class CharGenWindow : UiTheme.Window
             box.AddChild(abilities);
         }
         var skills = _n.Level.Skills.Where(k => k.Value > 0).Select(k => (Name: $"{m.SkillName(k.Key)} {k.Value}", Icon: m.Skills.GetValueOrDefault(k.Key)?.Icon ?? "")).ToList();
-        ChipSection(box, "Skills" + (p != null && p.SkillLeft > 0 ? $"  ·  {p.SkillLeft} points saved" : ""), skills, "None");
+        ChipSection(box, UiLanguage.T("Skills") + (p != null && p.SkillLeft > 0 ? UiLanguage.F("  ·  {0} points saved", p.SkillLeft) : ""), skills, "None");
         var feats = (p?.Granted ?? new List<int>()).Concat(_n.Level.Feats).Distinct().Select(f => (Name: m.FeatName(f), Icon: m.Feats.GetValueOrDefault(f)?.Icon ?? "")).ToList();
         ChipSection(box, "Feats", feats, "None");
         var spells = _n.Level.Spells.SelectMany(k => k.Value).Select(s => (Name: m.SpellName(s), Icon: m.Spells.GetValueOrDefault(s)?.Icon ?? "")).ToList();
@@ -1121,7 +1121,7 @@ public partial class CharGenWindow : UiTheme.Window
         {
             var e = new PanelContainer();
             e.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Warning with { A = 0.08f }, Palette.RadiusSmall, Palette.Warning with { A = 0.4f }, 1, 12, 8));
-            var t = Ui.Text("Still to do:\n" + string.Join("\n", errors.Distinct().Take(6).Select(x => "•  " + x)), Ui.TextStyle.Small, Palette.Warning);
+            var t = Ui.Text(UiLanguage.T("Still to do:") + "\n" + string.Join("\n", errors.Distinct().Take(6).Select(x => "•  " + UiLanguage.T(x))), Ui.TextStyle.Small, Palette.Warning);
             t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             t.CustomMinimumSize = new Vector2(380, 0);
             e.AddChild(t);

@@ -149,7 +149,7 @@ public partial class PlayerFx : CanvasLayer
                 _lastXp = xp;
                 // The classic interface keeps to the original's chat lines (the server's "Experience Points Gained").
                 if (!_classicRest)
-                    Chat.Feedback($"Experience: {xp:N0}" + (d.TryGetProperty("canLevelUp", out var up) && up.GetBoolean() ? "  ·  you can level up!" : ""), "#a0d0ff");
+                    Chat.Feedback(UiLanguage.F("Experience: {0:N0}", xp) + (d.TryGetProperty("canLevelUp", out var up) && up.GetBoolean() ? UiLanguage.T("  ·  you can level up!") : ""), "#a0d0ff");
                 // A level just became available: the original plays gui_level_up (levelup scene); "*Level Up!*" floats
                 // over the head from SpeechText.
                 if (d.TryGetProperty("levelUpReady", out var ready) && ready.GetBoolean() && Session.Content is { } content)

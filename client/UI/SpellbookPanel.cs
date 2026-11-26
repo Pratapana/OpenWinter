@@ -178,7 +178,7 @@ public partial class SpellbookPanel : UiTheme.Window
         return _icons[resref] = ChargenModel.Icon(Session.Content, resref);
     }
 
-    static string LevelName(int level) => level == 0 ? "Cantrips" : $"Level {level}";
+    static string LevelName(int level) => level == 0 ? UiLanguage.T("Cantrips") : UiLanguage.F("Level {0}", level);
 
     // ------------------------------------------------------------------ rendering
 
@@ -215,7 +215,7 @@ public partial class SpellbookPanel : UiTheme.Window
         if (GameIcon(S(cls, "icon")) is { } ci)
             _classInfo.AddChild(new TextureRect { Texture = ci, CustomMinimumSize = new Vector2(30, 30), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
         _classInfo.AddChild(Ui.Text($"{NwnText.Strip(S(cls, "name"))} {I(cls, "level")}", Ui.TextStyle.Title));
-        _classInfo.AddChild(Chip.Create($"Caster level {I(cls, "casterLevel")}", Palette.Magic));
+        _classInfo.AddChild(Chip.Create(UiLanguage.F("Caster level {0}", I(cls, "casterLevel")), Palette.Magic));
         if (S(cls, "ability") is { Length: > 0 } ab) _classInfo.AddChild(Chip.Create(ab, Palette.TextSecondary, tooltip: $"Spells of this class depend on {ab}"));
         _classInfo.AddChild(Chip.Create(memorizes ? "Prepares spells" : "Spontaneous", Palette.TextSecondary,
             tooltip: memorizes ? "Prepares spells in advance; each slot casts its spell once per rest." : "Casts any known spell using a slot of its level."));
@@ -235,7 +235,7 @@ public partial class SpellbookPanel : UiTheme.Window
         else RenderCast(classId, memorizes, levels);
     }
 
-    static string Ordinal(int n) => n switch { 1 => "1st", 2 => "2nd", 3 => "3rd", _ => $"{n}th" };
+    static string Ordinal(int n) => UiLanguage.F("{0} (spell level tab)", n) is var s && !s.EndsWith("(spell level tab)") ? s : n switch { 1 => "1st", 2 => "2nd", 3 => "3rd", _ => $"{n}th" };
 
     bool LevelShown(JsonElement l) => _levelFilter < 0 || I(l, "level") == _levelFilter;
 

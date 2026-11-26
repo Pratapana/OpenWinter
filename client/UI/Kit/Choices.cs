@@ -252,7 +252,7 @@ public partial class StepRail : Control
             }
             int size = Palette.FontBody;
             float baseline = cy + (font.GetAscent(size) - font.GetDescent(size)) / 2f;
-            DrawString(e.Current ? bold : font, new Vector2(CircleX + Radius + 14, baseline), e.Label, HorizontalAlignment.Left, Size.X - CircleX - Radius - 18, size, text);
+            DrawString(e.Current ? bold : font, new Vector2(CircleX + Radius + 14, baseline), UiLanguage.T(e.Label), HorizontalAlignment.Left, Size.X - CircleX - Radius - 18, size, text);
         }
     }
 

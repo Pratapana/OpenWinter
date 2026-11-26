@@ -235,7 +235,7 @@ public partial class ColourPicker : VBoxContainer
     {
         var sheet = PaletteSheet.Get(_content, _palettes[_channel]);
         int fam = sheet.Families.ToList().FindIndex(f => f.Contains(_values[_channel]));
-        _readout.Text = $"{_names[_channel]}: colour {_values[_channel]} of {Math.Max(0, sheet.Rows - 1)}" + (fam >= 0 ? $"  ·  family {fam + 1}" : "");
+        _readout.Text = UiLanguage.F("{0}: colour {1} of {2}", UiLanguage.T(_names[_channel]), _values[_channel], Math.Max(0, sheet.Rows - 1)) + (fam >= 0 ? UiLanguage.F("  ·  family {0}", fam + 1) : "");
     }
 
     void BuildTabs()
@@ -245,7 +245,7 @@ public partial class ColourPicker : VBoxContainer
         {
             int ch = i;
             bool on = i == _channel;
-            var tab = new Button { ToggleMode = true, ButtonPressed = on, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(0, 42), SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = $"Choose the {_names[i].ToLowerInvariant()} colour" };
+            var tab = new Button { ToggleMode = true, ButtonPressed = on, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(0, 42), SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = UiLanguage.F("Choose the {0} colour", UiLanguage.T(_names[i])) };
             var normal = Styles.Box(new Color(0, 0, 0, 0.25f), Palette.RadiusSmall, Palette.Line, 1, 8, 4);
             var sel = Styles.Box(Palette.Bg3, Palette.RadiusSmall, Palette.Accent, 1, 8, 4);
             sel.ShadowColor = Palette.AccentGlow;

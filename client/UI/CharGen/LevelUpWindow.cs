@@ -237,9 +237,9 @@ public partial class LevelUpWindow : UiTheme.Window
             entries.Add(new StepRail.Entry(StepNames[(int)s], s < _step, s == _step, reachable));
         }
         int level = _summary is { } sum ? sum.GetProperty("level").GetInt32() + 1 : 0;
-        _f.Caption.Text = level > 0 ? $"LEVEL UP  ·  LEVEL {level}" : "LEVEL UP";
+        _f.Caption.Text = level > 0 ? UiLanguage.F("LEVEL UP  ·  LEVEL {0}", level) : "LEVEL UP";
         _f.SetSteps(entries, Math.Max(0, _shownSteps.IndexOf(_step)), StepNames[(int)_step], StepHints[(int)_step]);
-        TitleLabel.Text = level > 0 ? $"Level up  —  level {level}" : "Level up";
+        TitleLabel.Text = level > 0 ? UiLanguage.F("Level up  —  level {0}", level) : "Level up";
         RenderSummary(level);
 
         var content = _f.Content;
@@ -275,7 +275,7 @@ public partial class LevelUpWindow : UiTheme.Window
         v.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(v);
         v.AddChild(Ui.Text(_choice.Class >= 0 ? $"{_model.ClassName(_choice.Class)} {(_plan?.NewClassLevel > 0 ? _plan.NewClassLevel : "")}" : "Choose a class", Ui.TextStyle.Title, _choice.Class >= 0 ? null : Palette.TextMuted));
-        v.AddChild(Ui.Text($"Character level {level}", Ui.TextStyle.Small));
+        v.AddChild(Ui.Text(UiLanguage.F("Character level {0}", level), Ui.TextStyle.Small));
         if (s.TryGetProperty("xp", out var xp) && s.TryGetProperty("nextLevelXp", out var next))
             v.AddChild(Ui.Text($"{xp.GetInt32():N0} / {next.GetInt32():N0} XP", Ui.TextStyle.Caption));
     }
@@ -293,7 +293,7 @@ public partial class LevelUpWindow : UiTheme.Window
         foreach (var c in rows)
         {
             var e = m.Classes.GetValueOrDefault(c.Id);
-            string sub = c.Level > 0 ? $"Level {c.Level}  →  {c.Level + 1}" : c.Available ? $"New class  ·  d{e?.Int("hitDie")} hit die" : "Requirements not met";
+            string sub = c.Level > 0 ? UiLanguage.F("Level {0}  →  {1}", c.Level, c.Level + 1) : c.Available ? UiLanguage.F("New class  ·  d{0} hit die", e?.Int("hitDie") ?? 0) : "Requirements not met";
             var card = SelectCard.Create(m.ClassName(c.Id), sub, ChargenModel.Icon(Session.Content, e?.Icon ?? ""), 36);
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             card.Selected = c.Id == _choice.Class;
@@ -351,7 +351,7 @@ public partial class LevelUpWindow : UiTheme.Window
         var v = Ui.VBox(4);
         row.AddChild(v);
         v.AddChild(Ui.Text($"{m.ClassName(_choice.Class)} {p.NewClassLevel}", Ui.TextStyle.Heading));
-        v.AddChild(Ui.Text($"Character level {p.NewLevel}   ·   hit points up to +{p.HitDie} plus Constitution", Ui.TextStyle.Secondary));
+        v.AddChild(Ui.Text(UiLanguage.F("Character level {0}   ·   hit points up to +{1} plus Constitution", p.NewLevel, p.HitDie), Ui.TextStyle.Secondary));
         if (p.Abilities.Length == 6)
         {
             var stats = Ui.HBox(8);
@@ -381,8 +381,8 @@ public partial class LevelUpWindow : UiTheme.Window
             text.CustomMinimumSize = new Vector2(420, 0);
             box.AddChild(text);
         }
-        if (_choice.Ability >= 0) Line("Ability increase", new[] { $"{ChargenModel.AbilityNames[_choice.Ability]} +1" });
-        Line("Skills" + (p.SkillLeft > 0 ? $"  ·  {p.SkillLeft} points saved" : ""), _choice.Skills.Where(k => k.Value > 0).Select(k => $"{m.SkillName(k.Key)} +{k.Value}"));
+        if (_choice.Ability >= 0) Line("Ability increase", new[] { UiLanguage.T(ChargenModel.AbilityNames[_choice.Ability]) + " +1" });
+        Line(UiLanguage.T("Skills") + (p.SkillLeft > 0 ? UiLanguage.F("  ·  {0} points saved", p.SkillLeft) : ""), _choice.Skills.Where(k => k.Value > 0).Select(k => $"{m.SkillName(k.Key)} +{k.Value}"));
         Line("Feats", p.Granted.Concat(_choice.Feats).Select(m.FeatName));
         Line("Spells", _choice.Spells.SelectMany(k => k.Value).Select(m.SpellName));
         if (p.Errors.Count > 0)

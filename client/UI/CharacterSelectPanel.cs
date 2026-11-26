@@ -167,7 +167,7 @@ public partial class CharacterSelectPanel : Control
         if (m.Mode == VaultMode.Server) _heroes.AddRange(m.Characters.Select(c => new Hero { Entry = c }));
         else _heroes.AddRange(ReadLocalVault());
         _kicker.Text = NwnText.Strip(Session.ModuleName).ToUpperInvariant();
-        _count.Text = $"{(m.Mode == VaultMode.Server ? "Server vault" : "Local vault")}  ·  {_heroes.Count} {(_heroes.Count == 1 ? "character" : "characters")}";
+        _count.Text = UiLanguage.T(m.Mode == VaultMode.Server ? "Server vault" : "Local vault") + "  ·  " + UiLanguage.F("{0} characters", _heroes.Count);
         BuildCards();
         _empty.Visible = _heroes.Count == 0;
         _detail.Visible = _heroes.Count > 0;
@@ -222,7 +222,7 @@ public partial class CharacterSelectPanel : Control
             lv.HorizontalAlignment = HorizontalAlignment.Center;
             lv.VerticalAlignment = VerticalAlignment.Center;
             level.AddChild(lv);
-            level.TooltipText = $"Level {h.Entry.Level}";
+            level.TooltipText = UiLanguage.F("Level {0}", h.Entry.Level);
             row.AddChild(level);
             card.MouseEntered += () => { if (_selected != index) card.AddThemeStyleboxOverride("panel", hover); };
             card.MouseExited += () => { if (_selected != index) card.AddThemeStyleboxOverride("panel", normal); };
@@ -329,8 +329,8 @@ public partial class CharacterSelectPanel : Control
         var h = _heroes[i];
         _name.Text = h.Entry.Name.Length > 0 ? h.Entry.Name : "Unnamed";
         _classes.Text = h.Entry.Classes;
-        _level.Text = $"LEVEL {h.Entry.Level}" + (h.Experience > 0 ? $"  ·  {h.Experience:N0} XP" : "");
-        _line.Text = string.Join("  ·  ", new[] { $"{h.Gender} {h.Race}".Trim(), h.Alignment, h.Deity }.Where(x => x.Length > 0));
+        _level.Text = UiLanguage.F("LEVEL {0}", h.Entry.Level) + (h.Experience > 0 ? $"  ·  {h.Experience:N0} XP" : "");
+        _line.Text = string.Join("  ·  ", new[] { $"{UiLanguage.T(h.Gender)} {h.Race}".Trim(), UiLanguage.T(h.Alignment), h.Deity }.Where(x => x.Length > 0));
         _description.Text = h.Description;
         FrontEndUi.Clear(_stats);
         if (h.Abilities is { } ab)

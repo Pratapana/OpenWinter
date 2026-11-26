@@ -171,7 +171,7 @@ public sealed class WizardFrame
     public void SetSteps(IReadOnlyList<StepRail.Entry> entries, int currentIndex, string title, string hint)
     {
         Rail.Set(entries);
-        Progress.Text = $"Step {currentIndex + 1} of {entries.Count}";
+        Progress.Text = UiLanguage.F("Step {0} of {1}", currentIndex + 1, entries.Count);
         ProgressBar.Set(currentIndex + 1, entries.Count);
         StepTitle.Text = title;
         StepHint.Text = hint;

@@ -74,7 +74,7 @@ public sealed class LevelSteps
         if (plan == null) { box.AddChild(Waiting()); return box; }
         var ch = Choice();
         box.AddChild(Budget("Skill points", plan.SkillLeft, plan.SkillAvailable,
-            plan.SkillCarried > 0 ? $"Includes {plan.SkillCarried} saved from earlier levels." : "Unspent points are saved for your next level.", plan.SkillLeft == 0));
+            plan.SkillCarried > 0 ? UiLanguage.F("Includes {0} saved from earlier levels.", plan.SkillCarried) : "Unspent points are saved for your next level.", plan.SkillLeft == 0));
         var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         box.AddChild(scroll);
         var list = Ui.VBox(2);
@@ -115,9 +115,9 @@ public sealed class LevelSteps
             h.AddChild(ranks);
             bool atMax = s.Current + added >= s.Max;
             var plus = Round("+", atMax || plan.SkillLeft < s.Cost, () => { ch.Skills[id] = ch.SkillRanks(id) + 1; Changed?.Invoke(); },
-                atMax ? $"At the maximum of {s.Max} ranks" : $"Add a rank ({s.Cost} point{(s.Cost == 1 ? "" : "s")})");
+                atMax ? UiLanguage.F("At the maximum of {0} ranks", s.Max) : UiLanguage.F("Add a rank ({0} points)", s.Cost));
             h.AddChild(plus);
-            var max = Ui.Text($"max {s.Max}", Ui.TextStyle.Caption);
+            var max = Ui.Text(UiLanguage.F("max {0}", s.Max), Ui.TextStyle.Caption);
             max.CustomMinimumSize = new Vector2(46, 0);
             max.HorizontalAlignment = HorizontalAlignment.Right;
             max.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
@@ -137,7 +137,7 @@ public sealed class LevelSteps
         if (plan == null) { box.AddChild(Waiting()); return box; }
         var ch = Choice();
         int slots = plan.GeneralSlots + plan.BonusSlots;
-        string note = $"{plan.GeneralSlots} general" + (plan.BonusSlots > 0 ? $"  ·  {plan.BonusSlots} {Model.ClassName(plan.Class)} bonus" : "");
+        string note = UiLanguage.F("{0} general", plan.GeneralSlots) + (plan.BonusSlots > 0 ? UiLanguage.F("  ·  {0} {1} bonus", plan.BonusSlots, Model.ClassName(plan.Class)) : "");
         box.AddChild(Budget("Feats to choose", slots - ch.Feats.Count, slots, note, slots == 0 || ch.Feats.Count >= slots));
         if (plan.Granted.Count > 0)
         {
@@ -179,7 +179,7 @@ public sealed class LevelSteps
         mid.AddThemeConstantOverride("separation", 8);
         var right = Ui.VBox(6);
         right.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        right.AddChild(Ui.Section($"Chosen  ·  {ch.Feats.Count} of {slots}"));
+        right.AddChild(Ui.Section(UiLanguage.F("Chosen  ·  {0} of {1}", ch.Feats.Count, slots)));
         right.AddChild(chosen);
         lists.AddChild(left);
         lists.AddChild(mid);
@@ -197,9 +197,9 @@ public sealed class LevelSteps
                 var name = Model.FeatName(f);
                 if (q.Length > 0 && !name.Contains(q, StringComparison.OrdinalIgnoreCase)) continue;
                 bool bonusOnly = !plan.GeneralChoices.Contains(f);
-                int i = available.AddItem(name + (bonusOnly ? "  · bonus" : ""), ChargenModel.Icon(Content, Model.Feats.GetValueOrDefault(f)?.Icon ?? ""));
+                int i = available.AddItem(name + (bonusOnly ? UiLanguage.T("  · bonus") : ""), ChargenModel.Icon(Content, Model.Feats.GetValueOrDefault(f)?.Icon ?? ""));
                 if (bonusOnly) available.SetItemCustomFgColor(i, Palette.Accent);
-                available.SetItemTooltip(i, bonusOnly ? $"{name}: only as a {Model.ClassName(plan.Class)} bonus feat" : $"{name}: double-click to take it");
+                available.SetItemTooltip(i, bonusOnly ? UiLanguage.F("{0}: only as a {1} bonus feat", name, Model.ClassName(plan.Class)) : UiLanguage.F("{0}: double-click to take it", name));
                 shown.Add(f);
             }
         }
@@ -254,12 +254,12 @@ public sealed class LevelSteps
         int picked = ch.Spells.Values.Sum(l => l.Count);
         int needed = pick.AnyLevel > 0 ? pick.AnyLevel : pick.PerLevel.Values.Sum();
         string note = pick.AnyLevel > 0
-            ? $"Add spells of level {(pick.MaxLevel <= 0 ? "0" : $"0 to {pick.MaxLevel}")} to your spellbook."
-            : string.Join("  ·  ", pick.PerLevel.Where(k => k.Value > 0).Select(k => $"{(k.Key == 0 ? "Cantrips" : $"Level {k.Key}")}: {ch.Spells.GetValueOrDefault(k.Key)?.Count ?? 0} of {k.Value}"));
+            ? UiLanguage.F("Add spells of level {0} to your spellbook.", pick.MaxLevel <= 0 ? "0" : $"0–{pick.MaxLevel}")
+            : string.Join("  ·  ", pick.PerLevel.Where(k => k.Value > 0).Select(k => UiLanguage.F("{0}: {1} of {2}", k.Key == 0 ? UiLanguage.T("Cantrips") : UiLanguage.F("Level {0}", k.Key), ch.Spells.GetValueOrDefault(k.Key)?.Count ?? 0, k.Value)));
         box.AddChild(Budget("Spells to learn", needed - picked, needed, note, !plan.ErrorsFor("spells").Any()));
         foreach (var (lvl, list) in pick.Granted)
         {
-            var g = Ui.Text($"Learnt automatically ({(lvl == 0 ? "cantrips" : $"level {lvl}")}): " + string.Join(", ", list.Select(Model.SpellName)), Ui.TextStyle.Small);
+            var g = Ui.Text(UiLanguage.F("Learnt automatically ({0}): ", lvl == 0 ? UiLanguage.T("cantrips") : UiLanguage.F("level {0}", lvl)) + string.Join(", ", list.Select(Model.SpellName)), Ui.TextStyle.Small);
             g.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             g.CustomMinimumSize = new Vector2(400, 0);
             box.AddChild(g);
@@ -273,7 +273,7 @@ public sealed class LevelSteps
         foreach (var (lvl, options) in pick.Choices.OrderBy(k => k.Key))
         {
             if (pick.AnyLevel == 0 && pick.PerLevel.GetValueOrDefault(lvl) == 0) continue;
-            content.AddChild(Ui.Section(lvl == 0 ? "Cantrips" : $"Level {lvl}"));
+            content.AddChild(Ui.Section(lvl == 0 ? "Cantrips" : UiLanguage.F("Level {0}", lvl)));
             var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             grid.AddThemeConstantOverride("h_separation", 8);
             grid.AddThemeConstantOverride("v_separation", 8);
@@ -390,7 +390,7 @@ public sealed class LevelSteps
         }
         else
         {
-            var hint = Ui.Text(chosen == null ? $"Choose your {title.ToLowerInvariant()} to see it here." : "This module has no model for it.", Ui.TextStyle.Secondary);
+            var hint = Ui.Text(chosen == null ? UiLanguage.F("Choose your {0} to see it here.", UiLanguage.T(title)) : "This module has no model for it.", Ui.TextStyle.Secondary);
             hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             hint.HorizontalAlignment = HorizontalAlignment.Center;
             hint.CustomMinimumSize = new Vector2(200, 0);

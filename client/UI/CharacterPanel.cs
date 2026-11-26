@@ -170,7 +170,7 @@ public partial class CharacterPanel : UiTheme.Window
         name.ClipText = true;
         who.AddChild(name);
         var race = S(d, "race");
-        who.AddChild(Ui.Text($"{S(d, "gender")} {race}   ·   {S(d, "alignment")}" + (S(d, "deity") is { Length: > 0 } deity ? $"   ·   {deity}" : ""), Ui.TextStyle.Secondary));
+        who.AddChild(Ui.Text($"{UiLanguage.T(S(d, "gender"))} {race}   ·   {UiLanguage.T(S(d, "alignment"))}" + (S(d, "deity") is { Length: > 0 } deity ? $"   ·   {deity}" : ""), Ui.TextStyle.Secondary));
         var classes = new HFlowContainer(); // wraps: up to eight classes (MULTICLASS_LIMIT)
         classes.AddThemeConstantOverride("h_separation", 8);
         foreach (var c in d.GetProperty("classes").EnumerateArray())
@@ -190,7 +190,7 @@ public partial class CharacterPanel : UiTheme.Window
         // Level medallion, experience bar and the Level Up call to action.
         int level = I(d, "level"), xp = I(d, "xp"), next = I(d, "xpNext"), start = I(d, "xpLevel");
         _canLevelUp = xp >= next && level < 40;
-        row.AddChild(new LevelMedallion { Level = level, Glow = _canLevelUp, CustomMinimumSize = new Vector2(76, 76), SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = $"Character level {level}" });
+        row.AddChild(new LevelMedallion { Level = level, Glow = _canLevelUp, CustomMinimumSize = new Vector2(76, 76), SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = UiLanguage.F("Character level {0}", level) });
         var lvl = Ui.VBox(6);
         lvl.CustomMinimumSize = new Vector2(280, 0);
         lvl.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -210,14 +210,14 @@ public partial class CharacterPanel : UiTheme.Window
         bar.Set(Math.Max(0, xp - start), Math.Max(1, next - start));
         lvl.AddChild(bar);
         var bottom = Ui.HBox(8);
-        var hint = level >= 40 ? "Maximum level" : _canLevelUp ? $"Ready for level {level + 1}!" : $"{next - xp:N0} XP to level {level + 1}";
+        var hint = level >= 40 ? "Maximum level" : _canLevelUp ? UiLanguage.F("Ready for level {0}!", level + 1) : UiLanguage.F("{0:N0} XP to level {1}", next - xp, level + 1);
         var hl = Ui.Text(hint, Ui.TextStyle.Caption, _canLevelUp ? Palette.AccentBright : Palette.TextMuted);
         hl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         hl.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         bottom.AddChild(hl);
         _levelUp = Ui.Button("Level Up", () => LevelUpRequested?.Invoke(), "PrimaryButton", "levelup");
         _levelUp.CustomMinimumSize = new Vector2(128, 34);
-        _levelUp.TooltipText = $"You have enough experience to reach level {level + 1}.";
+        _levelUp.TooltipText = UiLanguage.F("You have enough experience to reach level {0}.", level + 1);
         _levelUp.Visible = _canLevelUp;
         bottom.AddChild(_levelUp);
         lvl.AddChild(bottom);
@@ -353,7 +353,7 @@ public partial class CharacterPanel : UiTheme.Window
         var loadRow = Ui.HBox(8);
         loadRow.MouseFilter = MouseFilterEnum.Ignore;
         loadRow.AddChild(Icons.Rect("inventory", 16, Palette.TextMuted));
-        var ll = Ui.Text("Load", Ui.TextStyle.Small);
+        var ll = Ui.Text("Carried weight", Ui.TextStyle.Small);
         ll.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         loadRow.AddChild(ll);
         bool burdened = normal > 0 && weight > normal;
@@ -370,7 +370,7 @@ public partial class CharacterPanel : UiTheme.Window
         loadTip.AddThemeStyleboxOverride("panel", loadNormal);
         Hover(loadTip, loadNormal, Styles.Box(new Color(1, 1, 1, 0.05f), Palette.RadiusSmall, null, 0, 6, 5));
         loadTip.AddChild(load);
-        loadTip.Tooltip = () => Tip.Card("Load", $"{weight / 10.0:0.#} lb carried", "Carrying more than your Strength allows slows you down; far more and you can barely move.",
+        loadTip.Tooltip = () => Tip.Card("Carried weight", UiLanguage.F("{0:0.#} lb carried", weight / 10.0), "Carrying more than your Strength allows slows you down; far more and you can barely move.",
             rows: normal > 0 ? new (string, string, Color?)[] { ("Unencumbered up to", $"{normal / 10.0:0} lb", null), ("Overloaded beyond", $"{heavy / 10.0:0} lb", null) } : null);
         list.AddChild(loadTip);
         return col;
@@ -683,8 +683,8 @@ public partial class CharacterPanel : UiTheme.Window
             int size = s.Length > 1 ? 24 : 28;
             var w = font.GetStringSize(s, HorizontalAlignment.Left, -1, size).X;
             DrawString(font, new Vector2(c.X - w / 2, c.Y + 19), s, HorizontalAlignment.Left, -1, size, Palette.AccentBright);
-            var lw = cap.GetStringSize("LEVEL", HorizontalAlignment.Left, -1, 9).X;
-            DrawString(cap, new Vector2(c.X - lw / 2, c.Y - 11), "LEVEL", HorizontalAlignment.Left, -1, 9, Palette.TextSecondary);
+            var lw = cap.GetStringSize(UiLanguage.T("LEVEL"), HorizontalAlignment.Left, -1, 9).X;
+            DrawString(cap, new Vector2(c.X - lw / 2, c.Y - 11), UiLanguage.T("LEVEL"), HorizontalAlignment.Left, -1, 9, Palette.TextSecondary);
         }
     }
 }

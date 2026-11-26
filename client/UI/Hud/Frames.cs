@@ -88,7 +88,7 @@ public partial class PlayerFrame : PanelContainer
         Visible = self != null;
         if (self == null) return;
         _name.Text = self.Name;
-        _level.Text = State.CanLevelUp ? $"LEVEL {State.Level}  ▲" : $"LEVEL {State.Level}";
+        _level.Text = UiLanguage.F("LEVEL {0}", State.Level) + (State.CanLevelUp ? "  ▲" : "");
         _badge.TooltipText = State.CanLevelUp ? "A new level is waiting: click to level up" : $"Level {State.Level}";
         _hp.Set(Math.Max(0, self.Hp), self.MaxHp, self.TempHp);
         _hp.TextOverride = self.TempHp > 0 ? $"{self.Hp} (+{self.TempHp}) / {self.MaxHp}" : $"{self.Hp} / {self.MaxHp}";
@@ -238,7 +238,7 @@ public partial class TargetFrame : PanelContainer
         var color = t.Attitude switch { "hostile" => Palette.Hostile, "friendly" => Palette.Friendly, "neutral" => Palette.Neutral, _ => Palette.Text };
         _name.Text = t.Name;
         _name.AddThemeColorOverride("font_color", color);
-        _sub.Text = t.Level > 0 ? $"LEVEL {t.Level}" : "";
+        _sub.Text = t.Level > 0 ? UiLanguage.F("LEVEL {0}", t.Level) : "";
         _hp.Fill = t.Attitude == "friendly" ? Palette.Success.Darkened(0.25f) : t.Attitude == "neutral" ? Palette.Warning.Darkened(0.3f) : Palette.Health;
         _hp.FillTop = _hp.Fill.Lightened(0.35f);
         if (t.Hp >= 0) { _hp.Set(t.Hp, t.MaxHp); _hp.TextOverride = null; }
