@@ -382,7 +382,8 @@ public partial class CharGenWindow : UiTheme.Window
         // The stage is tall where looks are the point and shorter where the description matters;
         // on the appearance step it takes the whole side column.
         bool looks = _step is Step.Gender or Step.Portrait or Step.Details or Step.Finish;
-        _f.SetStage(looks ? 290 : 230, _step == Step.Appearance);
+        // Class texts are long and a class barely changes the figure: that step gives the description the room.
+        _f.SetStage(looks ? 290 : _step == Step.Class ? 0 : _step == Step.Race ? 160 : 230, _step == Step.Appearance);
         if (_stage != null) _stage.ZoomButtons = _step == Step.Appearance;
         _f.Recommend.TooltipText = _step == Step.Abilities ? "Scores your class suggests, fitted to your points" : "Let your class package choose for you";
         RenderSummary();
@@ -469,7 +470,12 @@ public partial class CharGenWindow : UiTheme.Window
     {
         var m = _model!;
         var (scroll, grid) = WizardFrame.CardGrid(2);
-        _f.Content.AddChild(scroll);
+        var column = Ui.VBox(8);
+        column.SizeFlagsVertical = SizeFlags.ExpandFill;
+        column.AddChild(_raceCards.Header(canHide: false, "搜索种族：中文名、拼音首字母、英文"));
+        column.AddChild(scroll);
+        _f.Content.AddChild(column);
+        var raceTable = Session.Content?.Resources.TwoDA("racialtypes");
         foreach (var r in m.Races.Values.OrderBy(r => r.Id))
         {
             int fav = r.Int("favored", -1);
@@ -488,8 +494,10 @@ public partial class CharGenWindow : UiTheme.Window
             int id = r.Id;
             card.Pressed += () => SetRace(id);
             card.DoubleClicked += () => { SetRace(id); Go(+1); };
+            _raceCards.Add(card, r, r.Name, label: raceTable?.Get(id, "Label"));
             grid.AddChild(card);
         }
+        _raceCards.Apply();
         if (m.Races.TryGetValue(_n.Race, out var sel)) ShowRace(sel);
     }
 
@@ -566,7 +574,7 @@ public partial class CharGenWindow : UiTheme.Window
 
     public IReadOnlyList<(int Id, string ResRef)> Portraits => _portraits;
 
-    readonly ClassCards _classCards = new();
+    readonly ClassCards _classCards = new(), _raceCards = new();
 
     void RenderClass()
     {
@@ -598,8 +606,8 @@ public partial class CharGenWindow : UiTheme.Window
     {
         var m = _model!;
         var allowed = c.Bools("alignments");
-        string align = allowed.All(x => x) ? "any" : string.Join(", ", m.Alignments.Where((a, i) => i < allowed.Length && allowed[i]).Select(a => a.Name));
-        SetDescription(c.Name, $"Hit die: d{c.Int("hitDie")}\nSkill points: {c.Int("skillPoints")} + INT per level\nAlignment: {align}\n\n{c.Description}", c.Icon);
+        string align = allowed.All(x => x) ? "任意" : string.Join("、", m.Alignments.Where((a, i) => i < allowed.Length && allowed[i]).Select(a => a.Name));
+        SetDescription(c.Name, $"生命骰 d{c.Int("hitDie")}  ·  技能点 {c.Int("skillPoints")}+智力／级\n阵营：{align}\n\n{c.Description}", c.Icon);
     }
 
     public void SetClass(int cls)

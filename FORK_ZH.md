@@ -19,7 +19,8 @@
 | Rules: EpicLevel -1 is a base class | 原本只要有先决条件表就当进阶职业，PRC8 的基础职业（战士、法师等）因此 1 级不能选；现在 `classes.2da` 的 `EpicLevel` 为 -1 的算基础职业，表里的脚本开关照常检查（依栏位语义与资料推断，未与原版对照） |
 | Rules: a class may use the default package it borrows | PRC 有 23 个基础职业（武士、灵能者等）没有自己的套组，`classes.2da` 指向别的职业的套组，原本会被建角检查拒绝；现在接受职业表指定的默认套组，套组画面也会列出它（建角画面尚未进游戏实测） |
 | Spells: PRC caster level for classes past 255 | PRC8 脚本按写死的职业名单算施法者等级，认不得第 256 列以后的职业；法术脚本执行期间把这些职业的加级加进 `PRC_CASTERLEVEL_ADJUSTMENT`，跑完扣回（物品、天生能力、作弊施放不加；延迟指令与范围效果心跳看不到） |
-| Modern UI: class search and source tags | 现代界面建角与升级的职业步骤加搜寻框（中文名、拼音首字母、classes.2da Label、来源标签），升级另有「只看可选」；卡片左上角标来源：PRC8（模组带 PRC8 且非原版职业、列号 ≤255）、ZH（列号 ≥256，本分叉新增，暂定代号） |
+| Modern UI: class search and source tags | 现代界面建角与升级的职业步骤加搜寻框（中文名、拼音首字母、classes.2da Label、来源标签），升级另有「只看可选」；卡片左上角标来源：PRC8（模组带 PRC8 且非原版职业、列号 ≤255）、ZH（列号 ≥256，本分叉新增，暂定代号）、怪物等级（生物类型职业 11–19、21–26 与 PRC8 的植物） |
+| Modern UI: room for PRC content | 种族步骤加搜寻；专长步骤「自动获得」超过 8 个时限高可滚动；选职业时收起 3D 预览、选种族时缩小；说明栏加「展开说明」按钮；职业数值改为两行中文 |
 
 已在游戏里实测：中文菜单、建角、职业说明、中文角色名与存档名；第 256 号职业的角色建角、存档、关闭程序后读档都正确。
 

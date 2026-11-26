@@ -21,6 +21,9 @@ public sealed class WizardFrame
     public RichTextLabel Desc = null!;
     public TextureRect DescIcon = null!;
     public Control DescIconFrame = null!;
+    // Holds the summary card, so "expand the description" can hide it whatever the windows do to the card itself.
+    Control _summaryHolder = null!;
+    Button _expand = null!;
 
     /// <summary>Builds the layout into a window body.</summary>
     public static WizardFrame Build(VBoxContainer body, string caption, bool summary)
@@ -108,7 +111,10 @@ public sealed class WizardFrame
         summaryColumn.AddChild(f.Stage);
         f.SummaryBox = Ui.VBox(8);
         summaryColumn.AddChild(f.SummaryBox);
-        f.Side.AddChild(f.SummaryCard);
+        var holder = Ui.VBox(0);
+        holder.AddChild(f.SummaryCard);
+        f._summaryHolder = holder;
+        f.Side.AddChild(holder);
         var descCard = new PanelContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         descCard.AddThemeStyleboxOverride("panel", Styles.Card(16));
         f.DescCard = descCard;
@@ -127,8 +133,12 @@ public sealed class WizardFrame
         f.DescTitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         f.DescTitle.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         f.DescTitle.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        f.DescTitle.CustomMinimumSize = new Vector2(200, 0);
+        f.DescTitle.CustomMinimumSize = new Vector2(150, 0);
         titleRow.AddChild(f.DescTitle);
+        f._expand = new Button { Text = "展开说明", ToggleMode = true, FocusMode = Control.FocusModeEnum.None, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, TooltipText = "让说明占满右栏（再按一次还原）" };
+        f._expand.AddThemeFontSizeOverride("font_size", Palette.FontSmall);
+        f._expand.Toggled += on => { f._summaryHolder.Visible = !on; f._expand.Text = on ? "还原" : "展开说明"; };
+        titleRow.AddChild(f._expand);
         descBox.AddChild(new Divider { Color = Palette.AccentDim, Fade = Divider.FadeMode.End, CustomMinimumSize = new Vector2(0, 1) });
         f.Desc = new RichTextLabel { SizeFlagsVertical = Control.SizeFlags.ExpandFill, ScrollActive = true, FitContent = false, BbcodeEnabled = false };
         f.Desc.AddThemeFontOverride("normal_font", Fonts.Reading);
@@ -154,7 +164,11 @@ public sealed class WizardFrame
     /// </summary>
     public void SetStage(float height, bool expanded)
     {
-        Stage.Visible = true;
+        Stage.Visible = expanded || height > 0;
+        // The appearance step is all preview: it comes back however the description was left.
+        if (expanded) _expand.ButtonPressed = false;
+        // The summary card's holder takes the column only while the preview fills it.
+        _summaryHolder.SizeFlagsVertical = expanded ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill;
         Stage.CustomMinimumSize = new Vector2(0, expanded ? 0 : height);
         Stage.SizeFlagsVertical = expanded ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill;
         SummaryCard.SizeFlagsVertical = expanded ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill;

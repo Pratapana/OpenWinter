@@ -35,5 +35,11 @@ public class ClassSourceTests
     [InlineData(true, 55, "PRC8")]  // samurai
     [InlineData(true, 255, "PRC8")]
     [InlineData(true, 256, "ZH")]
+    [InlineData(true, 11, "怪物等级")]   // aberration
+    [InlineData(true, 18, "怪物等级")]   // dragon
+    [InlineData(true, 26, "怪物等级")]
+    [InlineData(true, 20, "")]           // commoner is an NPC class, not a monster's
+    [InlineData(true, 164, "怪物等级")]  // PRC's plant
+    [InlineData(false, 164, "")]
     public void TagsTheSource(bool prc, int cls, string tag) => Assert.Equal(tag, ProgressionRules.ClassSource(Make(prc), cls));
 }
