@@ -27,82 +27,56 @@ public partial class PlayerFrame : PanelContainer
 
     public override void _Ready()
     {
-        // DragonUI HD 玩家框：BACKGROUND 打底 → 血条/经验填进两个框 → BORDER 压在最上层
-        AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
+        Ui.Glass(this, Styles.Hud(10, Palette.Radius));
         MouseFilter = MouseFilterEnum.Stop;
-        const int topPad = 24;                     // 顶部留给名字/等级
-        const float k = 0.82f;                     // 整体缩放（1 = 原生大小）
-        var holder = new Control { CustomMinimumSize = new Vector2(384 * k, 176 * k) };
-        AddChild(holder);
-        var root = new Control { Size = new Vector2(384, 176), Scale = new Vector2(k, k), PivotOffset = Vector2.Zero };
-        holder.AddChild(root);
+        var row = Ui.HBox(12);
+        AddChild(row);
 
-        var artPos = new Vector2(-8, topPad - 4);
-
-        var bgArt = new PlayerFrameArt { Tex = Icons.Get("playerbg", 1024), Offset = artPos };
-        root.AddChild(bgArt);
-        bgArt.SetAnchorsPreset(LayoutPreset.FullRect);
-
-        _portrait = Portraits.View(new Vector2(112, 112), 56);
-        _portrait.Position = new Vector2(10, topPad + 10);
-        _portrait.MouseFilter = MouseFilterEnum.Pass;
-        _portrait.TooltipText = "Character (C)";
-        _portrait.GuiInput += e =>
+        var portraitHolder = new PanelContainer { MouseFilter = MouseFilterEnum.Pass, TooltipText = "Character (C)" };
+        var ring = Styles.Box(Colors.Transparent, 9, Palette.AccentDim, 1, 2, 2);
+        portraitHolder.AddThemeStyleboxOverride("panel", ring);
+        _portrait = Portraits.View(new Vector2(64, 80), 7);
+        portraitHolder.AddChild(_portrait);
+        portraitHolder.GuiInput += e =>
         {
             if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }
             && TargetPortrait?.Invoke(Session.ControlledId) != true) OpenCharacter?.Invoke();
         };
-        root.AddChild(_portrait);
+        row.AddChild(portraitHolder);
 
-        // 上格：血量（DragonUI 绿色材质，按进度采样）
-        // 上格内沿：贴图 y 52..91 → 根坐标 y 72..111
-        _hp = new Bar { CustomMinimumSize = new Vector2(248, 39), FontSize = 14, FillTexture = Icons.Get("barhealth", 256) };
-        _hp.Position = new Vector2(128, topPad + 48);
-        _hp.Size = new Vector2(248, 39);
-        root.AddChild(_hp);
+        var col = Ui.VBox(6);
+        col.CustomMinimumSize = new Vector2(236, 0);
+        col.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        row.AddChild(col);
 
-        // 下格：经验
-        _xp = new Bar
-        {
-            CustomMinimumSize = new Vector2(248, 19), ShowText = false, Radius = 1,
-            Fill = Palette.Xp.Darkened(0.1f), FillTop = Palette.Xp.Lightened(0.25f), Trail = Palette.Xp,
-            Track = new Color(0, 0, 0, 0.35f),
-        };
-        // 下格内沿：贴图 y 94..113 → 根坐标 y 114..133
-        _xp.Position = new Vector2(128, topPad + 90);
-        _xp.Size = new Vector2(248, 19);
-        _xp.MouseFilter = MouseFilterEnum.Pass;
-        root.AddChild(_xp);
-
-        // 边框压在最上层（框内的分割线要盖住血条）
-        var borderArt = new PlayerFrameArt { Tex = Icons.Get("playerborder_hd", 1024), Offset = artPos };
-        root.AddChild(borderArt);
-        borderArt.SetAnchorsPreset(LayoutPreset.FullRect);
-
+        var top = Ui.HBox(8);
+        col.AddChild(top);
         _name = Ui.Text("", Ui.TextStyle.Title, Palette.Text, 17);
-        // 名字放进框内、绿条正上方
-        _name.Position = new Vector2(129, 46);
-        _name.Size = new Vector2(180, 20);
+        _name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _name.ClipText = true;
         _name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        root.AddChild(_name);
-
+        top.AddChild(_name);
         _badge = new PanelContainer { MouseFilter = MouseFilterEnum.Stop, TooltipText = "Level" };
-        var badgeBox = new StyleBoxEmpty();
-        badgeBox.ContentMarginLeft = 2; badgeBox.ContentMarginRight = 2;
-        badgeBox.ContentMarginTop = 0; badgeBox.ContentMarginBottom = 0;
-        _badge.AddThemeStyleboxOverride("panel", badgeBox);
+        _badge.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0, 0, 0, 0.45f), 10, Palette.AccentDim, 1, 8, 1));
         _level = Ui.Text("", Ui.TextStyle.Caption, Palette.AccentBright, 12);
         _level.AddThemeFontOverride("font", Fonts.UiBold);
         _badge.AddChild(_level);
-        // 等级和名字同一行，只显示数字，放在框内右侧
-        _badge.Position = new Vector2(330, 49);
         _badge.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && State.CanLevelUp) OpenLevelUp?.Invoke(); };
-        root.AddChild(_badge);
+        top.AddChild(_badge);
+
+        _hp = new Bar { CustomMinimumSize = new Vector2(0, 20), FontSize = 12 };
+        col.AddChild(_hp);
+        _xp = new Bar
+        {
+            CustomMinimumSize = new Vector2(0, 5), ShowText = false, Radius = 2,
+            Fill = Palette.Xp.Darkened(0.15f), FillTop = Palette.Xp.Lightened(0.3f), Trail = Palette.Xp, Track = new Color(0, 0, 0, 0.55f),
+        };
+        _xp.MouseFilter = MouseFilterEnum.Pass;
+        col.AddChild(_xp);
 
         Effects = Ui.HBox(4);
-        Effects.Position = new Vector2(10, topPad + 132);
-        root.AddChild(Effects);
+        Effects.CustomMinimumSize = new Vector2(0, 0);
+        col.AddChild(Effects);
 
         State.Changed += Refresh;
         Refresh();
@@ -114,7 +88,7 @@ public partial class PlayerFrame : PanelContainer
         Visible = self != null;
         if (self == null) return;
         _name.Text = self.Name;
-        _level.Text = State.CanLevelUp ? $"{State.Level} ▲" : $"{State.Level}";
+        _level.Text = UiLanguage.F("LEVEL {0}", State.Level) + (State.CanLevelUp ? "  ▲" : "");
         _badge.TooltipText = State.CanLevelUp ? "A new level is waiting: click to level up" : $"Level {State.Level}";
         _hp.Set(Math.Max(0, self.Hp), self.MaxHp, self.TempHp);
         _hp.TextOverride = self.TempHp > 0 ? $"{self.Hp} (+{self.TempHp}) / {self.MaxHp}" : $"{self.Hp} / {self.MaxHp}";
@@ -281,17 +255,5 @@ public partial class TargetFrame : PanelContainer
             _shownPortrait = t.Portrait + t.Dead;
             Portraits.Show(_portrait, Session.Content, t.Portrait, t.Dead);
         }
-    }
-}
-
-/// <summary>把玩家框底图按 1:1 像素画出来（不经 TextureRect 的拉伸规则）。</summary>
-public partial class PlayerFrameArt : Godot.Control
-{
-    public Texture2D? Tex;
-    public Vector2 Offset;
-    public override void _Ready() { MouseFilter = MouseFilterEnum.Ignore; }
-    public override void _Draw()
-    {
-        if (Tex != null) DrawTextureRect(Tex, new Rect2(Offset, Tex.GetSize()), false);
     }
 }

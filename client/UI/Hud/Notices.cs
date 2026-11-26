@@ -111,26 +111,17 @@ public partial class HudMenu : PanelContainer
 
     public override void _Ready()
     {
-        // [ZH] 去掉按钮排背后的深色底框：只保留内边距，不画背景。
-        AddThemeStyleboxOverride("panel", new StyleBoxEmpty
-        {
-            ContentMarginLeft = 5, ContentMarginRight = 5,
-            ContentMarginTop = 5, ContentMarginBottom = 5,
-        });
-        var row = Ui.HBox(-24);   // 负间距：把按钮排紧，压缩图标之间的空隙
+        Ui.Glass(this, Styles.Hud(5, Palette.Radius));
+        var row = Ui.HBox(2);
         AddChild(row);
         foreach (var (icon, name, key, action) in Entries)
         {
-            // 所有图标统一 64×64：命中区与绘制尺寸一致
-            const int cell = 64;
-            // 按钮命中区恒为 64；仅放大绘制尺寸（负内边距实现，点击范围不变）
-            int drawSize = name == "Rest" ? 96 : cell;
-            var b = IconButton.Create(icon, $"{name}  ({key})", cell, drawSize, action);
+            var b = IconButton.Create(icon, $"{name}  ({key})", 42, 24, action);
             _buttons[name] = b;
-            var holder = new Control { CustomMinimumSize = new Vector2(cell, cell) };
+            var holder = new Control { CustomMinimumSize = new Vector2(42, 42) };
             holder.AddChild(b);
-            var cap = KeyCap.Create(key, 10);
-            cap.Position = new Vector2(44, 44);
+            var cap = KeyCap.Create(key, 9);
+            cap.Position = new Vector2(27, 27);
             holder.AddChild(cap);
             row.AddChild(holder);
         }
