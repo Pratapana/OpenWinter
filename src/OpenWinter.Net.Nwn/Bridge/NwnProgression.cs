@@ -402,7 +402,7 @@ public sealed class NwnProgression(NwnRules rules, Action<NwnMessage> send)
     {
         if (_attributes.GetValueOrDefault(_player) is { } a)
         {
-            c.Race = (byte)Math.Min(a.Race, (ushort)byte.MaxValue);
+            c.Race = a.Race;
             c.Gender = a.Gender is 0 or 1 ? a.Gender : (byte)0;
             c.Subrace = a.Subrace;
             c.Deity = a.Deity;

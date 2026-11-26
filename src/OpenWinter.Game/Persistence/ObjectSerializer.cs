@@ -200,7 +200,10 @@ public static partial class ObjectSerializer
         Sync(s, "Appearance_Type", GffType.Word, poly?.OldAppearance ?? c.AppearanceType, 0);
         Sync(s, "Gender", GffType.Byte, c.Gender, 0);
         Sync(s, "Phenotype", GffType.Int, c.Phenotype, 0);
-        Sync(s, "Race", GffType.Byte, poly?.OldRace ?? c.Race, 0);
+        // A BYTE as the original writes it while the row fits, else a WORD instead of wrapping (like GffStruct.SetRowId).
+        int race = poly?.OldRace ?? c.Race;
+        if (race > byte.MaxValue || s.Field("Race") is { Type: GffType.Word }) s.SetRowId("Race", race);
+        else Sync(s, "Race", GffType.Byte, race, 0);
         Str(s, "Portrait", GffType.ResRef, poly?.OldPortrait ?? c.Portrait);
         Sync(s, "PortraitId", GffType.Word, poly?.OldPortraitId ?? c.PortraitId, 0);
         Str(s, "Conversation", GffType.ResRef, c.Conversation);

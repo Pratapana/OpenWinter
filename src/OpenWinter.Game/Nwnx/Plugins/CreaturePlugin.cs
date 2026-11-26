@@ -227,7 +227,7 @@ static partial class CreaturePlugin
     static void SetRace(NwnxCall n)
     {
         var c = n.PopObject<Creature>(); int race = n.PopInt();
-        if (c != null) c.Race = (byte)race;
+        if (c != null) c.Race = (ushort)race;
     }
     [NwnxFunc(P, "SetGold")]
     static void SetGold(NwnxCall n)

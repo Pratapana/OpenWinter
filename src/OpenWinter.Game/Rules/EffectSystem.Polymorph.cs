@@ -148,7 +148,7 @@ public sealed partial class EffectSystem
         int soundSet = table.GetInt(row, "SoundSet", -1);
         c.SoundSet = soundSet >= 0 ? soundSet : p.OldSoundSet;
         int race = table.GetInt(row, "RacialType", -1);
-        if (race >= 0) c.Race = (byte)race;
+        if (race >= 0) c.Race = (ushort)race;
         int portrait = table.GetInt(row, "PortraitId", -1);
         if (portrait >= 0)
         {
@@ -358,7 +358,7 @@ public sealed partial class EffectSystem
         }
         p.Stored.Clear();
         c.AppearanceType = p.OldAppearance;
-        c.Race = (byte)p.OldRace;
+        c.Race = (ushort)p.OldRace;
         c.Size = p.OldSize;
         c.PortraitId = p.OldPortraitId;
         c.Portrait = p.OldPortrait;
@@ -421,12 +421,12 @@ public sealed partial class EffectSystem
             int own = bonus ? CreatureRules.HitPointBonus(world, c, effects: false, items: false) : 0;
             return (c.CurrentHitPoints, c.RulesInitialised ? CreatureRules.StoredMaxHitPoints(world, c, c.MaxHitPoints) : c.MaxHitPoints, own);
         }
-        byte race = c.Race;
+        ushort race = c.Race;
         int size = c.Size;
         try
         {
             c.PolymorphForm = null;
-            c.Race = (byte)p.OldRace;
+            c.Race = (ushort)p.OldRace;
             c.Size = p.OldSize;
             int max = CreatureRules.MaxHitPoints(world, c);
             return (c.CurrentHitPoints + max - c.MaxHitPoints, CreatureRules.StoredMaxHitPoints(world, c, max),
