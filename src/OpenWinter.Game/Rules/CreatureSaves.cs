@@ -102,6 +102,10 @@ public static partial class CreatureRules
         spell >= 0 && HasFeat(w, c, FeatHardinessIllusions, ignoreUses: true) && w.Resources.TwoDA("spells").Get(spell, "School") == "I"
             ? Ruleset.Int(w, "HARDINESS_SAVE_BONUS", 2) : 0;
 
+    /// <summary>Everything a saving throw gains or loses because of which spell it is against.</summary>
+    public static int SpellSaveBonus(World w, Creature c, int spell) =>
+        SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell);
+
     static readonly string[] SaveNames = { "", "Fortitude", "Reflex", "Will" };
     static readonly string[] SaveTypeNames =
     {

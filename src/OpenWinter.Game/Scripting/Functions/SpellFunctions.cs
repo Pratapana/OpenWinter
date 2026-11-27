@@ -27,12 +27,19 @@ static class SpellFunctions
     // ------------------------------------------------------------------ spell context
 
     [NwFunc("GetSpellId")]
-    static object? SpellId(Call c)
+    static object? SpellId(Call c) => CurrentSpell(c);
+
+    internal static int CurrentSpell(Call c)
     {
         if (c.Event.Values.ContainsKey("SpellId") && c.Self is not AreaOfEffect) return c.Event.Int("SpellId");
         if (c.Self is AreaOfEffect aoe) return aoe.SpellId;
         return c.Self?.LastSpell?.SpellId ?? -1;
     }
+
+    /// <summary>The caster level bonus the current spell gets from fork_magic.2da; none for spells cast from an item.</summary>
+    internal static int CasterLevelBonus(Call c, Objects.Creature caster) =>
+        Info(c)?.CastItem is uint item && item != Objects.GameObject.InvalidId
+            ? 0 : Rules.CreatureRules.ForkMagicBonus(c.World, caster, Rules.CreatureRules.MagicCasterLevel, CurrentSpell(c));
 
     [NwFunc("GetSpellTargetObject")]
     static object? SpellTarget(Call c)
@@ -246,6 +253,6 @@ static class SpellFunctions
     {
         // nDamage, oTarget, nDC, nSaveType, oSaveVersus
         if (c.Obj(1) is not { } target) return c.I(0);
-        return SpellDefense.ReflexAdjustedDamage(c.World, c.I(0), target, c.I(2), c.I(3), c.Obj(4));
+        return SpellDefense.ReflexAdjustedDamage(c.World, c.I(0), target, c.I(2), c.I(3), c.Obj(4), CurrentSpell(c));
     }
 }

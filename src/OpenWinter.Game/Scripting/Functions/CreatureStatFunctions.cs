@@ -169,7 +169,7 @@ static class CreatureStatFunctions
         if (target is not (Creature or Door or Placeable)) return 0;
         int spell = c.Event.Values.ContainsKey("SpellId") ? c.Event.Int("SpellId") : c.Self?.LastSpell?.SpellId ?? -1;
         return CreatureRules.RollSave(c.World, target, save, c.I(1), c.I(2), c.Obj(3),
-            extra: target is Creature saver ? CreatureRules.SchoolSaveBonus(c.World, saver, spell) : 0);
+            extra: target is Creature saver ? CreatureRules.SpellSaveBonus(c.World, saver, spell) : 0);
     }
 
     [NwFunc("FortitudeSave")] static object? FortitudeSave(Call c) => Roll(c, NwRules.SaveFort);

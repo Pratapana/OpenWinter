@@ -18,7 +18,17 @@ static class LocalFunctions
         c.Args.Length > 1 && c.Args[0] is uint o && o == GameObject.InvalidId
         && c.World.System<Nwnx.NwnxRegistry>().TryLegacyPush(o, c.S(1), value);
 
-    [NwFunc("GetLocalInt")] static object? GetInt(Call c) => NwnxPop(c, Nwnx.NwnxType.Int, out var n) ? n : Vars(c, 0)?.Ints.GetValueOrDefault(c.S(1)) ?? 0;
+    [NwFunc("GetLocalInt")]
+    static object? GetInt(Call c)
+    {
+        if (NwnxPop(c, Nwnx.NwnxType.Int, out var n)) return n;
+        int value = Vars(c, 0)?.Ints.GetValueOrDefault(c.S(1)) ?? 0;
+        // Compiled PRC8 spell scripts all ask for this while working out a caster level: the one place a bonus that
+        // depends on the spell can reach them.
+        if (c.S(1) == Rules.CreatureRules.CasterLevelAdjustment && c.Obj(0) is Objects.Creature caster)
+            value += SpellFunctions.CasterLevelBonus(c, caster);
+        return value;
+    }
     [NwFunc("GetLocalFloat")] static object? GetFloat(Call c) => NwnxPop(c, Nwnx.NwnxType.Float, out var n) ? n : Vars(c, 0)?.Floats.GetValueOrDefault(c.S(1)) ?? 0f;
     [NwFunc("GetLocalString")] static object? GetString(Call c) => NwnxPop(c, Nwnx.NwnxType.String, out var n) ? n : Vars(c, 0)?.Strings.GetValueOrDefault(c.S(1)) ?? "";
     /// <summary>The stored id even once that object is gone (it is then simply not valid).</summary>
