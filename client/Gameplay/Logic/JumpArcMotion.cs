@@ -14,6 +14,8 @@ public sealed class JumpArcMotion
     const float LandingReach = 4f;
 
     public bool Active { get; private set; }
+    /// <summary>How far above the straight line the arc is; the camera stays below by this much, or the arc can't be seen.</summary>
+    public float Lift { get; private set; }
     Vector3 _from, _to, _serverOrigin;
     float _elapsed, _duration, _height;
     bool _landed;
@@ -27,6 +29,7 @@ public sealed class JumpArcMotion
         _height = height;
         _elapsed = 0;
         _landed = false;
+        Lift = 0;
         Active = true;
     }
 
@@ -36,7 +39,8 @@ public sealed class JumpArcMotion
         float t = Math.Min(1f, _elapsed / _duration);
         if (t >= 1f && (_landed || _elapsed >= _duration + Patience)) Active = false;
         var p = Vector3.Lerp(_from, _to, t);
-        p.Z += _height * 4f * t * (1f - t);
+        Lift = _height * 4f * t * (1f - t);
+        p.Z += Lift;
         return p;
     }
 
@@ -44,10 +48,16 @@ public sealed class JumpArcMotion
     public void Reconcile(Vector3 position, bool dead)
     {
         if (!Active) return;
-        if (dead) { Active = false; return; }
+        if (dead) { Stop(); return; }
         if (Vector3.DistanceSquared(position, _serverOrigin) < 0.01f) return;
-        if (Vector3.Distance(position, _to) > LandingReach) { Active = false; return; }
+        if (Vector3.Distance(position, _to) > LandingReach) { Stop(); return; }
         _to = position;
         _landed = true;
+    }
+
+    void Stop()
+    {
+        Active = false;
+        Lift = 0;
     }
 }

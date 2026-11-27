@@ -18,6 +18,8 @@ public partial class ObjectView : Node3D
     /// <summary>Where and how the server last placed the object (the drawn model moves towards it).</summary>
     public Vector3 NetPosition => TargetPosition;
     public float NetFacing => TargetFacing;
+    /// <summary>Height of a passing flourish (a jump arc) that the camera following this view leaves out.</summary>
+    public virtual float CameraLift => 0;
 
     protected Vector3 TargetPosition;
     protected float TargetFacing;

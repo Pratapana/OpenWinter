@@ -9,7 +9,9 @@ public partial class CreatureView
 {
     readonly JumpArcMotion _arc = new();
 
-    /// <summary>The server announced a jump: draw it as an arc. The camera follows this node, so it follows the arc.</summary>
+    public override float CameraLift => _arc.Active ? _arc.Lift : 0;
+
+    /// <summary>The server announced a jump: draw it as an arc, which the camera follows along the ground only.</summary>
     public void JumpArc(string json)
     {
         using var doc = JsonDocument.Parse(json);

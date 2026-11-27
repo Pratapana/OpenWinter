@@ -18,6 +18,7 @@ public class JumpArcMotionTests
     {
         var m = Begin();
         Assert.Equal(new Vector3(5, 0, 3), m.Step(0.5f));
+        Assert.Equal(2f, m.Lift); // what the camera leaves out
         m.Reconcile(Vector3.Zero, false); // still at the start: ignored
         m.Reconcile(new Vector3(10.5f, 0, 2), false); // landed a step aside
         Assert.Equal(new Vector3(10.5f, 0, 2), m.Step(0.6f));
