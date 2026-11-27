@@ -409,6 +409,7 @@ public sealed class AbilityUser
                 else
                 {
                     var info = Casting.Info.GetValueOrDefault(s.Id);
+                    if (Casting.ShowsAoeCursor(s.Id)) Casting.ShowAoeFor(s.Id);
                     Aim(info?.TargetType ?? TargetSelf, null, info?.Name ?? "the spell", (t, pos) =>
                     {
                         if (pos is { } p) Session.Request("cast-spell", new { spell = s.Id, @class = s.Class, meta = s.Meta, pos = new[] { p.X, p.Y, p.Z }, form = s.Arg == "form" });

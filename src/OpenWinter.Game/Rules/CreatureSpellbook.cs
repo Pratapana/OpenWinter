@@ -68,11 +68,22 @@ public static partial class CreatureRules
         int lvl = ClassLevel(c, cls);
         if (lvl <= 0) return 0;
         var classes = w.Resources.TwoDA("classes");
+        // A prestige class that made the player pick which class it advances (PRC's ..._SPELLCASTING_... feats)
+        // advances that one; without such a feat its levels go to the first spellcasting class of the matching kind.
         bool arcane = classes.GetInt(cls, "Arcane") != 0;
-        // Prestige classes add to the first spellcasting class of the matching kind.
-        var first = c.Classes.FirstOrDefault(x => IsSpellCaster(w, x.Class) && (classes.GetInt(x.Class, "Arcane") != 0) == arcane);
-        if (first == null || first.Class != cls) return lvl;
-        foreach (var other in c.Classes) lvl += CastLevels(w, other.Class, other.Level, arcane);
+        bool first = IsFirstCasterOfKind(w, c, cls);
+        foreach (var other in c.Classes)
+        {
+            if (other.Class == cls) continue;
+            var (chose, picked) = SpellcastingChoice(w, c, other.Class, cls);
+            if (picked)
+            {
+                // The feat decides, whichever kind of progression the table gives.
+                int matching = CastLevels(w, other.Class, other.Level, arcane);
+                lvl += matching > 0 ? matching : CastLevels(w, other.Class, other.Level, !arcane);
+            }
+            else if (!chose && first) lvl += CastLevels(w, other.Class, other.Level, arcane);
+        }
         return lvl;
     }
 
@@ -121,6 +132,102 @@ public static partial class CreatureRules
             int left = _c.Locals.Ints.GetValueOrDefault(_name) - _amount;
             if (_had || left != 0) _c.Locals.Ints[_name] = left; else _c.Locals.Ints.Remove(_name);
         }
+    }
+
+    /// <summary>
+    /// What a prestige class's spellcasting feat says about <paramref name="target"/>. PRC makes the player pick a
+    /// feat named <c>FEAT_&lt;prestige&gt;_SPELLCASTING_&lt;target&gt;</c> (e.g. ABCHAMP_SPELLCASTING_KNIGHT_WEAVE),
+    /// listed in the prestige class's own feat table. The target is written as in classes.2da's Constant
+    /// (CLASS_TYPE_KNIGHT_WEAVE), not its Label. Chose: the creature holds such a feat; Picked: it names the target.
+    /// </summary>
+    static (bool Chose, bool Picked) SpellcastingChoice(World w, Creature c, int provider, int target)
+    {
+        var targetToken = ClassToken(w, target);
+        if (targetToken.Length == 0) return (false, false);
+        var feats = w.Resources.TwoDA("feat");
+        var offered = ProviderFeats(w, provider);
+        bool chose = false;
+        foreach (int feat in c.Feats)
+        {
+            if (!offered.Contains(feat)) continue;
+            string part = SpellcastingTarget(feats.Get(feat, "LABEL"));
+            if (part.Length == 0) continue;
+            chose = true;
+            if (part == targetToken) return (true, true);
+            // PRC sometimes shortens the name: Suel_Archanamach's feats say ..._ARCHANAMACH.
+            if (part.Length >= 6 && targetToken.EndsWith(part, StringComparison.Ordinal)) return (true, true);
+        }
+        return (chose, false);
+    }
+
+    // Weak keys: a world replaced by loading a save must stay collectable.
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<World, Dictionary<int, HashSet<int>>> ClassFeatTables = [];
+
+    /// <summary>职业自己的专长表（classes.2da 的 FeatsTable / BonusFeatsTable）里的专长 id。</summary>
+    static HashSet<int> ProviderFeats(World w, int cls)
+    {
+        var perWorld = ClassFeatTables.GetValue(w, _ => []);
+        if (perWorld.TryGetValue(cls, out var cached)) return cached;
+        var set = new HashSet<int>();
+        var classes = w.Resources.TwoDA("classes");
+        foreach (var column in new[] { "FeatsTable", "BonusFeatsTable" })
+        {
+            var table = classes.Get(cls, column);
+            if (table.Length == 0) continue;
+            var t = w.Resources.TwoDA(table);
+            string key = t.ColumnIndex("FeatIndex") >= 0 ? "FeatIndex" : "Feat";
+            if (t.ColumnIndex(key) < 0) continue;
+            for (int row = 0; row < t.RowCount; row++)
+            {
+                int feat = t.GetInt(row, key, -1);
+                if (feat >= 0) set.Add(feat);
+            }
+        }
+        perWorld[cls] = set;
+        return set;
+    }
+
+    const string SpellcastingTag = "_SPELLCASTING_";
+
+    /// <summary>专长名 <c>…_SPELLCASTING_&lt;目标职业&gt;</c> 里的目标缩写（归一化）；不是这类专长返回空。</summary>
+    static string SpellcastingTarget(string label)
+    {
+        int at = label.IndexOf(SpellcastingTag, StringComparison.OrdinalIgnoreCase);
+        return at < 0 ? "" : Normalize(label[(at + SpellcastingTag.Length)..]);
+    }
+
+    /// <summary>职业在专长名里的缩写：classes.2da 的 Constant（CLASS_TYPE_*）归一化，取不到再用 Label。</summary>
+    static string ClassToken(World w, int cls)
+    {
+        var classes = w.Resources.TwoDA("classes");
+        foreach (var column in new[] { "Constant", "Label" })
+        {
+            var raw = classes.Get(cls, column);
+            if (raw.Length == 0) continue;
+            if (raw.StartsWith("CLASS_TYPE_", StringComparison.OrdinalIgnoreCase)) raw = raw[11..];
+            var token = Normalize(raw);
+            if (token.Length > 0) return token;
+        }
+        return "";
+    }
+
+    /// <summary>上游规则：进阶职业的等级只加给第一个同类（同为奥术/神术）的施法职业。</summary>
+    static bool IsFirstCasterOfKind(World w, Creature c, int cls)
+    {
+        var classes = w.Resources.TwoDA("classes");
+        bool arcane = classes.GetInt(cls, "Arcane") != 0;
+        var first = c.Classes.FirstOrDefault(x => IsSpellCaster(w, x.Class) && (classes.GetInt(x.Class, "Arcane") != 0) == arcane);
+        return first != null && first.Class == cls;
+    }
+
+    /// <summary>只留字母数字并转大写，用于比对 PRC 的内部名（KNIGHT_WEAVE 与 KnightoftheWeave 不相等，见上）。</summary>
+    static string Normalize(string s)
+    {
+        if (s.Length == 0) return "";
+        var sb = new System.Text.StringBuilder(s.Length);
+        foreach (char ch in s)
+            if (char.IsLetterOrDigit(ch)) sb.Append(char.ToUpperInvariant(ch));
+        return sb.ToString();
     }
 
     /// <summary>Spell slots per day at a spell level: spell gain table + bonus spells from the casting ability + item bonus slots.</summary>

@@ -11,7 +11,7 @@ public static class ChatPhrases
     static readonly Regex Damage = new(@"^(.+?) damages (.+): (-?\d+) \(((?:-?\d+ [A-Za-z]+ ?)+)\)$");
     static readonly Regex Part = new(@"(-?\d+) ([A-Za-z]+)");
     static readonly Regex Kill = new(@"^(.+?) killed (.+)$");
-    static readonly Regex SavedGame = new(@"^(Loaded|Game saved): (.+)$");
+    static readonly Regex SavedGame = new(@"^(Loaded|Game saved|Saving failed|Loading failed): (.+)$");
 
     /// <param name="t">The table's translation of a text, or the text itself.</param>
     public static string Line(string text, Func<string, string> t)

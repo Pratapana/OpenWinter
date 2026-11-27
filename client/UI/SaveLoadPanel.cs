@@ -193,7 +193,7 @@ public partial class SaveLoadPanel : UiTheme.Window
         if (s != null && _newCard != null) _newCard.AddThemeStyleboxOverride("panel", FrontEndUi.CardStyles(10).Normal);
         if (_mode == Mode.Save && s != null) _name.Text = s.Name;
         UpdateAction();
-        if (s != null) _status.Text = $"{s.Module}  ·  saved {s.SavedAt:f}";
+        if (s != null) _status.Text = UiLanguage.F("{0}  ·  saved {1}", s.Module, s.SavedAt.ToString("f"));
     }
 
     void UpdateAction()
@@ -297,7 +297,7 @@ public partial class SaveLoadPanel : UiTheme.Window
             using var doc = JsonDocument.Parse(m.Json);
             var message = doc.RootElement.GetProperty("message").GetString() ?? "";
             bool ok = doc.RootElement.TryGetProperty("ok", out var okEl) && okEl.ValueKind == JsonValueKind.True;
-            _status.Text = message;
+            _status.Text = ChatPhrases.Line(message, UiLanguage.T);
             _status.AddThemeColorOverride("font_color", ok ? Palette.Success : Palette.Danger);
             Feedback?.Invoke(message);
             return;

@@ -37,7 +37,12 @@ public partial class Interaction : Node
     public Action<ObjectView?, System.Numerics.Vector3?>? Targeting
     {
         get => _targeting;
-        set { _targeting = value; ItemTargeting = null; }
+        set
+        {
+            _targeting = value;
+            ItemTargeting = null;
+            if (value == null) HideAoe();
+        }
     }
     Action<ObjectView?, System.Numerics.Vector3?>? _targeting;
     /// <summary>
@@ -95,7 +100,200 @@ public partial class Interaction : Node
     readonly Dictionary<uint, int> _reactions = new();
     public const int Friendly = 1, Hostile = 2;
 
+    // ---- AoE 指示 ----
+
+    MeshInstance3D? _aoe;
+    int _aoeMode;          // 0 圆形（球形范围）, 1 锥形, 2 直线（矩形）
+    float _aoeLength, _aoeWidth;
+
+    /// <summary>Shows the spell's area; <paramref name="atSelf"/> puts a circle/ring on the caster (TargetFlags bit 16).</summary>
+    public void ShowAoe(int mode, float length, float width, bool atSelf = false, Color? tint = null, bool suppressWithTarget = false)
+    {
+        _aoeMode = mode;
+        _aoeAtSelf = atSelf;
+        _aoeSuppress = suppressWithTarget;
+        _aoeLength = Math.Max(0.5f, length);
+        _aoeWidth = Math.Max(0.5f, width);
+        if (_aoe == null) _aoe = BuildAoe();
+        if (_aoe == null) return;
+        var mat = (ShaderMaterial)_aoe.MaterialOverride;
+        mat.SetShaderParameter("mode", mode);
+        if (tint is { } t) mat.SetShaderParameter("tint", t);
+        _aoe.Visible = true;
+    }
+
+    bool _aoeAtSelf;
+    bool _aoeSuppress;   // TargetFlags bit32：鼠标悬停在生物身上时不画圈
+
+    (Vector2 Mouse, Transform3D Camera, string Area, int Tris) _aoeKey;
+    Vector3? _aoeAt;
+
+    public void HideAoe()
+    {
+        _aoeLength = 0;
+        if (_aoe != null) _aoe.Visible = false;
+    }
+
+    MeshInstance3D BuildAoe()
+    {
+        var shader = new Shader
+        {
+            Code = """
+                shader_type spatial;
+                render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+                uniform vec4 tint : source_color = vec4(0.62, 0.78, 1.0, 0.9);
+                uniform int mode = 0;
+                uniform float innerRatio = 0.0;   // mode 6 圆环：内半径 / 外半径
+
+                void fragment() {
+                    float edge = 0.0;
+                    float fill = 0.0;
+                    if (mode == 1) {
+                        // 锥形：顶点在 uv.y=0 中点、全角 60°、末端垂直于轴的平截（俯视 = 等腰三角形）
+                        vec2 p = vec2(UV.x - 0.5, UV.y);
+                        float lateral = abs(p.x) * 2.0;         // 0..1：平面横向半宽
+                        float tri = lateral - p.y;              // 三角形边界：横向半宽 = 沿向 × tan30/0.5774 = 沿向
+                        float edgeAmt = 0.012;
+                        if (p.y >= 0.0 && p.y <= 1.0 && tri <= 0.0) {
+                            fill = 0.18;
+                            float sideEdge = 1.0 - smoothstep(0.0, edgeAmt, -tri);        // 两条斜边
+                            float farEdge = 1.0 - smoothstep(0.0, edgeAmt, 1.0 - p.y);    // 末端平截
+                            edge = max(sideEdge, farEdge);
+                        }
+                    } else if (mode == 6) {
+                        // 圆环（hsphere）：内半径 innerRatio，外半径 1（UV 半径归一化）
+                        vec2 d = UV - 0.5;
+                        float r = length(d) * 2.0;
+                        float outerEdge = smoothstep(0.944, 0.988, r) * (1.0 - smoothstep(0.988, 1.0, r));
+                        float innerK = innerRatio;
+                        float innerEdge = 1.0 - smoothstep(0.0, 0.02, abs(r - innerK));
+                        edge = max(outerEdge, innerEdge);
+                        fill = (1.0 - smoothstep(0.75, 1.0, r)) * 0.18;
+                    } else if (mode == 3) {
+                        // 方框（环绕自身的墙）：只画四条边
+                        float b = min(min(UV.x, 1.0 - UV.x), min(UV.y, 1.0 - UV.y));
+                        edge = 1.0 - smoothstep(0.0, 0.012, b);
+                        fill = 0.10;
+                    } else if (mode == 2 || mode == 4 || mode == 5) {
+                        // 直线：整块矩形，只画边框
+                        float b = min(min(UV.x, 1.0 - UV.x), min(UV.y, 1.0 - UV.y));
+                        edge = 1.0 - smoothstep(0.0, 0.0096, b);
+                        fill = 0.14;
+                    } else {
+                        vec2 d = UV - 0.5;
+                        float r = length(d) * 2.0;
+                        edge = smoothstep(0.944, 0.988, r) * (1.0 - smoothstep(0.988, 1.0, r));
+                        fill = (1.0 - smoothstep(0.75, 1.0, r)) * 0.22;
+                    }
+                    ALBEDO = tint.rgb;
+                    ALPHA = max(edge, fill) * tint.a;
+                }
+                """,
+        };
+        var node = new MeshInstance3D
+        {
+            Mesh = new PlaneMesh { Size = new Vector2(1, 1) },
+            MaterialOverride = new ShaderMaterial { Shader = shader },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = false,
+        };
+        Session.Space.AddChild(node);
+        return node;
+    }
+
+    void UpdateAoe(Vector2 mouse)
+    {
+        if (_aoe == null) return;
+        if (_aoeLength <= 0 || Targeting == null || Suspended || Session.Area == null) { _aoe.Visible = false; return; }
+        // 同一帧内鼠标/相机/区域没变就复用上次的落点，避免每帧对整张行走网格做射线检测
+        var key = (mouse, Camera.GlobalTransform, Session.Area.Name, Session.Area.WalkTriangles.Count);
+        if (key != _aoeKey || _aoeAt == null) { _aoeKey = key; _aoeAt = GroundPoint(mouse, out _); }
+        if (_aoeAt is not { } p) { _aoe.Visible = false; return; }
+
+        // TargetFlags bit32：光标压在生物身上时原版不画圈（避免圈盖住目标）
+        if (_aoeSuppress && Hovered is { Kind: ObjectKind.Creature }) { _aoe.Visible = false; return; }
+
+        // 施法者脚下为原点（锥形/直线从这里伸出）
+        var caster = Session.Objects.GetValueOrDefault(Session.ControlledId) is { } me ? me.Position : p;
+        var dir = new Vector2(p.X - caster.X, p.Y - caster.Y);
+        if (dir.LengthSquared() < 0.0001f) dir = new Vector2(1, 0);
+        dir = dir.Normalized();
+        var right = new Vector2(-dir.Y, dir.X);
+        var up = new Vector3(0, 0, 1);                       // 区域空间是 Z-up
+
+        var basis = new Basis(
+            new Vector3(right.X, right.Y, 0),
+            up,
+            new Vector3(dir.X, dir.Y, 0));
+
+        _aoe.Visible = true;
+        // 圆形/环形法术里 TargetFlags 带 ORIGIN_ON_SELF 的（反魔场、驱散亡灵、各种灵气）：圆心在施法者脚下
+        var center = _aoeAtSelf ? caster : p;
+        if (_aoeMode == 0)
+        {
+            float d = _aoeLength * 2f;
+            _aoe.Basis = basis;
+            _aoe.Scale = new Vector3(d, 1, d);
+            _aoe.Position = center + new Vector3(0, 0, 0.15f);
+        }
+        else if (_aoeMode == 1)
+        {
+            // 锥形：顶点在施法者脚下、全角 60°、轴向长 = Length，末端是垂直于轴的平截（俯视是等腰三角形）。
+            // 三角形在 v=1 处的半宽 = L·tan30° = 0.5774L，所以平面横向要留 1.1547L 才不被裁掉。
+            _aoe.Basis = basis;
+            _aoe.Scale = new Vector3(_aoeLength * 1.1547f, 1, _aoeLength);
+            _aoe.Position = caster + new Vector3(dir.X, dir.Y, 0) * (_aoeLength / 2f) + new Vector3(0, 0, 0.15f);
+        }
+        else if (_aoeMode == 6)
+        {
+            // 圆环（hsphere：内半径 Length、外半径 Width）：以落点为中心铺在地面
+            float outer = _aoeWidth, inner = _aoeLength;
+            _aoe.Basis = basis;
+            _aoe.Scale = new Vector3(outer * 2f, 1, outer * 2f);
+            _aoe.Position = center + new Vector3(0, 0, 0.15f);
+            ((ShaderMaterial)_aoe.MaterialOverride).SetShaderParameter("innerRatio", outer > 0 ? Mathf.Clamp(inner / outer, 0f, 0.98f) : 0f);
+        }
+        else if (_aoeMode == 5)
+        {
+            // 可脱手放的正方形（虹光法墙）：以落点为中心铺在地面上
+            _aoe.Basis = basis;
+            _aoe.Scale = new Vector3(_aoeLength, 1, _aoeWidth);
+            _aoe.Position = p + new Vector3(0, 0, 0.15f);
+        }
+        else if (_aoeMode == 4)
+        {
+            // 落点居中的矩形：Length 是横向（Y），Width 是沿施法者→落点方向（X）
+            _aoe.Basis = basis;
+            _aoe.Scale = new Vector3(_aoeLength, 1, _aoeWidth);
+            _aoe.Position = p + new Vector3(0, 0, 0.15f);
+        }
+        else if (_aoeMode == 3)
+        {
+            // 环绕施法者的方框（同样平铺）
+            _aoe.Basis = basis;
+            _aoe.Scale = new Vector3(_aoeLength, 1, _aoeWidth);
+            _aoe.Position = caster + new Vector3(0, 0, 0.15f);
+        }
+        else
+        {
+            _aoe.Basis = basis;
+            _aoe.Scale = new Vector3(_aoeWidth, 1, _aoeLength);
+            _aoe.Position = caster + new Vector3(dir.X, dir.Y, 0) * (_aoeLength / 2f) + new Vector3(0, 0, 0.15f);
+        }
+    }
+
     public override void _Ready() => Session.NotifyReceived += OnNotify;
+
+    /// <summary>
+    /// 一进区域就把范围指示器的网格和着色器建好：着色器编译失败会在 godot.log 里立刻出现 SHADER ERROR
+    /// （否则要等第一次施法才暴露，表现是「所有形状都变成白方块」），顺带免掉第一次施法的卡顿。
+    /// </summary>
+    void WarmAoe()
+    {
+        _aoe = null;
+        if (Session.Space != null) _aoe = BuildAoe();
+    }
+
     public override void _ExitTree() => Session.NotifyReceived -= OnNotify;
 
     void OnNotify(NotifyMessage m)
@@ -142,6 +340,7 @@ public partial class Interaction : Node
 
     public override void _Process(double delta)
     {
+        if (_aoe == null || !IsInstanceValid(_aoe)) WarmAoe();
         _clock += delta;
         var mouse = PointerOverride ?? GetViewport().GetMousePosition();
         var oldHover = Hovered;
@@ -152,6 +351,7 @@ public partial class Interaction : Node
         if (Hovered is StaticObjectView { Kind: ObjectKind.Door } door)
             door.SetDoorHovered(HoveredDoorTransition);
         UpdateGround(mouse);
+        UpdateAoe(mouse);
         UpdateMouseDriving();
         bool highlightAll = UpdateHighlightAll();
         if (Settings.Current.Interface.TextBubbleMode != 0 && Hovered != null && Hovered.Kind is not (ObjectKind.Door or ObjectKind.Trigger)

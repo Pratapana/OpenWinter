@@ -11,10 +11,10 @@ namespace OpenWinter.Tests;
 /// <summary>classes.2da ArcCastProg: which of a class's levels advance existing spellcasting (irregular tables).</summary>
 public class CastProgressionTests
 {
-    const int Wizard = 10, Fighter = 4;
+    const int Wizard = 10, Fighter = 4, Cleric = 2;
 
     /// <summary>Stock data with an ArcCastProg column; the fighter row stands in for a prestige class.</summary>
-    static World Make(string prog)
+    static World Make(string prog, string? fighterDivineMod = null, string? fighterArcaneMod = null, (int Row, string Label)? spellcastingFeat = null)
     {
         var rm = new ResMan(TestData.Paths);
         rm.AddBaseGame(includeUserOverride: false);
@@ -23,10 +23,62 @@ public class CastProgressionTests
         lines[head] += " ArcCastProg";
         for (int i = head + 1; i < lines.Count; i++)
             lines[i] = lines[i].TrimEnd() + (lines[i].TrimStart().StartsWith(Fighter + " ") ? " " + prog : " ****");
+        void SetCell(List<string> table, int header, string row, string columnName, string value)
+        {
+            // Header tokens are the column names; data rows have the row number in front of them.
+            int column = table[header].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).ToList().IndexOf(columnName) + 1;
+            int line = table.FindIndex(header + 1, l => l.TrimStart().StartsWith(row + " "));
+            var cells = table[line].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            cells[column] = value;
+            table[line] = string.Join(' ', cells);
+        }
+        if (fighterDivineMod != null) SetCell(lines, head, Fighter.ToString(), "DivSpellLvlMod", fighterDivineMod);
+        if (fighterArcaneMod != null) SetCell(lines, head, Fighter.ToString(), "ArcSpellLvlMod", fighterArcaneMod);
+        if (spellcastingFeat != null) SetCell(lines, head, Fighter.ToString(), "FeatsTable", "cls_feat_zzcast");
         var source = new OpenWinter.Game.Persistence.MemorySource("cast progression");
         source.Set(ResKey.Of("classes", ResType.TwoDA), Encoding.Latin1.GetBytes(string.Join("\n", lines) + "\n"));
+        if (spellcastingFeat is { } sf)
+        {
+            var feats = Encoding.Latin1.GetString(rm.Read("feat", ResType.TwoDA)!).Replace("\r", "").TrimEnd('\n').Split('\n').ToList();
+            SetCell(feats, feats.FindIndex(l => l.TrimStart().StartsWith("LABEL")), sf.Row.ToString(), "LABEL", sf.Label);
+            source.Set(ResKey.Of("feat", ResType.TwoDA), Encoding.Latin1.GetBytes(string.Join("\n", feats) + "\n"));
+            source.Set(ResKey.Of("cls_feat_zzcast", ResType.TwoDA), Encoding.Latin1.GetBytes($"2DA V2.0\n\n    FeatLabel FeatIndex\n0   Pick {sf.Row}\n"));
+        }
         rm.AddFirst(source);
         return new World(rm);
+    }
+
+    /// <summary>A prestige class without a spellcasting feat advances only the matching kind, as in the original.</summary>
+    [DataFact]
+    public void DivineOnlyProgressionLeavesArcaneCasting()
+    {
+        var w = Make("****", fighterDivineMod: "1");
+        var c = new Creature();
+        c.Classes.Add(new CreatureClass { Class = Wizard, Level = 3 });
+        c.Classes.Add(new CreatureClass { Class = Cleric, Level = 2 });
+        c.Classes.Add(new CreatureClass { Class = Fighter, Level = 4 });
+        Assert.Equal(3, CreatureRules.CasterLevel(w, c, Wizard));
+        Assert.Equal(6, CreatureRules.CasterLevel(w, c, Cleric));
+    }
+
+    /// <summary>
+    /// PRC's way: the prestige class's ..._SPELLCASTING_... feat names the class its levels go to (here the fighter
+    /// row stands in for Abjurant Champion, with the wizard picked), and no other class gets them.
+    /// </summary>
+    [DataTheory]
+    [InlineData(3, 1, 5, 1)]
+    [InlineData(1, 3, 3, 3)]
+    public void SpellcastingFeatDecidesWhichClassAdvances(int wizard, int cleric, int wizardCl, int clericCl)
+    {
+        const int Feat = 0;
+        var w = Make("****", fighterArcaneMod: "1", spellcastingFeat: (Feat, "FEAT_TEST_SPELLCASTING_WIZARD"));
+        var c = new Creature();
+        c.Classes.Add(new CreatureClass { Class = Cleric, Level = cleric });
+        c.Classes.Add(new CreatureClass { Class = Wizard, Level = wizard });
+        c.Classes.Add(new CreatureClass { Class = Fighter, Level = 2 });
+        c.Feats.Add(Feat);
+        Assert.Equal(wizardCl, CreatureRules.CasterLevel(w, c, Wizard));
+        Assert.Equal(clericCl, CreatureRules.CasterLevel(w, c, Cleric));
     }
 
     [DataTheory]
