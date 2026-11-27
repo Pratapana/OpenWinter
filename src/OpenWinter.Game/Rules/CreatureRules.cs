@@ -404,6 +404,14 @@ public static partial class CreatureRules
 
     // ------------------------------------------------------------------ attack
 
+    /// <summary>
+    /// A base attack bonus a script lifts the creature to for a while (the local <c>OW_BAB_FLOOR</c>, e.g. the War Chanter's
+    /// Inspire Legion: allies fight with the best base attack bonus among them). It only raises; the attacks per round follow it.
+    /// </summary>
+    public const string BabFloorLocal = "OW_BAB_FLOOR";
+
+    static int BabFloor(Creature c) => c.Locals.Ints.GetValueOrDefault(BabFloorLocal);
+
     /// <summary>Base attack bonus from the class attack tables (pre-epic levels) plus +1 per two epic levels.</summary>
     public static int BaseAttackBonus(World w, Creature c)
     {
@@ -412,7 +420,7 @@ public static partial class CreatureRules
         int bab = 0;
         foreach (var (cls, lvl) in pre)
             if (lvl > 0) bab += ClassTable(w, cls, "AttackBonusTable").GetInt(lvl - 1, "BAB");
-        return bab + (epic + 1) / 2;
+        return Math.Max(bab + (epic + 1) / 2, BabFloor(c));
     }
 
     /// <summary>GetAttacksPerRound: attacks from the pre-epic BAB (monks unarmed use their faster progression).</summary>
@@ -426,6 +434,7 @@ public static partial class CreatureRules
             if (lvl > 0) bab += ClassTable(w, cls, "AttackBonusTable").GetInt(lvl - 1, "BAB");
         // A base attack bonus set by script counts for the attacks too (nwserver nwnx_creature_attack: 11 gives three).
         if (c.Overrides is { BaseAttackBonus: > 0 } o) bab = o.BaseAttackBonus;
+        else bab = Math.Max(bab, Math.Min(BabFloor(c), 20));
         int monk = ClassLevel(c, NwRules.ClassMonk);
         bool unarmed = !c.Equipment.ContainsKey(EquipSlot.RightHand) || c.Equipment[EquipSlot.RightHand].BaseItem == 40; // kama
         if (monk > 0 && unarmed && ArmourBaseAC(w, c) == 0 && ShieldBaseAC(w, c) == 0)
