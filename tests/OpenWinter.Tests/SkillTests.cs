@@ -878,6 +878,24 @@ public class SkillTests
     }
 
     [DataFact]
+    public void DarkvisionSeesOnlyAsFarAsItsRangeAtNightAndClassicRulesHaveNoLimit()
+    {
+        var f = FlatArea();
+        var watcher = f.Spawn("watcher", 5, 10, Commoner);
+        var near = f.Spawn("near", 15, 10, Hostile);   // 10 m
+        var far = f.Spawn("far", 30, 10, Hostile);     // 25 m: past the usual 60 feet (18.3 m)
+        f.World.Clock.Hour = 22;
+        Assert.Equal(-5, f.Skills.NightModifier(watcher, near));      // no night sight at all
+        watcher.Feats.Add(OpenWinter.Game.Rules.CreatureRules.FeatLowLightVision);
+        Assert.Equal(0, f.Skills.NightModifier(watcher, far));        // low-light isn't limited by distance
+        watcher.Feats.Add(OpenWinter.Game.Rules.CreatureRules.FeatDarkvision);
+        Assert.Equal(0, f.Skills.NightModifier(watcher, near));
+        Assert.Equal(-5, f.Skills.NightModifier(watcher, far));       // darkvision stops at its range
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Equal(0, f.Skills.NightModifier(watcher, far));        // classic rules: no limit
+    }
+
+    [DataFact]
     public void EnteringStealthInViewHidesOnlyWithHideInPlainSight()
     {
         var f = FlatArea();

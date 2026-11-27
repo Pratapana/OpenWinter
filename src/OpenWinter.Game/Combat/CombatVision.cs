@@ -24,6 +24,10 @@ public static class CombatVision
         bool trueSeeing = Has(observer, CombatK.EffectTrueSeeing);
         bool seeInvisible = trueSeeing || Has(observer, CombatK.EffectSeeInvisible);
         bool ultravision = trueSeeing || Has(observer, CombatK.EffectUltravision);
+        // Blindsight (a race's ForkBlindsight): invisible creatures and darkness don't hide a creature this close.
+        if (CreatureRules.BlindsightFeet(world, observer) is > 0 and var blind
+            && System.Numerics.Vector3.Distance(observer.Position, t.Position) <= blind * (double)CreatureRules.FeetToMeters)
+            seeInvisible = ultravision = true;
         // (Darkness on the observer itself doesn't stop it fighting, as on nwserver.)
         foreach (var e in t.Effects)
         {

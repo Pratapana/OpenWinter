@@ -129,9 +129,14 @@ public partial class AreaView : Node3D
 
     /// <summary>How the viewer's creature sees in the dark: 0 normal, 1 low-light, 2 darkvision.</summary>
     public Func<int>? NightSight;
+    /// <summary>Feet of darkvision (0: the usual 60); a longer range is drawn a little brighter, a shorter one darker.</summary>
+    public Func<int>? NightFeet;
     /// <summary>The least ambient brightness (0..1, Rec. 709) a viewer with low-light vision or darkvision gets.</summary>
-    const float LowLightFloor = 0.42f, DarkvisionFloor = 0.60f;
+    const float LowLightFloor = 0.42f, AdvancedLowLightFloor = 0.50f, DarkvisionFloor = 0.60f;
     float _sightFloor;
+
+    /// <summary>The darkvision floor for a range: 0.60 at the usual 60 feet, 0.002 more or less per foot, between 0.50 and 0.72.</summary>
+    public static float DarkvisionFloorFor(int feet) => feet <= 0 ? DarkvisionFloor : Mathf.Clamp(DarkvisionFloor + 0.002f * (feet - 60), 0.50f, 0.72f);
 
     /// <summary>
     /// Lifts a dark ambient colour to the viewer's floor, adding the same amount to each channel so the area keeps its
@@ -139,7 +144,7 @@ public partial class AreaView : Node3D
     /// </summary>
     Color SeeInDark(Color ambient, float delta)
     {
-        float wanted = (NightSight?.Invoke() ?? 0) switch { 2 => DarkvisionFloor, 1 => LowLightFloor, _ => 0f };
+        float wanted = (NightSight?.Invoke() ?? 0) switch { 2 => DarkvisionFloorFor(NightFeet?.Invoke() ?? 0), 3 => AdvancedLowLightFloor, 1 => LowLightFloor, _ => 0f };
         _sightFloor = Mathf.MoveToward(_sightFloor, wanted, delta * 1.2f);
         float lift = _sightFloor - (0.2126f * ambient.R + 0.7152f * ambient.G + 0.0722f * ambient.B);
         return lift <= 0 ? ambient
