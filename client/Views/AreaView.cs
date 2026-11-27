@@ -127,6 +127,25 @@ public partial class AreaView : Node3D
         return 0;
     }
 
+    /// <summary>How the viewer's creature sees in the dark: 0 normal, 1 low-light, 2 darkvision.</summary>
+    public Func<int>? NightSight;
+    /// <summary>The least ambient brightness (0..1, Rec. 709) a viewer with low-light vision or darkvision gets.</summary>
+    const float LowLightFloor = 0.42f, DarkvisionFloor = 0.60f;
+    float _sightFloor;
+
+    /// <summary>
+    /// Lifts a dark ambient colour to the viewer's floor, adding the same amount to each channel so the area keeps its
+    /// tint; places already brighter than the floor are unchanged. Fades over about half a second when control changes.
+    /// </summary>
+    Color SeeInDark(Color ambient, float delta)
+    {
+        float wanted = (NightSight?.Invoke() ?? 0) switch { 2 => DarkvisionFloor, 1 => LowLightFloor, _ => 0f };
+        _sightFloor = Mathf.MoveToward(_sightFloor, wanted, delta * 1.2f);
+        float lift = _sightFloor - (0.2126f * ambient.R + 0.7152f * ambient.G + 0.0722f * ambient.B);
+        return lift <= 0 ? ambient
+            : new Color(Mathf.Min(1, ambient.R + lift), Mathf.Min(1, ambient.G + lift), Mathf.Min(1, ambient.B + lift), ambient.A);
+    }
+
     public override void _Process(double delta)
     {
         if (_env == null || _sun == null) return;
@@ -135,7 +154,7 @@ public partial class AreaView : Node3D
         float f = ScriptDaylight(Daylight(), delta);
         Color Mix(uint night, uint day) => Rendering.Convert.Bgr(night).Lerp(Rendering.Convert.Bgr(day), f);
         var fog = Mix(Info.MoonFogColor, Info.SunFogColor);
-        _env.AmbientLightColor = Mix(Info.MoonAmbient, Info.SunAmbient);
+        _env.AmbientLightColor = SeeInDark(Mix(Info.MoonAmbient, Info.SunAmbient), (float)delta);
         _env.BackgroundColor = fog;
         var camera = GetViewport()?.GetCamera3D();
         float cameraDistance = camera is Gameplay.OrbitCamera { Target: { } t } cam && IsInstanceValid(t)

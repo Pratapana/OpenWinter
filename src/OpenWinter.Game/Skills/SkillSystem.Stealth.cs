@@ -272,13 +272,15 @@ public sealed partial class SkillSystem
     /// <summary>
     /// At night by the module clock: ruleset.2da SPOT_NO_LIGHT_MODIFIER off for an observer with neither a light
     /// (VFX_DUR_LIGHT_*) nor darkvision on it, HIDING_LIGHT_MODIFIER on for a hider carrying a light
-    /// (nwserver stealth_check_night).
+    /// (nwserver stealth_check_night). A fork change: the Darkvision and Low-light Vision feats count as seeing too
+    /// (the measurement didn't cover observers with those feats).
     /// </summary>
     public int NightModifier(Creature observer, Creature hider)
     {
         if (!_world.Clock.IsNight) return 0;
         int m = 0;
-        if (!HasVfx(observer, FirstLightVfx, LastLightVfx) && !HasVfx(observer, DarkvisionVfx, DarkvisionVfx))
+        if (!HasVfx(observer, FirstLightVfx, LastLightVfx) && !HasVfx(observer, DarkvisionVfx, DarkvisionVfx)
+            && Rules.CreatureRules.NightSightOf(_world, observer) == Rules.NightSight.None)
             m -= Ruleset.Int(_world, "SPOT_NO_LIGHT_MODIFIER", 5);
         if (HasVfx(hider, FirstLightVfx, LastLightVfx)) m += Ruleset.Int(_world, "HIDING_LIGHT_MODIFIER", 10);
         return m;
