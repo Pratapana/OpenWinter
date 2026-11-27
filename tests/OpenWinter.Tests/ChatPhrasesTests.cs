@@ -1,0 +1,32 @@
+using OpenWinter.Client.Gameplay;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>Server chat lines through the translation table, without rewriting anyone's name.</summary>
+public class ChatPhrasesTests
+{
+    static readonly Dictionary<string, string> Table = new()
+    {
+        ["{0} damages {1}: {2} ({3})"] = "{0} 对 {1} 造成 {2} 点伤害（{3}）", ["Fire"] = "火焰", ["Cold"] = "寒冷",
+        ["{0} killed {1}"] = "{0} 击杀了 {1}", ["Loaded: {0}"] = "已读取：{0}", ["Quick Save"] = "快速存档",
+        ["You resisted the spell."] = "你抵抗了该法术。",
+    };
+
+    static string Zh(string s) => Table.GetValueOrDefault(s, s);
+
+    [Theory]
+    [InlineData("Fire Giant damages Cold Troll: 15 (12 Fire 3 Cold)", "Fire Giant 对 Cold Troll 造成 15 点伤害（12 火焰 3 寒冷）")]
+    [InlineData("Aribeth killed Fire Beetle", "Aribeth 击杀了 Fire Beetle")]
+    [InlineData("Loaded: Quick Save", "已读取：快速存档")]
+    [InlineData("Loaded: My Fire Run", "已读取：My Fire Run")]
+    [InlineData("You resisted the spell.", "你抵抗了该法术。")]
+    [InlineData("The Fire Temple is closed.", "The Fire Temple is closed.")]
+    public void TranslatesTheLineAndKeepsNames(string line, string shown) => Assert.Equal(shown, ChatPhrases.Line(line, Zh));
+
+    [Theory]
+    [InlineData("A damages B: 5 (5 Fire)")]
+    [InlineData("A killed B")]
+    [InlineData("Game saved: Auto Save")]
+    public void StaysAsItWasWithoutATable(string line) => Assert.Equal(line, ChatPhrases.Line(line, s => s));
+}

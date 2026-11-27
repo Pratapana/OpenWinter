@@ -108,9 +108,10 @@ public partial class ChatLog : PanelContainer
             _ => "",
         };
         string who = m.SpeakerName.Length > 0 ? $"[b][color={Palette.Hex(Palette.AccentBright)}]{Escape(NwnText.Strip(m.SpeakerName))}[/color][/b]: " : "";
-        if (m.Channel == ChatChannel.Server && m.SpeakerName.Length == 0 && CombatLine.IsMatch(NwnText.Strip(m.Text))) { Append(Category.Combat, Combat(m.Text)); return; }
+        if (m.Channel == ChatChannel.Server && m.SpeakerName.Length == 0 && CombatLine.IsMatch(NwnText.Strip(m.Text))) { Append(Category.Combat, Combat(ChatPhrases.Line(m.Text, UiLanguage.T))); return; }
         var cat = m.Channel == ChatChannel.Server && m.SpeakerName.Length == 0 ? Category.System : Category.Chat;
-        Append(cat, $"{tag}{who}{NwnText.ToBbcode(m.Text, Palette.Hex(color))}");
+        string text = cat == Category.System ? ChatPhrases.Line(m.Text, UiLanguage.T) : m.Text; // what a person said stays as said
+        Append(cat, $"{tag}{who}{NwnText.ToBbcode(text, Palette.Hex(color))}");
     }
 
     static string Tag(string name, Color c) => $"[color={Palette.Hex(c)}][lb]{name}][/color] ";
@@ -118,6 +119,7 @@ public partial class ChatLog : PanelContainer
     /// <summary>Engine feedback (journal updates, skill rolls, saves) in its own colour.</summary>
     public void Feedback(string text, string color = "#e8d080", Category category = Category.System)
     {
+        text = ChatPhrases.Line(text, UiLanguage.T);
         Append(category, NwnText.ToBbcode(text, color));
         Remember(null, text, color);
         FeedbackAdded?.Invoke(text, color);
@@ -141,12 +143,12 @@ public partial class ChatLog : PanelContainer
     static string Combat(string text)
     {
         var t = NwnText.ToBbcode(text);
-        t = t.Replace("*critical hit*", $"[color={Palette.Hex(new Color("ff9a3c"))}]*critical hit*[/color]")
-            .Replace("*hit*", $"[color={Palette.Hex(Palette.Success)}]*hit*[/color]")
-            .Replace("*miss*", $"[color={Palette.Hex(Palette.TextMuted)}]*miss*[/color]")
-            .Replace("*success*", $"[color={Palette.Hex(Palette.Success)}]*success*[/color]")
-            .Replace("*failure*", $"[color={Palette.Hex(Palette.Danger)}]*failure*[/color]")
-            .Replace("*resisted*", $"[color={Palette.Hex(Palette.Info)}]*resisted*[/color]");
+        t = t.Replace("*critical hit*", $"[color={Palette.Hex(new Color("ff9a3c"))}]{UiLanguage.T("*critical hit*")}[/color]")
+            .Replace("*hit*", $"[color={Palette.Hex(Palette.Success)}]{UiLanguage.T("*hit*")}[/color]")
+            .Replace("*miss*", $"[color={Palette.Hex(Palette.TextMuted)}]{UiLanguage.T("*miss*")}[/color]")
+            .Replace("*success*", $"[color={Palette.Hex(Palette.Success)}]{UiLanguage.T("*success*")}[/color]")
+            .Replace("*failure*", $"[color={Palette.Hex(Palette.Danger)}]{UiLanguage.T("*failure*")}[/color]")
+            .Replace("*resisted*", $"[color={Palette.Hex(Palette.Info)}]{UiLanguage.T("*resisted*")}[/color]");
         return $"[color={Palette.Hex(Palette.TextSecondary)}]{t}[/color]";
     }
 

@@ -1285,3 +1285,58 @@ Just now	刚刚
 {0} h ago	{0} 小时前
 Yesterday	昨天
 {0} days ago	{0} 天前
+
+# ---- 法术书组合字串与聊天讯息 ----
+Si	默
+St	定
+Stilled	定发
+Empower	强效
+Extend	延时
+Maximize	极效
+Quicken	瞬发
+Spells of this class depend on {0}	该职业的法术取决于{0}
+{0} of {1} {2}	{2}：{0}／{1}
+prepared ready	已准备可用
+slots left	剩余法术位
+slots filled	已填法术位
+Prepare with {0}: uses a slot {1} level(s) higher	以{0}准备：占用高 {1} 环的法术位
+ · level {0} spells, {1}	 · {0} 环法术，{1}
+{0} slot	{0}法术位
+Click to empty this slot.	点击清空此位。
+Empty {0} slot: click a spell below to prepare it	空的{0}法术位：点击下方法术来准备
+self	自身
+creature	生物
+area	区域
+item	物品
+door	门
+placeable	可放置物
+trigger	触发区
+You cannot cast that spell now.	你现在无法施放该法术。
+You cannot cast spells while silenced.	你处于沉默状态，无法施法。
+Target is affected by the spell.	目标受到了法术影响。
+Target is not affected by the spell.	目标没有受到法术影响。
+You are affected by the spell.	你受到了法术影响。
+Spell resistance resists the spell.	法术被法术抗力抵抗。
+You resisted the spell.	你抵抗了该法术。
+{0} damages {1}: {2} ({3})	{0} 对 {1} 造成 {2} 点伤害（{3}）
+{0} killed {1}	{0} 击杀了 {1}
+Loaded: {0}	已读取：{0}
+Game saved: {0}	游戏已保存：{0}
+Quick Save	快速存档
+Auto Save	自动存档
+Game autosaved.	游戏已自动保存。
+Fire	火焰
+Acid	强酸
+Cold	寒冷
+Electrical	电击
+Sonic	音波
+Divine	神圣
+Negative	负能量
+Positive	正能量
+Physical	物理
+*critical hit*	*重击*
+*hit*	*命中*
+*miss*	*未命中*
+*success*	*成功*
+*failure*	*失败*
+*resisted*	*抵抗*

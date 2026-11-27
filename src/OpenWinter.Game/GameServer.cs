@@ -1374,6 +1374,14 @@ public sealed partial class GameServer : IWorldOutput
         Broadcast(o.Area, new PlayAnimationMessage { ObjectId = o.Id, Animation = name, Speed = speed, Duration = duration, Gesture = gesture }.Write());
     }
 
+    /// <summary>
+    /// Plays a clip by name instead of an animation code. Cast animations must go this way: codes 23-31 are
+    /// ANIMATION_LOOPING_CUSTOM3-11, which a module's hak may redefine (a climb as custom6), and the model's own
+    /// clip would then play instead of the cast.
+    /// </summary>
+    public void PlayAnimationClip(GameObject o, string clip, float speed = 1, float duration = 0) =>
+        Broadcast(o.Area, new PlayAnimationMessage { ObjectId = o.Id, Animation = clip, Speed = speed > 0 ? speed : 1, Duration = duration }.Write());
+
     public void Notify(string kind, GameObject? subject, object data, Creature? player = null)
     {
         // A draw needs the completed equipment appearance in this tick,

@@ -7,6 +7,12 @@ public interface IWorldOutput
 {
     void Speak(GameObject speaker, string text, int volume);
     void PlayAnimation(GameObject o, int animation, float speed, float duration);
+
+    /// <summary>
+    /// Plays a clip by name. Cast animations use this: their codes are ANIMATION_LOOPING_CUSTOM3-11, which a
+    /// module's hak may redefine (a climb as custom6), so the model's own clip would play instead of the cast.
+    /// </summary>
+    void PlayAnimationClip(GameObject o, string clip, float speed, float duration) { }
     void SendMessage(Creature pc, string text);
     void FloatingText(Creature over, string text, bool toFaction);
 

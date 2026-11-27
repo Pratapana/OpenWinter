@@ -23,6 +23,7 @@
 | Modern UI: class search and source tags | 现代界面建角与升级的职业步骤加搜寻框（中文名、拼音首字母、classes.2da Label、来源标签），升级另有「只看可选」；卡片左上角标来源：PRC8（模组带 PRC8 且非原版职业、列号 ≤255）、ZH（列号 ≥256，本分叉新增，暂定代号）、怪物等级（生物类型职业 11–19、21–26 与 PRC8 的植物） |
 | Modern UI: build files | 现代界面建角与升级可「导出套组／导入套组」（JSON）：职业、套组、属性、技能、专长、法术、领域、学派、魔宠与伙伴；建角另含起始属性与阵营。按 2DA Label 比对，职业表列号改动仍可用，对不到的项目略过并列出；规则照常检查。经典界面未做 |
 | Modern UI: OpenDragonUI skin | 整合 OpenDragonUI 套件：主菜单居中与 Logo、新游戏三级模组浏览器（右键收藏）、加载画面、选项页「确定」钮与双线框；`ui/icons`、`ui/loading`、`ui/fonts/ui.ttf` 放在程序旁即可换皮（素材不入库）。套件自带的「展开快捷栏」未采用，沿用本分叉的第二、三排 |
+| Spells: cast clips by name | 施法动画直接发 castout／castpoint／castup／castself／castarea，不再经 custom3–7 槽：模组 hak 自带同名自定义动作（骑马、攀爬）时不会盖掉施法姿势；脚本的 PlayAnimation 不变。服务器聊天行（伤害、击杀、存档、固定句）与法术书组合字串经翻译表显示，人名物名不改；非生物受 0 伤害也浮出 0 |
 | Modern UI: movable interface | 现代界面的视窗拖标题列时吸附到萤幕边缘、中线与其他视窗／HUD（按住 Shift 不吸附）并记住位置；游戏选单「调整界面位置」可拖动 HUD 六块（头像与队伍、目标与提示、右上区域、快捷列、功能按钮、聊天），「全部还原」回预设。存在 user://ui-layout.json。经典界面与模组的 NUI 视窗不在内 |
 | Modern UI: room for PRC content | 种族步骤加搜寻；专长步骤「自动获得」超过 8 个时限高可滚动；选职业时收起 3D 预览、选种族时缩小；说明栏加「展开说明」按钮；职业数值改为两行中文 |
 | Spells: one animation for PRC spellbook casts | 卷宗等 PRC 法术书从快捷盘施法时，原本动画播两次、队列出现两项（第一步引导并扣法术位，脚本再下一道作弊施法放出真正的法术）；现在脚本名为 `prc_*_sp_gen` 下的作弊施法一律瞬发，也不显示在画面队列上。这是针对 PRC 的特例，原版游戏的实际表现未比对（尚未实机看画面） |
