@@ -8,8 +8,10 @@ namespace OpenWinter.Game.Rules;
 /// module's fork_magic.2da; descriptors and subschools are the ones the module lists in prc_spells.2da (PRC8).
 /// A module without the table is unaffected, and the module local <c>OW_RULES_CLASSIC</c> switches it off.
 ///
-/// Columns: Race (RACIAL_TYPE_*), Feat, Local (a creature local that must be set), Kind (CL or SAVE),
-/// Descriptor and Subschool (hex bit masks), School (spells.2da letter), Bonus. **** means "any"; a row must name who
+/// Columns: Race (RACIAL_TYPE_*), Feat, Local (a creature local that must be set), Kind (CL, SAVE or RESONANCE),
+/// Descriptor and Subschool (hex bit masks), School (spells.2da letter), Caster (saves only: text the appearance
+/// label of an elemental or outsider caster must hold, e.g. Water), CapToLevel (1: a caster level bonus never takes
+/// the caster level past the character's hit dice), Bonus (0 with a Local: the local's value). **** means "any"; a row must name who
 /// it is for (Race, Feat or Local) and may narrow the spells (School, else Descriptor, else Subschool). Matching rows
 /// add up.
 /// </summary>
@@ -18,13 +20,30 @@ public static partial class CreatureRules
     /// <summary>The local PRC8's PRCGetCasterLevel adds to every caster level it works out.</summary>
     public const string CasterLevelAdjustment = "PRC_CASTERLEVEL_ADJUSTMENT";
 
-    public const string MagicCasterLevel = "CL", MagicSave = "SAVE";
+    public const string MagicCasterLevel = "CL", MagicSave = "SAVE", MagicResonance = "RESONANCE";
 
-    public static int ForkMagicBonus(World w, Creature c, string kind, int spell)
+    /// <param name="versus">For saves, who cast the spell.</param>
+    /// <param name="casterLevel">For caster levels, the level before the bonus, or 0 when unknown.</param>
+    public static int ForkMagicBonus(World w, Creature c, string kind, int spell, GameObject? versus = null, int casterLevel = 0)
     {
-        if (spell < 0 || w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0) return 0;
-        var t = w.Resources.TwoDA("fork_magic");
         int total = 0;
+        foreach (var (t, r) in ForkMagicRows(w, c, kind, spell))
+        {
+            if (t.Get(r, "Caster") is { Length: > 0 } needed && !CasterLooksLike(w, versus, needed)) continue;
+            if (!SpellMatches(w, kind == MagicCasterLevel ? c : null, t, r, spell)) continue;
+            int bonus = t.GetInt(r, "Bonus", 0);
+            if (bonus == 0 && t.Get(r, "Local") is { Length: > 0 } local) bonus = c.Locals.Ints.GetValueOrDefault(local);
+            if (t.GetInt(r, "CapToLevel", 0) != 0 && casterLevel > 0) bonus = Math.Min(bonus, Math.Max(0, c.TotalLevel - casterLevel));
+            total += bonus;
+        }
+        return total;
+    }
+
+    /// <summary>The table rows of a kind that apply to this creature.</summary>
+    static IEnumerable<(Aurora.Formats.TwoDA Table, int Row)> ForkMagicRows(World w, Creature c, string kind, int spell)
+    {
+        if (spell < 0 || w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0) yield break;
+        var t = w.Resources.TwoDA("fork_magic");
         for (int r = 0; r < t.RowCount; r++)
         {
             if (!t.Get(r, "Kind").Equals(kind, StringComparison.OrdinalIgnoreCase)) continue;
@@ -34,9 +53,39 @@ public static partial class CreatureRules
             if (race >= 0 && c.Race != race) continue;
             if (feat >= 0 && !HasFeat(w, c, feat, ignoreUses: true)) continue;
             if (local.Length > 0 && c.Locals.Ints.GetValueOrDefault(local) == 0) continue;
-            if (SpellMatches(w, kind == MagicCasterLevel ? c : null, t, r, spell)) total += t.GetInt(r, "Bonus", 0);
+            yield return (t, r);
         }
-        return total;
+    }
+
+    const int RaceElemental = 16, RaceOutsider = 20;
+
+    /// <summary>The nearest thing the game has to a creature's elemental subtype: what an elemental or outsider looks like.</summary>
+    static bool CasterLooksLike(World w, GameObject? versus, string needed) =>
+        CasterOf(w, versus) is { Race: RaceElemental or RaceOutsider } by
+        && w.Resources.TwoDA("appearance").Get(by.AppearanceType, "LABEL").Contains(needed, StringComparison.OrdinalIgnoreCase);
+
+    static Creature? CasterOf(World w, GameObject? versus) =>
+        (versus is AreaOfEffect area ? w.Get(area.Creator) : versus) as Creature;
+
+    static readonly string[] RuneWords = { "glyph", "rune", "sigil", "symbol" };
+
+    /// <summary>
+    /// Glyphic Resonance (RESONANCE rows): against spells with glyph, rune, sigil or symbol in their name a creature
+    /// whose hit dice reach the caster level is immune; below it, it saves at the row's penalty. Returns null when the
+    /// spell isn't such a spell for this creature, else (immune, penalty).
+    /// </summary>
+    public static (bool Immune, int Penalty)? Resonance(World w, Creature c, int spell, GameObject? versus)
+    {
+        foreach (var (t, r) in ForkMagicRows(w, c, MagicResonance, spell))
+        {
+            string name = w.Resources.TwoDA("spells").Get(spell, "Label");
+            if (!RuneWords.Any(word => name.Contains(word, StringComparison.OrdinalIgnoreCase))) return null;
+            int casterLevel = versus?.LastSpell?.CasterLevel ?? 0;
+            if (casterLevel <= 0) casterLevel = CasterOf(w, versus)?.TotalLevel ?? 0;
+            if (casterLevel <= 0) return null;
+            return c.TotalLevel >= casterLevel ? (true, 0) : (false, t.GetInt(r, "Bonus", -4));
+        }
+        return null;
     }
 
     static bool SpellMatches(World w, Creature? caster, Aurora.Formats.TwoDA t, int row, int spell)

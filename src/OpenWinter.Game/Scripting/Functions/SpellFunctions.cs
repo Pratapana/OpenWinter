@@ -39,7 +39,8 @@ static class SpellFunctions
     /// <summary>The caster level bonus the current spell gets from fork_magic.2da; none for spells cast from an item.</summary>
     internal static int CasterLevelBonus(Call c, Objects.Creature caster) =>
         Info(c)?.CastItem is uint item && item != Objects.GameObject.InvalidId
-            ? 0 : Rules.CreatureRules.ForkMagicBonus(c.World, caster, Rules.CreatureRules.MagicCasterLevel, CurrentSpell(c));
+            ? 0 : Rules.CreatureRules.ForkMagicBonus(c.World, caster, Rules.CreatureRules.MagicCasterLevel, CurrentSpell(c),
+                casterLevel: Info(c)?.CasterLevel ?? 0);
 
     [NwFunc("GetSpellTargetObject")]
     static object? SpellTarget(Call c)

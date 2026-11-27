@@ -102,9 +102,22 @@ public static partial class CreatureRules
         spell >= 0 && HasFeat(w, c, FeatHardinessIllusions, ignoreUses: true) && w.Resources.TwoDA("spells").Get(spell, "School") == "I"
             ? Ruleset.Int(w, "HARDINESS_SAVE_BONUS", 2) : 0;
 
-    /// <summary>Everything a saving throw gains or loses because of which spell it is against.</summary>
-    public static int SpellSaveBonus(World w, Creature c, int spell) =>
-        SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell);
+    /// <summary>Everything a saving throw gains or loses because of which spell it is against, and who cast it.</summary>
+    public static int SpellSaveBonus(World w, Creature c, int spell, GameObject? versus = null) =>
+        SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell, versus);
+
+    /// <summary><see cref="RollSave"/> against a spell: its bonuses, and the immunity a spell can meet.</summary>
+    public static int RollSpellSave(World w, GameObject target, int save, int dc, int saveType, GameObject? versus, int spell)
+    {
+        if (target is not Creature c) return RollSave(w, target, save, dc, saveType, versus);
+        var resonance = Resonance(w, c, spell, versus);
+        if (resonance is { Immune: true })
+        {
+            Feedback(w, target, versus, $"{Name(w, target)} : 刻文共鸣 : *immune*");
+            return SaveImmune;
+        }
+        return RollSave(w, target, save, dc, saveType, versus, extra: SpellSaveBonus(w, c, spell, versus) + (resonance?.Penalty ?? 0));
+    }
 
     static readonly string[] SaveNames = { "", "Fortitude", "Reflex", "Will" };
     static readonly string[] SaveTypeNames =

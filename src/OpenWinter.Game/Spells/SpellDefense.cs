@@ -145,8 +145,7 @@ public static class SpellDefense
     /// </summary>
     public static int ReflexAdjustedDamage(World w, int damage, GameObject target, int dc, int saveType, GameObject? versus, int spell = -1)
     {
-        int result = CreatureRules.RollSave(w, target, NwRules.SaveReflex, dc, saveType, versus,
-            extra: target is Creature saver ? CreatureRules.SpellSaveBonus(w, saver, spell) : 0);
+        int result = CreatureRules.RollSpellSave(w, target, NwRules.SaveReflex, dc, saveType, versus, spell);
         if (result == CreatureRules.SaveImmune) return 0;
         bool saved = result == CreatureRules.SaveSucceeded;
         if (target is Creature c)
