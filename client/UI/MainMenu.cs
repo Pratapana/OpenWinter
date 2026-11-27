@@ -37,6 +37,10 @@ public partial class MainMenu : Control
     SaveEntry? _latest;
     Label _sceneCaption = null!;
 
+    const string ForkTitle = "OpenWinter Community Chinese Edition";
+    /// <summary>This fork's name and release tag. The engine version (multiplayer compatibility) stays NetworkVersion's.</summary>
+    static string VersionLine => $"{UiLanguage.T(ForkTitle)} · {OpenWinter.Content.ForkRelease.Current}";
+
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -63,7 +67,12 @@ public partial class MainMenu : Control
             MouseFilter = MouseFilterEnum.Ignore,
             AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.30f, AnchorBottom = 0.30f,
         };
-        if (title.Texture == null) title.AddChild(new Label { Text = "OpenWinter", AnchorRight = 1, AnchorBottom = 1, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, ThemeTypeVariation = "HeaderLarge" });
+        if (title.Texture == null)
+        {
+            var text = new Label { Text = UiLanguage.T(ForkTitle), AnchorRight = 1, AnchorBottom = 1, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, ThemeTypeVariation = "HeaderLarge" };
+            text.AddThemeFontSizeOverride("font_size", 44);
+            title.AddChild(text);
+        }
         AddChild(title);
         float _logoAspect = 1991f / 2489f;
         // 新游戏/选项等面板：水平居中，最宽 1480，两侧至少留 80
@@ -161,7 +170,7 @@ public partial class MainMenu : Control
         hints.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _menuColumn.AddChild(hints);
 
-        _sceneCaption = Ui.Text("", Ui.TextStyle.Caption, Palette.TextMuted);
+        _sceneCaption = Ui.Text(VersionLine, Ui.TextStyle.Caption, Palette.TextMuted);
         _sceneCaption.HorizontalAlignment = HorizontalAlignment.Center;
         _sceneCaption.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _menuColumn.AddChild(_sceneCaption);
@@ -247,8 +256,7 @@ public partial class MainMenu : Control
             if (!ok || !IsInstanceValid(this)) return;
             // 场景名与版本同一行，中间用 · 分隔
         string areaName = stage.AreaName.Length > 0 ? NwnText.Strip(stage.AreaName) : "";
-        string version = "OpenWinter · " + OpenWinter.Net.NetworkVersion.Current.Engine;
-        _sceneCaption.Text = areaName.Length > 0 ? $"{areaName} · {version}" : version;
+        _sceneCaption.Text = areaName.Length > 0 ? $"{areaName} · {VersionLine}" : VersionLine;
             // Cross-fade from smoke to the scene.
             var tw = CreateTween();
             tw.TweenMethod(Callable.From<float>(v => { _atmosphere.Smoke = v; _atmosphere.Refresh(); }), 1f, 0f, 1.6).SetEase(Tween.EaseType.InOut).SetTrans(Tween.TransitionType.Sine);
