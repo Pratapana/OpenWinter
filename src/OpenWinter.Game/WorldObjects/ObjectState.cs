@@ -79,6 +79,8 @@ public sealed partial class Creature
     public uint LastBlockingDoor = InvalidId;
     /// <summary>The placeable this creature is sitting on (ActionSit), or invalid.</summary>
     public uint SittingOn = InvalidId;
+    /// <summary>Where it stood when it sat down (not saved): standing up goes back there.</summary>
+    public System.Numerics.Vector3? SatFrom;
     /// <summary>The encounter that spawned this creature (GetIsEncounterCreature), or invalid.</summary>
     public uint SpawnedByEncounter = InvalidId;
     /// <summary>The last trap this creature detected (GetLastTrapDetected).</summary>

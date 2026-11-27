@@ -31,6 +31,9 @@
 | Effects: gravity particles follow the creature | 暗杀架势的黑烟（`psi_shadbody`）在角色移动或传送后被拉成横跨画面的长条：重力型点对点粒子留在出生处，又被角色身上的吸引点拉过去。现在标了 `inherit_local` 的这类粒子跟着发射器一起模拟（测试场景截图确认；原版画面未比对） |
 | Races: rows past 255 and source tags | 种族编号原本只存 1 个位元组（第 281 列会变成 25）；现在超过 255 时存 WORD。现代介面建角的种族卡片加来源标签与「原版／PRC8／ZH」筛选（`racialtypes.2da` 的 `ForkSource` 栏标 ZH；画面尚未实机确认） |
 | Effects: no white squares; animated chunk models | 没有贴图也没有模型的发射器原本画成白色方块（一百多个特效模型有这种发射器），现在不画；以带动画的小模型当粒子的特效（冰风暴的冰锥、流星雨的流星等）原本不显示，现在逐个生成并播放（不套用发射器的速度与重力；原版画面未对照） |
+| Riding: the rider has a body again | 骑乘／冲锋体型只有骨架，要借 `phenotype.2da` `DefaultPhenoType` 指定体型的身体部件；原本没有借，骑手整个看不见（只剩马、武器、头盔），也就点不到自己叫出下马选单 |
+| Wings and tails move with their own animations | 翅膀的蒙皮网格没有换算骨头编号，绑到角色身上同编号的骨头，待机时一片翻立、做动作时撕裂；现在跟着角色播放同名动画（没有同名的播 `pause1`），马（尾巴栏位）因此也会跑步 |
+| Seats: stand up where you sat down from | 起身原本固定往北 0.6 公尺（上游依原版量测），长凳北侧是桌子或墙时会卡住；现在回到坐下前的位置，没有纪录（读档后）才照旧 |
 
 已在游戏里实测：中文菜单、建角、职业说明、中文角色名与存档名；第 256 号职业的角色建角、存档、关闭程序后读档都正确。
 

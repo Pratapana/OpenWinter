@@ -37,6 +37,12 @@ public static partial class PartBasedBuilder
         var baseModel = content.Models.Get(prefix) ?? content.Models.Get($"p{(a.Gender == 1 ? 'f' : 'm')}{race}0");
         if (baseModel == null) return null;
         prefix = baseModel.Name.ToLowerInvariant();
+        // The mounted and jousting phenotypes are only skeletons: phenotype.2da DefaultPhenoType says whose parts
+        // they wear. Without this a mounted rider had no body, only what it held and wore on its head.
+        int borrowed = content.Resources.TwoDA("phenotype").GetInt(a.Phenotype, "DefaultPhenoType", 0);
+        string spare = $"p{(a.Gender == 1 ? 'f' : 'm')}{race}{borrowed}";
+        (ModelData? Model, string ResRef) PartOf(string name) =>
+            content.Models.Get($"{prefix}_{name}") is { } own ? (own, $"{prefix}_{name}") : (content.Models.Get($"{spare}_{name}"), $"{spare}_{name}");
 
         var tinter = content.Tinter;
         var model = PltTinter.ShallowCopy(baseModel);
@@ -63,8 +69,8 @@ public static partial class PartBasedBuilder
             var robes = content.Resources.TwoDA("parts_robe");
             foreach (var (part, _) in Parts)
                 if (robes.GetInt(robe, "HIDE" + part.ToUpperInvariant()) != 0) hidden.Add(part);
-            if (content.Models.Get($"{prefix}_robe{robe:000}") is { } robeModel)
-                AttachSkinned(model, robeModel, tinter, armorLayers, $"{prefix}_robe{robe:000}");
+            if (PartOf($"robe{robe:000}") is ({ } robeModel, var robeRef))
+                AttachSkinned(model, robeModel, tinter, armorLayers, robeRef);
         }
 
         for (int i = 0; i < Parts.Length; i++)
@@ -75,9 +81,8 @@ public static partial class PartBasedBuilder
             int body = i < a.BodyParts.Length ? a.BodyParts[i] : 1;
             int number = i == 0 || armor == null || i >= armor.ArmorParts.Length || armor.ArmorParts[i] == 0 ? body : armor.ArmorParts[i];
             if (number == 0) continue;
-            string resref = $"{prefix}_{part}{number:000}";
-            var partModel = content.Models.Get(resref);
-            if (partModel == null && number != 1 && content.Models.Get($"{prefix}_{part}001") is { } plain) (partModel, resref) = (plain, $"{prefix}_{part}001");
+            var (partModel, resref) = PartOf($"{part}{number:000}");
+            if (partModel == null && number != 1) (partModel, resref) = PartOf($"{part}001");
             if (partModel == null) continue;
             var layers = i == 0 ? Layers(creatureColors, null) : armorLayers;
             AttachRigid(model, partModel, bone, tinter, layers, resref, PartTexture(resref, tinter));
@@ -89,7 +94,13 @@ public static partial class PartBasedBuilder
             if (index <= 0) continue;
             var name = content.Resources.TwoDA(table).Get(index, "MODEL");
             if (content.Models.Get(name) is { } extra && model.FindPart(bone) >= 0)
-                AttachRigid(model, extra, bone, tinter, Layers(creatureColors, null), name);
+            {
+                // Wings and tails move with their own animations; frozen in the model's rest pose, the angel wings
+                // came apart (one stood edge-on until its idle animation turned it back).
+                if (AnimatedClips(extra, content) is { } clips)
+                    AttachAnimated(model, extra, bone, tinter, Layers(creatureColors, null), name, 1, table + "_", clips, "pause1");
+                else AttachRigid(model, extra, bone, tinter, Layers(creatureColors, null), name);
+            }
         }
 
         foreach (var item in a.Equipment)
@@ -106,8 +117,8 @@ public static partial class PartBasedBuilder
                     break;
                 case SlotCloak:
                     var cloakNumber = item.ModelParts.Length > 0 ? item.ModelParts[0] : 1;
-                    if (content.Models.Get($"{prefix}_cloak_{cloakNumber:000}") is { } cloak)
-                        AttachSkinned(model, cloak, tinter, Layers(creatureColors, item.Colors), $"{prefix}_cloak_{cloakNumber:000}");
+                    if (PartOf($"cloak_{cloakNumber:000}") is ({ } cloak, var cloakRef))
+                        AttachSkinned(model, cloak, tinter, Layers(creatureColors, item.Colors), cloakRef);
                     break;
             }
         }
@@ -301,7 +312,7 @@ public static partial class PartBasedBuilder
     }
 
     /// <summary>An animated item attached to a creature: its renamed nodes and its clips by name.</summary>
-    sealed record ItemRig(string Prefix, Dictionary<string, string> Nodes, Dictionary<string, ModelAnimation> Clips, float Scale);
+    sealed record ItemRig(string Prefix, Dictionary<string, string> Nodes, Dictionary<string, ModelAnimation> Clips, float Scale, string Fallback);
 
     /// <summary>
     /// Whether the item in a hand (<paramref name="slot"/> SlotRight or SlotLeft) animates itself while held, with a
@@ -317,7 +328,7 @@ public static partial class PartBasedBuilder
     /// <paramref name="prefix"/> (the hand and part: a dual-wielded pair of flails has the same node names twice).
     /// </summary>
     static void AttachAnimated(ModelData model, ModelData part, string bone, PltTinter tinter, byte[] layers, string fallbackTexture,
-        float scale, string prefix, Dictionary<string, ModelAnimation> clips)
+        float scale, string prefix, Dictionary<string, ModelAnimation> clips, string fallback = "default")
     {
         int hand = Bone(model, bone);
         var map = new int[part.Parts.Count];
@@ -337,7 +348,12 @@ public static partial class PartBasedBuilder
             map[i] = model.Parts.Count - 1;
             nodes[src.Name] = name;
         }
-        Rigs.GetOrCreateValue(model).Add(new ItemRig(prefix, nodes, clips, scale));
+        // A skinned mesh (the wings) names its bones by their number in the part model; give it their numbers here.
+        // Left as they were, it bound to whatever creature bones had those numbers and was torn apart by them.
+        for (int i = 0; i < part.Parts.Count; i++)
+            if (model.Parts[map[i]].Mesh is { IsSkinned: true } skinned)
+                skinned.BoneParts = skinned.BoneParts.Select(b => b >= 0 && b < map.Length ? map[b] : -1).ToArray();
+        Rigs.GetOrCreateValue(model).Add(new ItemRig(prefix, nodes, clips, scale, fallback));
     }
 
     /// <summary>
@@ -351,7 +367,7 @@ public static partial class PartBasedBuilder
         ModelAnimation? merged = null;
         foreach (var rig in rigs)
         {
-            if (!rig.Clips.TryGetValue(clip, out var source) && !rig.Clips.TryGetValue("default", out source)) continue;
+            if (!rig.Clips.TryGetValue(clip, out var source) && !rig.Clips.TryGetValue(rig.Fallback, out source)) continue;
             if (merged == null)
             {
                 merged = new ModelAnimation { Name = anim.Name, Length = anim.Length, Transition = anim.Transition, Root = anim.Root };

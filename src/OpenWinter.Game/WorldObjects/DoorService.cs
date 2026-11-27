@@ -424,6 +424,8 @@ public static class DoorService
     {
         if (chair.Area != c.Area) return false;
         if (chair.Sitter != c.Id && world.Get<Creature>(chair.Sitter) is { } other && other.SittingOn == chair.Id) return false;
+        // Sitting down again on the same seat keeps the first spot (the creature is on the seat by now).
+        if (c.SittingOn != chair.Id) c.SatFrom = c.Position;
         chair.Sitter = c.Id;
         c.SittingOn = chair.Id;
         c.MoveDirection = Vector3.Zero;
@@ -441,10 +443,15 @@ public static class DoorService
         var seat = world.Get<Placeable>(c.SittingOn);
         if (seat != null && seat.Sitter == c.Id) seat.Sitter = GameObject.InvalidId;
         c.SittingOn = GameObject.InvalidId;
-        // Standing up steps off the seat: the original puts the creature 0.6 m north of it.
+        // Standing up goes back to where the creature sat down from: that spot could be stood on. Upstream put it
+        // 0.6 m north of the seat, as measured on the original, which pushes it into the table or wall behind a bench;
+        // that remains the fallback when the spot is unknown (a loaded game) or was nowhere near the seat.
+        var from = c.SatFrom;
+        c.SatFrom = null;
         if (seat != null && Vector2.Distance(new(seat.Position.X, seat.Position.Y), new(c.Position.X, c.Position.Y)) < 0.01f)
         {
-            c.Position += new Vector3(0, 0.6f, 0);
+            if (from is { } spot && Vector3.Distance(spot, seat.Position) is > 0.05f and < 3f) c.Position = spot;
+            else c.Position += new Vector3(0, 0.6f, 0);
             world.MarkChanged(c);
         }
         world.Output?.PlayAnimation(c, 0, 1, 0); // back to ANIMATION_LOOPING_PAUSE
