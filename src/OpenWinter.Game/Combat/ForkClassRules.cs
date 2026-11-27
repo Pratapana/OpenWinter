@@ -74,4 +74,49 @@ public static class ForkClassRules
     }
 
     public static bool Pnp(World w) => w.System<SkillSystem>().PnpRules;
+
+    // ------------------------------------------------------------------ Exotic Weapon Master
+    // The stunts are feats a module adds (fixed numbers below). fork_exotic.2da says which base items are exotic weapons:
+    // BaseItem, Light (1 = a light weapon), Double (1 = double weapon), Reach (1 = a long weapon).
+
+    public const int FeatCloseQuarters = 27013, FeatDoubleWeaponDefense = 27014, FeatFlurryOfStrikes = 27017,
+        FeatStunningBlow = 27020, FeatTwinExotic = 27022, FeatUncannyBlow = 27024;
+
+    static int ExoticRow(World w, Item? item)
+    {
+        if (item == null) return -1;
+        var t = w.Resources.TwoDA("fork_exotic");
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.GetInt(i, "BaseItem", -1) == item.BaseItem) return i;
+        return -1;
+    }
+
+    public static bool IsExotic(World w, Item? item) => ExoticRow(w, item) >= 0;
+
+    static bool Flag(World w, Item? item, string column) => ExoticRow(w, item) is int i and >= 0 && w.Resources.TwoDA("fork_exotic").GetInt(i, column, 0) == 1;
+
+    static bool Owns(World w, Creature c, int feat) => CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
+
+    /// <summary>Twin Exotic Weapon Fighting: the same light exotic weapon in each hand.</summary>
+    public static bool TwinExotic(World w, Creature c, Item? main, Item? off) =>
+        main != null && off != null && main.BaseItem == off.BaseItem && Flag(w, main, "Light") && Owns(w, c, FeatTwinExotic);
+
+    /// <summary>Flurry of Strikes: a double exotic weapon (or a long one, the spiked chain) opens the flurry mode.</summary>
+    public static bool StrikesFlurry(World w, Creature c, Item? main) =>
+        main != null && (Flag(w, main, "Double") || Flag(w, main, "Reach")) && Owns(w, c, FeatFlurryOfStrikes);
+
+    /// <summary>Uncanny Blow: a one-handed exotic melee weapon with the other hand empty is swung in both hands, for double the Strength bonus.</summary>
+    public static bool UncannyBlow(World w, Creature c, Item? main, Item? off) =>
+        main != null && off == null && IsExotic(w, main) && !Flag(w, main, "Double") && Owns(w, c, FeatUncannyBlow);
+
+    /// <summary>Double Weapon Defense: +1 shield bonus to AC while a double exotic weapon is in hand.</summary>
+    public static int DoubleWeaponDefense(World w, Creature c)
+    {
+        if (!c.Equipment.TryGetValue(EquipSlot.RightHand, out var main) || !Flag(w, main, "Double") || !Owns(w, c, FeatDoubleWeaponDefense)) return 0;
+        return 1;
+    }
+
+    /// <summary>Close-Quarters Combat: shooting an exotic ranged weapon provokes no attack of opportunity.</summary>
+    public static bool NoShotProvocation(World w, Creature shooter, Item? weapon) =>
+        weapon != null && IsExotic(w, weapon) && Owns(w, shooter, FeatCloseQuarters);
 }

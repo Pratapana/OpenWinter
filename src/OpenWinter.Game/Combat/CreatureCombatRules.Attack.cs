@@ -157,7 +157,10 @@ public sealed partial class CreatureCombatRules
         int m = a.OffHand ? RI("OFFHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -10) : RI("ONHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -6);
         if (light) m += RI("LIGHT_OFFHAND_WEAPON_BONUS", 2);
         if (Has(c, CombatK.FeatTwoWeaponFighting)) m += RI("TWO_WEAPON_FIGHTING_BONUS", 2);
+        bool twin = ForkClassRules.TwinExotic(_w, c, main, off);
+        if (twin && !Has(c, CombatK.FeatTwoWeaponFighting)) m += RI("TWO_WEAPON_FIGHTING_BONUS", 2);   // counts as having Two-Weapon Fighting
         if (a.OffHand && Has(c, CombatK.FeatAmbidexterity)) m += RI("AMBIDEXTERITY_BONUS", 4);
+        if (twin && Has(c, CombatK.FeatTwoWeaponFighting)) m = Math.Max(m, -1);                           // already has it: both hands at -1
         return m;
     }
 

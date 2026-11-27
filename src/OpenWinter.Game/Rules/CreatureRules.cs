@@ -675,6 +675,7 @@ public static partial class CreatureRules
         var armour = c.Equipment.GetValueOrDefault(EquipSlot.Chest);
         p.Armour = armour != null ? ArmourItemAC(w, armour) : 0;
         p.Shield = ShieldBaseAC(w, c);
+        if (p.Shield == 0) p.Shield = Combat.ForkClassRules.DoubleWeaponDefense(w, c);
 
         int dex = Modifier(AbilityScore(w, c, NwRules.AbilityDex, helpless: helplessDex));
         if (armour != null)

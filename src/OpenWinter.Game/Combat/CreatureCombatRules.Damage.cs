@@ -212,6 +212,7 @@ public sealed partial class CreatureCombatRules
         }
         if (str <= 0) return str;
         if (a.OffHand) return str / 2;
+        if (!s.Unarmed && !s.Creature && a.Weapon != null && Weapons(c) is var (_, offHand, _) && ForkClassRules.UncannyBlow(_w, c, a.Weapon, offHand)) return str * 2;
         if (!s.Unarmed && !s.Creature && !s.IsDouble && (s.Wield == CombatK.WieldTwoHanded || s.Size > c.Size)) return str * 3 / 2;
         return str;
     }

@@ -183,7 +183,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
     bool InMode(Creature c, int mode) => c.ActionModes.Contains(mode);
 
     public bool FlurryActive(Creature c, Item? main) =>
-        InMode(c, CombatK.ModeFlurry) && Has(c, CombatK.FeatFlurryOfBlows) && MonkProgression(c, main);
+        InMode(c, CombatK.ModeFlurry)
+        && ((Has(c, CombatK.FeatFlurryOfBlows) && MonkProgression(c, main)) || ForkClassRules.StrikesFlurry(_w, c, main));
 
     public bool RapidShotActive(Creature c, Item? main) =>
         InMode(c, CombatK.ModeRapidShot) && Has(c, CombatK.FeatRapidShot) && main != null && Stats(main).Ranged && !Stats(main).IsCrossbow;
