@@ -190,6 +190,15 @@ static class AreaFunctions
         return null;
     }
 
+    /// <summary>ExploreAreaForPlayer for engine code: the whole map of an area becomes known to a player.</summary>
+    internal static void RevealArea(World world, Area a, Creature pc)
+    {
+        var explored = AreaSettings.Of(world, a).Explored;
+        if (!explored.TryGetValue(pc.Id, out var tiles)) explored[pc.Id] = tiles = new bool[Math.Max(0, a.Width * a.Height)];
+        Array.Fill(tiles, true);
+        world.Output?.Notify("map-explored", a, new MapExploredNotice(a.Id, true), pc);
+    }
+
     [NwFunc("SetTileExplored")]
     static object? SetTileExplored(Call c)
     {

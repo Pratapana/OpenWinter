@@ -88,6 +88,8 @@ public static class Examine
                 // The portrait to show, or the shadowy default when it is missing from the game data.
                 portrait = Portraits.Display(w, c);
                 subtitle = CreatureSubtitle(w, c);
+                if (viewer != null && w.System<Skills.SkillSystem>().KnowledgeNotes(viewer, c) is { Length: > 0 } known)
+                    description = description.Length > 0 ? known + "\n\n" + description : known;
                 break;
             default:
                 if (description.Length == 0 && o is Placeable p) description = p.Template.GetLocString("Description").Resolve(talk);

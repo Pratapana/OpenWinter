@@ -166,7 +166,7 @@ public static class QuickbarRequests
                 1 when !e.UnsupportedItemOptions && character.QuickbarItems.GetValueOrDefault(i) is { } item
                     => new QuickbarSlot { Kind = "item", Item = item.Id, Paired = e.Paired, Prop = e.Property, Name = item.Name.Resolve(world.Resources.Talk) },
                 2 when e.Parameter >= 0 => new QuickbarSlot { Kind = "spell", Id = e.Parameter, Class = e.Class, Meta = e.Meta },
-                3 => Skill(e.Parameter),
+                3 => Skill(world, e.Parameter),
                 // Packed feat/sub-radial parameters have not been measured yet.
                 4 when e.Parameter is >= 0 and <= ushort.MaxValue => new QuickbarSlot { Kind = "feat", Id = e.Parameter },
                 6 => new QuickbarSlot { Kind = "command", Arg = "talk" },
@@ -208,7 +208,8 @@ public static class QuickbarRequests
         }
     }
 
-    static QuickbarSlot? Skill(int skill) => skill switch
+    static QuickbarSlot? Skill(World world, int skill) => world.System<SkillSystem>().AddedActiveSkills().Any(s => s.Skill == skill)
+        ? new() { Kind = "skill", Id = skill } : skill switch
     {
         SkillIds.Parry => new() { Kind = "mode", Id = AbilityRequests.ModeParry },
         SkillIds.Hide or SkillIds.MoveSilently => new() { Kind = "mode", Id = AbilityRequests.ModeStealth },

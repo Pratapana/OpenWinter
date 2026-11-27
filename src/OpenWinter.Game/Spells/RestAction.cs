@@ -118,6 +118,7 @@ public sealed class RestAction : GameAction
             return;
         }
         CreatureRules.Rest(world, c);
+        world.System<Skills.SkillSystem>().PayWage(c);
         // Native restspellrules: the PC's queued successor runs before the module's
         // FINISHED event, and the creature OnRested hook does not fire for PCs.
         uint finishedId = c.Id;

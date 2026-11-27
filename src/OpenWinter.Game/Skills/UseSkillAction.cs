@@ -194,7 +194,7 @@ public sealed partial class UseSkillAction : ApproachAction
             SkillIds.Hide or SkillIds.MoveSilently => skills.SetActionMode(c, SkillIds.ModeStealth, !c.StealthMode),
             SkillIds.Search or SkillIds.Spot or SkillIds.Listen => skills.SetActionMode(c, SkillIds.ModeDetect, !c.DetectMode),
             SkillIds.Lore => target is Item i && skills.TryIdentify(c, i),
-            _ => false,
+            _ => skills.UseAdded(c, Skill, target),
         };
         ev?.Add("ACTION_RESULT", ok).After();
         return ok ? ActionStatus.Done : ActionStatus.Failed;

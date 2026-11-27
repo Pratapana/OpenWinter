@@ -147,7 +147,12 @@ public sealed partial class EffectSystem
         string script = e.Ints[0] >= 0 && e.Ints[0] < table.RowCount ? table.Get(e.Ints[0], "Script_2") : "";
         bool damage = NwRules.AbilityFromLabel(e.Ints[0] >= 0 && e.Ints[0] < table.RowCount ? table.Get(e.Ints[0], "Default_2") : "") >= 0 && e.Ints[2] > 0;
         if (!damage && script.Length == 0) return;
-        if (CreatureRules.RollSave(_world, c, NwRules.SaveFort, e.Ints[3], NwRules.SaveTypePoison, _world.Get(e.Creator), Dice) != CreatureRules.SaveFailed) return;
+        // Autohypnosis may stand in for this save (never for the initial one).
+        if (!CreatureRules.IsImmune(_world, c, NwRules.ImmunityPoison, _world.Get(e.Creator)) && _world.System<Skills.SkillSystem>().ToleratePoison(c, e.Ints[3]) is bool tolerated)
+        {
+            if (tolerated) return;
+        }
+        else if (CreatureRules.RollSave(_world, c, NwRules.SaveFort, e.Ints[3], NwRules.SaveTypePoison, _world.Get(e.Creator), Dice) != CreatureRules.SaveFailed) return;
         if (damage) Land(new List<Effect> { PoisonDamage(k, e, e.Ints[1], e.Ints[2]) }, target, k.Permanent, 0, hidden: false);
         PoisonScript(script, c);
     }

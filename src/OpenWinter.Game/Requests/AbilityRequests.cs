@@ -67,6 +67,15 @@ public static class AbilityRequests
         [SkillIds.Lore] = (TargetItem, false),
     };
 
+    /// <summary><see cref="ActiveSkills"/> plus the usable skills the module adds (tabletop rules only).</summary>
+    static Dictionary<int, (int Targets, bool Hostile)> ActiveSkillsOf(World w)
+    {
+        var all = new Dictionary<int, (int Targets, bool Hostile)>(ActiveSkills);
+        foreach (var (skill, self, _) in w.System<SkillSystem>().AddedActiveSkills())
+            all[skill] = (self ? TargetSelf : TargetCreature, false);
+        return all;
+    }
+
     static readonly int[] TrapSubSkills = { 0, SkillIds.SubSkillExamineTrap, SkillIds.SubSkillFlagTrap, SkillIds.SubSkillRecoverTrap };
 
     // ------------------------------------------------------------------ requests
@@ -143,7 +152,7 @@ public static class AbilityRequests
         // Hide/Move Silently and Search/Spot/Listen are the stealth and detect toggles.
         if (skill is SkillIds.Hide or SkillIds.MoveSilently) { SetMode(w, pc, ModeStealth, !pc.StealthMode); return; }
         if (skill is SkillIds.Search or SkillIds.Spot or SkillIds.Listen) { SetMode(w, pc, ModeDetect, !pc.DetectMode); return; }
-        if (!ActiveSkills.TryGetValue(skill, out var info) || !CreatureRules.HasSkill(w, pc, skill)) return;
+        if (!ActiveSkillsOf(w).TryGetValue(skill, out var info) || !CreatureRules.HasSkill(w, pc, skill)) return;
         int sub = r.Int("sub", 0);
         if (skill == SkillIds.DisableTrap ? !TrapSubSkills.Contains(sub) : sub != 0) return;
         var item = r.Obj<Item>("item");
@@ -412,7 +421,7 @@ public static class AbilityRequests
     {
         var skills = w.Resources.TwoDA("skills");
         var list = new List<object>();
-        foreach (var (skill, info) in ActiveSkills.OrderBy(kv => kv.Key))
+        foreach (var (skill, info) in ActiveSkillsOf(w).OrderBy(kv => kv.Key))
         {
             if (skill >= skills.RowCount || !CreatureRules.HasSkill(w, c, skill)) continue;
             list.Add(new
