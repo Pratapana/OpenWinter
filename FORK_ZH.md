@@ -34,6 +34,7 @@
 | Riding: the rider has a body again | 骑乘／冲锋体型只有骨架，要借 `phenotype.2da` `DefaultPhenoType` 指定体型的身体部件；原本没有借，骑手整个看不见（只剩马、武器、头盔），也就点不到自己叫出下马选单 |
 | Wings and tails move with their own animations | 翅膀的蒙皮网格没有换算骨头编号，绑到角色身上同编号的骨头，待机时一片翻立、做动作时撕裂；现在跟着角色播放同名动画（没有同名的播 `pause1`），马（尾巴栏位）因此也会跑步 |
 | Seats: stand up where you sat down from | 起身原本固定往北 0.6 公尺（上游依原版量测），长凳北侧是桌子或墙时会卡住；现在回到坐下前的位置，没有纪录（读档后）才照旧 |
+| Skins and tints leave particles alone | 石肤、树肤、石化等换贴图（与发光上色）的效果原本连生物身上的粒子系统一起换材质，土元素的火焰与烟变成巨大的石头色／黑色平板；现在只作用在模型表面 |
 
 已在游戏里实测：中文菜单、建角、职业说明、中文角色名与存档名；第 256 号职业的角色建角、存档、关闭程序后读档都正确。
 

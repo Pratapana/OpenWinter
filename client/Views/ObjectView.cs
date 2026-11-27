@@ -220,13 +220,17 @@ public partial class ObjectView : Node3D
                     // to the visible mesh. They still follow its effect opacity.
                     if (g is MeshInstance3D twin && (twin.Layers == Rendering.Hilite.MaskLayer || twin.Layers == Rendering.Hilite.DepthLayer))
                         continue;
+                    // A skin or tint is for the model's surfaces. Put on a particle system or an emitter's ribbon
+                    // it replaces the shader that shapes them: an earth elemental's flames became huge stone sheets
+                    // under Stoneskin. They keep their own material and only follow the opacity.
+                    bool surface = g is MeshInstance3D && g.GetParent() is not Rendering.Emitters.AuroraEmitter;
                     // Fully invisible models cast no shadow either.
                     if (alpha <= 0.01f && !g.HasMeta("openwinter_shadow")) { g.SetMeta("openwinter_shadow", (int)g.CastShadow); g.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; }
                     else if (alpha > 0.01f && g.HasMeta("openwinter_shadow")) { g.CastShadow = (GeometryInstance3D.ShadowCastingSetting)(int)g.GetMeta("openwinter_shadow"); g.RemoveMeta("openwinter_shadow"); }
                     // Only what an effect set is replaced or cleared (highlights and placeholders own theirs).
-                    if (_lookOverlay != null) { g.MaterialOverlay = _lookOverlay; g.SetMeta("openwinter_look_overlay", true); }
+                    if (_lookOverlay != null && surface) { g.MaterialOverlay = _lookOverlay; g.SetMeta("openwinter_look_overlay", true); }
                     else if (g.HasMeta("openwinter_look_overlay")) { g.MaterialOverlay = null; g.RemoveMeta("openwinter_look_overlay"); }
-                    if (_lookSkin != null) { g.MaterialOverride = _lookSkin; g.SetMeta("openwinter_look_skin", true); }
+                    if (_lookSkin != null && surface) { g.MaterialOverride = _lookSkin; g.SetMeta("openwinter_look_skin", true); }
                     else if (g.HasMeta("openwinter_look_skin")) { g.MaterialOverride = null; g.RemoveMeta("openwinter_look_skin"); }
                 }
                 Walk(child);
