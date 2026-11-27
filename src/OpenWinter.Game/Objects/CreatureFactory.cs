@@ -36,6 +36,7 @@ public sealed class CreatureFactory
             Gender = (byte)s.GetInt("Gender"),
             Phenotype = (byte)s.GetInt("Phenotype"),
             Race = (ushort)s.GetInt("Race"),
+            KinOf = race => Nwnx.Plugins.RulesModifiers.ParentRace(_world, race),
             Portrait = s.GetString("Portrait"),
             PortraitId = (int)s.GetInt("PortraitId"),
             Conversation = s.GetString("Conversation"),

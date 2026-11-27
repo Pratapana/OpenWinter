@@ -113,10 +113,9 @@ public sealed partial class CreatureCombatRules
             b += RI("POINT_BLANK_SHOT_ATTACK_BONUS", 1);
         if (a.Target is Creature t)
         {
-            int race = t.Race;
-            if ((race == CombatK.RaceOrc && Has(c, CombatK.FeatBattleTrainingOrcs))
-                || (race == CombatK.RaceGoblinoid && Has(c, CombatK.FeatBattleTrainingGoblins))
-                || (race == CombatK.RaceReptilian && Has(c, CombatK.FeatBattleTrainingReptilians)))
+            if ((t.IsRace(CombatK.RaceOrc) && Has(c, CombatK.FeatBattleTrainingOrcs))
+                || (t.IsRace(CombatK.RaceGoblinoid) && Has(c, CombatK.FeatBattleTrainingGoblins))
+                || (t.IsRace(CombatK.RaceReptilian) && Has(c, CombatK.FeatBattleTrainingReptilians)))
                 b += RI("OFFENSIVE_TRAINING_MODIFIER", 1);
             if (Has(c, CombatK.FeatEpicBaneOfEnemies) && FavoredEnemy(c, t)) b += RI("EPIC_BANE_OF_ENEMIES_ATTACK_BONUS", 2);
         }

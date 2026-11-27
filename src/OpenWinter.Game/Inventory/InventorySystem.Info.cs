@@ -170,7 +170,7 @@ public sealed partial class InventorySystem
         return type switch
         {
             63 => c.Classes.Any(cl => limits.Contains(cl.Class)),
-            64 => limits.Contains(c.Race),
+            64 => limits.Any(c.IsRace),
             _ => true,
         };
     }

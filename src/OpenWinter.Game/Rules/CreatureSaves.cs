@@ -92,6 +92,16 @@ public static partial class CreatureRules
         return false;
     }
 
+    const int FeatHardinessIllusions = 241;
+
+    /// <summary>
+    /// Save bonus that depends on the spell's school: Hardiness vs. Illusions (gnomes) against illusion spells.
+    /// A fork addition: neither upstream's save rules nor the spell scripts looked at this feat.
+    /// </summary>
+    public static int SchoolSaveBonus(World w, Creature c, int spell) =>
+        spell >= 0 && HasFeat(w, c, FeatHardinessIllusions, ignoreUses: true) && w.Resources.TwoDA("spells").Get(spell, "School") == "I"
+            ? Ruleset.Int(w, "HARDINESS_SAVE_BONUS", 2) : 0;
+
     static readonly string[] SaveNames = { "", "Fortitude", "Reflex", "Will" };
     static readonly string[] SaveTypeNames =
     {
@@ -104,7 +114,7 @@ public static partial class CreatureRules
     /// else d20 + save vs DC with natural 1 failing and natural 20 succeeding. Players involved
     /// get the roll in their combat log.
     /// </summary>
-    public static int RollSave(World w, GameObject target, int save, int dc, int saveType = NwRules.SaveTypeAll, GameObject? versus = null, Func<int, int>? random = null)
+    public static int RollSave(World w, GameObject target, int save, int dc, int saveType = NwRules.SaveTypeAll, GameObject? versus = null, Func<int, int>? random = null, int extra = 0)
     {
         if (save < 1 || save > 3) return SaveFailed;
         string label = SaveNames[save] + " Save" + (saveType > 0 && saveType < SaveTypeNames.Length ? " vs. " + SaveTypeNames[saveType] : "");
@@ -114,7 +124,7 @@ public static partial class CreatureRules
             return SaveImmune;
         }
         dc = Math.Clamp(dc, 1, 255);
-        int bonus = SavingThrow(w, target, save, saveType, versus);
+        int bonus = SavingThrow(w, target, save, saveType, versus) + extra;
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll == 20 || (roll != 1 && roll + bonus >= dc);
         Feedback(w, target, versus, $"{Name(w, target)} : {label} : *{(ok ? "success" : "failure")}* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");

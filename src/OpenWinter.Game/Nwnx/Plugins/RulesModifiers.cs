@@ -236,9 +236,13 @@ public static class RulesModifiers
         map[RaceKey(m)] = m;
     }
 
-    /// <summary>The race's parent (its RACE modifier), or the race itself.</summary>
+    /// <summary>
+    /// The race's parent (its NWNX RACE modifier; else racialtypes.2da ForkRaceKin, which names the stock race an added
+    /// subrace descends from), or the race itself.
+    /// </summary>
     public static int ParentRace(World w, int race) =>
-        Of(w) is { } d && d.Races.TryGetValue(race, out var map) && map.TryGetValue("14", out var m) ? m.Get(1, race) : race;
+        Of(w) is { } d && d.Races.TryGetValue(race, out var map) && map.TryGetValue("14", out var m) ? m.Get(1, race)
+        : w.Resources.TwoDA("racialtypes").GetInt(race, "ForkRaceKin", race);
 
     [NwnxFunc("Race", "GetParentRace")]
     static void GetParentRace(NwnxCall n) => n.Push(ParentRace(n.World, n.PopInt()));

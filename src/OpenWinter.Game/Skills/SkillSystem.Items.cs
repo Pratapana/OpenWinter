@@ -179,7 +179,7 @@ public sealed partial class SkillSystem
                     break;
                 case SkillIds.IpUseLimitationRacialType:
                     needRace = true;
-                    raceOk |= c.Race == p.SubType;
+                    raceOk |= c.IsRace(p.SubType);
                     break;
                 case SkillIds.IpUseLimitationAlignmentGroup:
                     needAlign = true;
