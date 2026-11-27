@@ -42,6 +42,7 @@ public partial class CreatureView
 
     protected override void UpdatePosition(float delta)
     {
+        if (StepJumpArc(delta)) return;
         if (_bump.Active)
         {
             Position = Rendering.Convert.V(_bump.Step(delta));

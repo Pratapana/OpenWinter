@@ -106,7 +106,9 @@ public partial class OrbitCamera : Camera3D
         Glide((float)delta);
         if (Target == null || !IsInstanceValid(Target)) { Rendering.Keyhole.Update(this, default, default, false); return; }
         Follow((float)delta);
-        var focus = Target.GlobalPosition + Vector3.Up * HeightOffset;
+        // A jump arc's height is left out, or the camera would rise with it and the arc could not be seen.
+        float lift = Target is Views.ObjectView view ? view.CameraLift : 0;
+        var focus = Target.GlobalPosition + Vector3.Up * (HeightOffset - lift);
         var wanted = focus + Offset();
         // Keyholing turns camera collision off, as the original's graphics.keyholing.disables-camera-collisions
         // (on by default) does: the camera passes into walls and the keyhole shows the player.

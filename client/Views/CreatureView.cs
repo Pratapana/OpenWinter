@@ -196,6 +196,7 @@ public partial class CreatureView : ObjectView
     public override void ApplyUpdate(UpdateMessage u)
     {
         ReconcileBump(u);
+        _arc.Reconcile(u.Position, (u.Flags & ObjectFlags.Dead) != 0);
         base.ApplyUpdate(u);
         _surface = u.Surface;
         _footstepType = u.FootstepType;

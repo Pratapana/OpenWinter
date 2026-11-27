@@ -285,6 +285,8 @@ public partial class ClientSession : Node3D
                 }
                 if (notice.Kind == "creature-bump" && Objects.GetValueOrDefault(notice.Subject) is CreatureView bumped)
                     bumped.Bump(notice.Json, id => Objects.GetValueOrDefault(id));
+                if (notice.Kind == "jump-arc" && Objects.GetValueOrDefault(notice.Subject) is CreatureView jumper)
+                    jumper.JumpArc(notice.Json);
                 if (notice.Kind is "item-acquired" or "item-placed" && Content != null)
                 {
                     using var data = System.Text.Json.JsonDocument.Parse(notice.Json);
