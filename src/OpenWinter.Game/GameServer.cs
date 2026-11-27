@@ -1148,7 +1148,7 @@ public sealed partial class GameServer : IWorldOutput
                 {
                     Type = c.AppearanceType, Gender = c.Gender, Phenotype = c.Phenotype, BodyParts = c.BodyParts, Colors = c.Colors,
                     Tail = c.Tail, Wings = c.Wings,
-                    Equipment = c.Equipment.Select(kv => ItemFactory.Visual(kv.Key, kv.Value)).ToList(),
+                    Equipment = c.Equipment.Select(kv => ItemFactory.Visual(kv.Key, kv.Value, Rules.CreatureRules.TorchLightScale(World, c))).ToList(),
                 };
                 msg.WalkSpeed = c.WalkRate;
                 msg.RunSpeed = c.RunRate;

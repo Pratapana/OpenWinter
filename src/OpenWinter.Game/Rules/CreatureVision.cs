@@ -67,6 +67,10 @@ public static partial class CreatureRules
         return feet > 0 && !Tabletop(world) ? int.MaxValue : feet;
     }
 
+    /// <summary>How many times as far a light the creature carries reaches: the race's ForkTorchLight (2 for a fire hobgoblin), 1 otherwise and under classic rules.</summary>
+    public static int TorchLightScale(World world, Creature c) =>
+        Tabletop(world) ? Math.Max(1, world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkTorchLight", 1)) : 1;
+
     /// <summary>Whether the observer sees a creature this far away (meters) without any light: low-light sight always, darkvision within its range.</summary>
     public static bool SeesInTheDark(World world, Creature observer, float meters) => NightSightOf(world, observer) switch
     {
