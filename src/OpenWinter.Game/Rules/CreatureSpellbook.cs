@@ -43,6 +43,25 @@ public static partial class CreatureRules
         return int.TryParse(v, out int lvl) ? lvl : -1;
     }
 
+    /// <summary>
+    /// Levels a class adds to spell progression. ArcCastProg / DivCastProg ("0"/"1" per class level, one char each)
+    /// handle progressions the two-number columns cannot: no gain at level 1, even levels only, irregular levels.
+    /// When the string is empty the classic ArcSpellLvlMod / DivSpellLvlMod arithmetic applies.
+    /// </summary>
+    static int CastLevels(World w, int cls, int level, bool arcane)
+    {
+        var classes = w.Resources.TwoDA("classes");
+        var prog = classes.Get(cls, arcane ? "ArcCastProg" : "DivCastProg");
+        if (prog.Length > 0)
+        {
+            int n = 0;
+            for (int i = 0; i < level && i < prog.Length; i++) if (prog[i] == '1') n++;
+            return n;
+        }
+        int mod = classes.GetInt(cls, arcane ? "ArcSpellLvlMod" : "DivSpellLvlMod");
+        return mod > 0 ? (level + mod - 1) / mod : 0;
+    }
+
     /// <summary>Caster level of a class for spell progression: class level plus prestige class levels that advance it.</summary>
     public static int CasterLevel(World w, Creature c, int cls)
     {
@@ -53,11 +72,7 @@ public static partial class CreatureRules
         // Prestige classes add to the first spellcasting class of the matching kind.
         var first = c.Classes.FirstOrDefault(x => IsSpellCaster(w, x.Class) && (classes.GetInt(x.Class, "Arcane") != 0) == arcane);
         if (first == null || first.Class != cls) return lvl;
-        foreach (var other in c.Classes)
-        {
-            int mod = classes.GetInt(other.Class, arcane ? "ArcSpellLvlMod" : "DivSpellLvlMod");
-            if (mod > 0) lvl += (other.Level + mod - 1) / mod;
-        }
+        foreach (var other in c.Classes) lvl += CastLevels(w, other.Class, other.Level, arcane);
         return lvl;
     }
 
@@ -74,10 +89,7 @@ public static partial class CreatureRules
         if (first == null || first.Class != cls) return 0;
         int lvl = 0;
         foreach (var other in c.Classes.Where(x => x.Class >= FirstNewClassRow))
-        {
-            int mod = classes.GetInt(other.Class, arcane ? "ArcSpellLvlMod" : "DivSpellLvlMod");
-            if (mod > 0) lvl += (other.Level + mod - 1) / mod;
-        }
+            lvl += CastLevels(w, other.Class, other.Level, arcane);
         return lvl;
     }
 
