@@ -108,7 +108,7 @@ public partial class MainMenu : Control
         // Right column, bottom: the menu list, pinned to the bottom-right corner.
         _menuColumn = new VBoxContainer
         {
-            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.60f, AnchorBottom = 0.60f,
+            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.55f, AnchorBottom = 0.55f,
             // 屏幕中间、Logo 下方
             OffsetLeft = -300, OffsetRight = 300, OffsetTop = 0, OffsetBottom = 430,
             Alignment = BoxContainer.AlignmentMode.Begin,
@@ -171,9 +171,10 @@ public partial class MainMenu : Control
         _menuColumn.AddChild(hints);
 
         _sceneCaption = Ui.Text(VersionLine, Ui.TextStyle.Caption, Palette.TextMuted);
-        _sceneCaption.HorizontalAlignment = HorizontalAlignment.Center;
-        _sceneCaption.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _menuColumn.AddChild(_sceneCaption);
+        // Bottom-left corner, not under the menu: with a logo and a Continue entry the column reaches the screen's edge.
+        _sceneCaption.AnchorTop = _sceneCaption.AnchorBottom = 1;
+        _sceneCaption.OffsetLeft = 18; _sceneCaption.OffsetTop = -30; _sceneCaption.OffsetBottom = -10;
+        AddChild(_sceneCaption);
 
 
 
