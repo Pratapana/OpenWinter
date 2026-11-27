@@ -216,3 +216,37 @@ public partial class LightningBolt : MeshInstance3D
         _mesh.SurfaceEnd();
     }
 }
+
+/// <summary>
+/// A chunk emitter whose chunk is an animated model (Ice Storm's falling shards, Meteor Swarm's meteors): each
+/// particle is the whole model, playing its animation where it was born.
+/// </summary>
+// ponytail: the instances stay where they are born (the emitter's velocity and mass are not applied to them), and
+// each is a full model; pool them or move them if some effect needs it.
+public partial class ModelChunks : Node3D
+{
+    const int MaxLive = 40;
+    readonly EmitterData _e;
+    readonly Func<(Node3D Node, float Seconds)> _make;
+    readonly Random _rng = new();
+    float _owed;
+    bool _emitting = true;
+
+    public ModelChunks(EmitterData e, Func<(Node3D Node, float Seconds)> make) { _e = e; _make = make; }
+
+    public void SetEmitting(bool on) => _emitting = on;
+
+    public override void _Process(double delta)
+    {
+        if (!_emitting || _e.BirthRate <= 0) return;
+        _owed += _e.BirthRate * (float)delta;
+        for (; _owed >= 1; _owed--)
+        {
+            if (GetChildCount() >= MaxLive) { _owed = 0; return; }
+            var (node, seconds) = _make();
+            node.Position = new Vector3(((float)_rng.NextDouble() * 2 - 1) * _e.XSize / 200f, ((float)_rng.NextDouble() * 2 - 1) * _e.YSize / 200f, 0);
+            AddChild(node);
+            GetTree().CreateTimer(seconds, processAlways: false).Timeout += () => { if (IsInstanceValid(node)) node.QueueFree(); };
+        }
+    }
+}

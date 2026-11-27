@@ -39,6 +39,8 @@ public sealed class EmitterOptions
     public bool BurstUnkeyed;
     /// <summary>Debris meshes for chunk emitters (resolved by the caller from the chunk model).</summary>
     public Func<string, (Mesh Mesh, Material? Material)?>? Chunk;
+    /// <summary>Chunk models that are animations of their own: a maker of one instance and how long it lasts.</summary>
+    public Func<string, Func<(Node3D Node, float Seconds)>?>? ChunkModel;
 }
 
 /// <summary>
@@ -68,6 +70,7 @@ public partial class AuroraEmitter : Node3D
     ShaderMaterial? _process;
     LinkedRibbon? _ribbon;
     LightningBolt? _bolt;
+    ModelChunks? _models;
     bool _dirty, _explosion, _local, _manualTrail;
     bool _trailHasPrevious;
     Transform3D _trailPrevious;
@@ -100,6 +103,12 @@ public partial class AuroraEmitter : Node3D
             node.AddChild(node._ribbon);
             return node;
         }
+        if (e.Chunk.Length > 0 && e.Is("Fountain") && options.ChunkModel?.Invoke(e.Chunk) is { } make)
+        {
+            node._models = new ModelChunks(node.Data, make) { Name = "Models" };
+            node.AddChild(node._models);
+            return node;
+        }
         var p = node.BuildParticles(textures);
         if (p == null) return null;
         node._particles = p;
@@ -123,6 +132,9 @@ public partial class AuroraEmitter : Node3D
 
         string render = e.Render;
         bool chunk = e.Chunk.Length > 0 && Options.Chunk?.Invoke(e.Chunk) != null;
+        // An emitter with neither a texture nor a chunk to draw shows nothing (wind markers and the like); drawn
+        // as a quad it was a plain white square.
+        if (!chunk && (e.Texture.Length == 0 || e.Texture.Equals("null", StringComparison.OrdinalIgnoreCase))) return null;
         int processMode = chunk ? EmitterShaders.ProcessTumble
             : Is(render, "Billboard_to_Local_Z") ? EmitterShaders.ProcessLocalPlane
             : Is(render, "Aligned_to_Particle_Dir") ? EmitterShaders.ProcessAlignedPlane
@@ -440,6 +452,7 @@ public partial class AuroraEmitter : Node3D
         _emissionEnabled = on;
         if (_particles != null && !_explosion) _particles.Emitting = !_manualTrail && on && (Data.BirthRate > 0 || Data.Is("Single"));
         _ribbon?.SetEmitting(on);
+        _models?.SetEmitting(on);
         if (_bolt != null) _bolt.Visible = on;
     }
 

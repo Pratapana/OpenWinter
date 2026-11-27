@@ -29,7 +29,35 @@ public static class EmitterBuilder
             Warm = warm,
             BurstUnkeyed = burstUnkeyed,
             Chunk = models == null ? null : name => ChunkMesh(name, materials, models),
+            ChunkModel = models == null ? null : name => AnimatedChunk(name, materials, models),
         };
+
+    /// <summary>
+    /// A chunk model that has no mesh to instance but does have an "impact" animation: its instances are built
+    /// whole. Its untextured translucent meshes are drawn too (the ice shard is one).
+    /// </summary>
+    static Func<(Node3D, float)>? AnimatedChunk(string name, MaterialFactory materials, Func<string, ModelData?> models)
+    {
+        if (ChunkMesh(name, materials, models) != null || models(name) is not { } model
+            || !model.Animations.TryGetValue("impact", out var impact)) return null;
+        return () =>
+        {
+            var root = new Node3D { Name = "chunk_" + name };
+            var sk = ModelBuilder.BuildSkinned(model, materials, part => materials.Get(part.Mesh!, MaterialKind.World),
+                new[] { impact }, burstUnkeyed: true, drawHelpers: true);
+            root.AddChild(sk);
+            var clip = ModelBuilder.BuildAnimation(impact, sk, "Skeleton3D", 1f);
+            var library = new AnimationLibrary();
+            library.AddAnimation("impact", clip);
+            var player = new AnimationPlayer { Name = "AnimationPlayer" };
+            root.AddChild(player);
+            player.AddAnimationLibrary("", library);
+            player.Autoplay = "impact";
+            // Its last particles outlive the animation by up to their life.
+            float tail = model.Parts.Where(p => p.Emitter != null).Select(p => Math.Clamp(p.Emitter!.LifeExpectancy, 0, 4)).DefaultIfEmpty(0).Max();
+            return (root, (float)clip.Length + tail);
+        };
+    }
 
     static readonly Dictionary<string, (Mesh, Material?)?> Chunks = new(StringComparer.OrdinalIgnoreCase);
 
