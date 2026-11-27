@@ -329,7 +329,9 @@ public sealed partial class CreatureCombatRules : ICombatRules
         if (a.Ranged && a.Distance > RF("MAX_RANGED_FLANK_ATTACK_DISTANCE", 10f)) return false;
         if (CombatVision.ImprovedUncannyDodge(_w, t))
         {
-            int theirs = CreatureRules.ClassLevel(t, NwRules.ClassRogue) + CreatureRules.ClassLevel(t, NwRules.ClassBarbarian);
+            // Tabletop rules: the levels of every class that gave Uncanny Dodge count; the original counts rogue and barbarian.
+            int theirs = ForkClassRules.Pnp(_w) && ForkClassRules.UncannyDodgeSources(_w, t).Levels is > 0 and var stacked
+                ? stacked : CreatureRules.ClassLevel(t, NwRules.ClassRogue) + CreatureRules.ClassLevel(t, NwRules.ClassBarbarian);
             if (CreatureRules.ClassLevel(a.Attacker, NwRules.ClassRogue) < theirs + RI("FLANK_LEVEL_RANGE", 4)) return false;
         }
         return true;

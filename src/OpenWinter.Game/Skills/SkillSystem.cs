@@ -93,7 +93,7 @@ public sealed partial class SkillSystem : IWorldSystem
     /// </summary>
     public SkillRoll Check(Creature c, int skill, int dc, int bonus = 0, bool take20 = false, GameObject? versus = null, bool feedback = true)
     {
-        int rank = Bonus(c, skill) + bonus;
+        int rank = Bonus(c, skill) + bonus + ForkClassRules.FoeSkillBonus(_world, c, versus, skill);
         int roll = take20 ? 20 : Dice(20);
         var r = new SkillRoll(skill, roll, take20, rank, dc, (take20 ? 20 : roll) + rank >= dc);
         if (feedback) Report(c, r, versus);

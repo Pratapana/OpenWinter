@@ -94,6 +94,7 @@ public sealed partial class CombatSystem
                 // rolled and shown, and the blow is an ordinary hit (visual scenes difficulty and difficultyhits).
                 if (Rules.IsCriticalImmune(a)) o.CriticalImmune = confirmed && t is Creature;
                 else o.Critical = confirmed && !Difficulty.SparesCritical(_world, att, t);
+                if (o.Critical && DodgesCritical(o)) o.Critical = false;
             }
         }
         o.Hit = hit;
@@ -195,6 +196,7 @@ public sealed partial class CombatSystem
             {
                 SpecialAttackHit(o);
                 if (o.Critical && o.Devastating) DevastatingCritical(o);
+                StudiedDeathAttack(o);
             }
             if (!HitPoints.IsDead(t)) OnHitProperties(o);
         }
@@ -437,6 +439,42 @@ public sealed partial class CombatSystem
     /// (parity suite nwnx_weapon): the script runs for every such critical hit, before the attack event, which then
     /// reads attack result 10.
     /// </summary>
+    /// <summary>
+    /// Dodge Critical (the feat labelled ZH_DodgeCritical, uses per day): a Reflex save against 20 + the weapon's
+    /// enhancement turns a confirmed critical hit into an ordinary one. Only while aware of the attacker and not
+    /// flat-footed; the attempt spends a use. Taken automatically on the first critical hit.
+    /// </summary>
+    bool DodgesCritical(AttackOutcome o)
+    {
+        var a = o.Context;
+        if (Creature is not { } r || a.Target is not Creature tc || a.FlatFooted || a.AttackerUnseen) return false;
+        int feat = r.FeatByLabel("ZH_DodgeCritical");
+        if (feat < 0 || !CreatureRules.HasFeat(_world, tc, feat)) return false;
+        CreatureRules.AdjustFeatUses(_world, tc, feat, -1);
+        if (SavingThrow(tc, NwRules.SaveReflex, 20 + Math.Max(0, r.Enhancement(a)), NwRules.SaveTypeAll, a.Attacker) == 0) return false;
+        o.Feedback.Add("Critical Dodged");
+        return true;
+    }
+
+    /// <summary>
+    /// A studied death attack. The module's study script sets, on the attacker, OW_DSTUDY_TARGET (object), OW_DSTUDY_DC
+    /// and, once the study is complete and while it lasts, OW_DSTUDY_READY = 1. A melee sneak attack on that target
+    /// then forces a Fortitude save or death, and the study is used up either way.
+    /// </summary>
+    void StudiedDeathAttack(AttackOutcome o)
+    {
+        var a = o.Context;
+        var locals = a.Attacker.Locals;
+        if (locals.Ints.GetValueOrDefault("OW_DSTUDY_READY") == 0 || a.Ranged || o.Damage is not { Sneak: > 0 }
+            || a.Target is not Creature tc || locals.Objects.GetValueOrDefault("OW_DSTUDY_TARGET") != tc.Id) return;
+        locals.Ints.Remove("OW_DSTUDY_READY");
+        locals.Objects.Remove("OW_DSTUDY_TARGET");
+        if (SavingThrow(tc, NwRules.SaveFort, locals.Ints.GetValueOrDefault("OW_DSTUDY_DC"), NwRules.SaveTypeAll, a.Attacker) != 0) return;
+        o.Feedback.Add("Death Attack");
+        ApplyEffect(MakeEffect("DEATH", a.Attacker, 1, 1), tc, 0);
+        o.Killed = HitPoints.IsDead(tc);
+    }
+
     bool DevastatingCriticalApplies(AttackOutcome o)
     {
         var a = o.Context;

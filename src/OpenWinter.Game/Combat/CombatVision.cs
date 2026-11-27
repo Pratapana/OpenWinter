@@ -69,6 +69,7 @@ public static class CombatVision
     {
         for (int f = CombatK.FeatUncannyDodge2; f <= CombatK.FeatUncannyDodge6; f++)
             if (CreatureRules.HasFeat(w, c, f, ignoreUses: true)) return true;
-        return false;
+        // Tabletop rules: Uncanny Dodge from a second class turns it into the improved one.
+        return ForkClassRules.Pnp(w) && ForkClassRules.UncannyDodgeSources(w, c).Classes >= 2;
     }
 }

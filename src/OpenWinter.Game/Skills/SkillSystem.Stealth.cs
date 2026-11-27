@@ -1,6 +1,8 @@
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
 
+using OpenWinter.Game.Combat;
+
 namespace OpenWinter.Game.Skills;
 
 /// <summary>
@@ -232,7 +234,7 @@ public sealed partial class SkillSystem
     /// </summary>
     public int SpotTotal(Creature observer, Creature hider)
     {
-        int spot = Rank(observer, SkillIds.Spot);
+        int spot = Rank(observer, SkillIds.Spot) + ForkClassRules.FoeSkillBonus(_world, observer, hider, SkillIds.Spot);
         int total = (ActiveObserver(_world, observer) ? spot : spot / 2) + DiceOf(observer).Spot
             + (int)(observer.Area?.Are.GetInt("ModSpotCheck") ?? 0)
             - DiceOf(hider).Hide - Rank(hider, SkillIds.Hide);
@@ -248,7 +250,7 @@ public sealed partial class SkillSystem
     /// </summary>
     public int ListenTotal(Creature observer, Creature hider, float distance)
     {
-        int listen = Rank(observer, SkillIds.Listen);
+        int listen = Rank(observer, SkillIds.Listen) + ForkClassRules.FoeSkillBonus(_world, observer, hider, SkillIds.Listen);
         int total = (ActiveObserver(_world, observer) ? listen : listen / 2) + DiceOf(observer).Listen
             + (int)(observer.Area?.Are.GetInt("ModListenCheck") ?? 0)
             - DiceOf(hider).MoveSilently - Rank(hider, SkillIds.MoveSilently)

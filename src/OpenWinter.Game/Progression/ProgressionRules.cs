@@ -133,7 +133,7 @@ public static partial class ProgressionRules
                     bool met = type switch
                     {
                         "FEATOR" => c.Feats.Contains(i1),
-                        "RACE" => c.Race == i1,
+                        "RACE" => c.IsRace(i1), // an elf subrace counts as an elf
                         _ => CreatureRules.ClassLevel(c, i1) > 0,
                     };
                     string what = type switch { "FEATOR" => FeatName(w, i1), "RACE" => RaceName(w, i1), _ => ClassName(w, i1) };
