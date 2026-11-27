@@ -125,7 +125,8 @@ public static class ModelBuilder
             {
                 // A model drawn without its animations shows its emitters as its idle animation sets them.
                 var data = IdleAnimation(model)?.Tracks.GetValueOrDefault(part.Name) is { EmitterKeys.Count: > 0 } idle ? Sampled(e, idle) : e;
-                var em = EmitterBuilder.Build(data, materials.Textures, new EmitterOptions { Warm = !effect, BurstUnkeyed = effect, Chunk = ChunkResolver(materials) });
+                var chunks = ChunkOptions(materials);
+                var em = EmitterBuilder.Build(data, materials.Textures, new EmitterOptions { Warm = !effect, BurstUnkeyed = effect, Chunk = chunks?.Chunk, ChunkModel = chunks?.ChunkModel });
                 if (em != null)
                 {
                     em.Name = part.Name;
@@ -204,8 +205,9 @@ public static class ModelBuilder
     /// <param name="burstUnkeyed">Explosion emitters no animation keys burst at once (effect models).</param>
     public static Skeleton3D BuildSkinned(ModelData model, MaterialFactory materials, Func<ModelPart, Material?>? materialFor = null,
         IReadOnlyCollection<ModelAnimation>? animations = null, bool burstUnkeyed = false, bool warm = false, bool lights = false,
-        Func<ModelPart, bool>? includeMesh = null)
+        Func<ModelPart, bool>? includeMesh = null, bool drawHelpers = false)
     {
+        bool Draws(MeshData? mesh) => Drawable(mesh) || drawHelpers && mesh is { Render: true, IsWalkmesh: false, Indices.Length: > 0 };
         animations ??= model.Animations.Values;
         var fading = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var a in animations)
@@ -231,7 +233,7 @@ public static class ModelBuilder
         for (int i = 0; i < model.Parts.Count; i++)
         {
             var part = model.Parts[i];
-            if (!Drawable(part.Mesh) || fading.Contains(part.Name) || includeMesh?.Invoke(part) == false) continue;
+            if (!Draws(part.Mesh) || fading.Contains(part.Name) || includeMesh?.Invoke(part) == false) continue;
             var mat = materialFor?.Invoke(part) ?? materials.Get(part.Mesh!, MaterialKind.Creature);
             if (mat == null) continue;
             if (!batches.TryGetValue(mat, out var batch)) batches[mat] = batch = new Batch();
@@ -254,7 +256,7 @@ public static class ModelBuilder
         for (int i = 0; i < model.Parts.Count; i++)
         {
             var part = model.Parts[i];
-            if (!Drawable(part.Mesh) || !fading.Contains(part.Name) || includeMesh?.Invoke(part) == false) continue;
+            if (!Draws(part.Mesh) || !fading.Contains(part.Name) || includeMesh?.Invoke(part) == false) continue;
             // Faded by its animations through the instance's transparency; the material itself is opaque.
             var solid = new ModelPart { Name = part.Name, Mesh = part.Mesh!.Clone() };
             solid.Mesh.Alpha = 1f;
@@ -331,8 +333,8 @@ public static class ModelBuilder
         return copy;
     }
 
-    static Func<string, (Mesh, Material?)?>? ChunkResolver(MaterialFactory materials) =>
-        materials.Models == null ? null : EmitterBuilder.OptionsFor(new ModelPart { Emitter = new EmitterData() }, null, materials, materials.Models).Chunk;
+    static EmitterOptions? ChunkOptions(MaterialFactory materials) =>
+        materials.Models == null ? null : EmitterBuilder.OptionsFor(new ModelPart { Emitter = new EmitterData() }, null, materials, materials.Models);
 
     /// <summary>One mesh on its own, in its node's space.</summary>
     public static ArrayMesh MeshOf(MeshData mesh, Material? material = null)
