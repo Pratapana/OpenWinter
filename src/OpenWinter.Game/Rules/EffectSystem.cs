@@ -344,7 +344,8 @@ public sealed partial class EffectSystem : IWorldSystem
         else if (e.Type == k.Resurrection)
         {
             // SetIsDestroyable's raiseable flag governs spell resurrection (native resurrection_flags).
-            if (target is not Creature { IsRaiseable: false }) HitPoints.Resurrect(_world, target);
+            if (target is not Creature { IsRaiseable: false } && !CreatureRules.ResurrectionRefused(_world, target, e.SpellId))
+                HitPoints.Resurrect(_world, target);
         }
         else if (e.Type == k.VisualEffect)
             Notify("vfx", target, VfxData(e, 0f, 0));

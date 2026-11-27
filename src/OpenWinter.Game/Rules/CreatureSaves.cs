@@ -140,11 +140,22 @@ public static partial class CreatureRules
             Feedback(w, target, versus, $"{Name(w, target)} : {label} : *immune*");
             return SaveImmune;
         }
+        if (target is Creature brave && IgnoresDragonFear(w, brave, saveType, versus))
+        {
+            Feedback(w, target, versus, $"{Name(w, target)} : {label} : *immune*");
+            return SaveImmune;
+        }
         dc = Math.Clamp(dc, 1, 255);
         int bonus = SavingThrow(w, target, save, saveType, versus) + extra;
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll == 20 || (roll != 1 && roll + bonus >= dc);
         Feedback(w, target, versus, $"{Name(w, target)} : {label} : *{(ok ? "success" : "failure")}* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
+        if (!ok && target is Creature unlucky && TakeReroll(w, unlucky))
+        {
+            roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
+            ok = roll == 20 || (roll != 1 && roll + bonus >= dc);
+            Feedback(w, target, versus, $"{Name(w, target)} : {label} 重掷 : *{(ok ? "success" : "failure")}* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
+        }
         if (!ok && saveType == NwRules.SaveTypeFear && target is Creature shaken) ok = w.System<Skills.SkillSystem>().ResistFear(shaken, dc);
         return ok ? SaveSucceeded : SaveFailed;
     }

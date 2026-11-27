@@ -97,6 +97,13 @@ public sealed partial class SkillSystem : IWorldSystem
         int roll = take20 ? 20 : Dice(20);
         var r = new SkillRoll(skill, roll, take20, rank, dc, (take20 ? 20 : roll) + rank >= dc);
         if (feedback) Report(c, r, versus);
+        // Only checks against a number: an opposed roll has none yet.
+        if (!r.Success && !take20 && feedback && CreatureRules.TakeReroll(_world, c))
+        {
+            roll = Dice(20);
+            r = new SkillRoll(skill, roll, take20, rank, dc, roll + rank >= dc);
+            Report(c, r, versus);
+        }
         return r;
     }
 

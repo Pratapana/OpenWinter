@@ -175,7 +175,7 @@ public sealed partial class SkillSystem
             {
                 case SkillIds.IpUseLimitationClass:
                     needClass = true;
-                    classOk |= c.Classes.Any(x => x.Class == p.SubType && x.Level > 0);
+                    classOk |= c.Classes.Any(x => x.Class == p.SubType && x.Level > 0) || CreatureRules.ItemSpellIsListed(_world, c, item);
                     break;
                 case SkillIds.IpUseLimitationRacialType:
                     needRace = true;
@@ -183,11 +183,13 @@ public sealed partial class SkillSystem
                     break;
                 case SkillIds.IpUseLimitationAlignmentGroup:
                     needAlign = true;
-                    alignOk |= InAlignmentGroup(c, p.SubType);
+                    alignOk |= InAlignmentGroup(c, p.SubType)
+                        || (p.SubType == 5 && CreatureRules.HasForkAbility(_world, c, CreatureRules.LocalEvilItems));
                     break;
                 case SkillIds.IpUseLimitationSpecificAlignment:
                     needAlign = true;
-                    alignOk |= SpecificAlignment(c) == p.SubType;
+                    alignOk |= SpecificAlignment(c) == p.SubType
+                        || (p.SubType is 2 or 5 or 8 && CreatureRules.HasForkAbility(_world, c, CreatureRules.LocalEvilItems));
                     break;
             }
         }

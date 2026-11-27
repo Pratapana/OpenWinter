@@ -48,6 +48,20 @@ public sealed class SpellSystem : IWorldSystem
         if (info.CastItem != GameObject.InvalidId) ctx.Set("SpellCastItem", info.CastItem);
         using var prc = info.CastItem == GameObject.InvalidId ? Rules.CreatureRules.PrcCasterLevelAdjustment(_world, caster, info.ClassType) : null;
         _world.Scripts.Run(script, caster.Id, ctx);
+        // The module's own abilities (zh_ scripts) are not spells a smite can ride on.
+        if (info.CastItem == GameObject.InvalidId && !script.StartsWith("zh_", StringComparison.OrdinalIgnoreCase)) Smite(caster, info);
+    }
+
+    void Smite(GameObject caster, SpellCastInfo info)
+    {
+        if (caster is not Creature c || Rules.CreatureRules.SmiteVictim(_world, c, info.Target, info.TargetLocation) is not { } victim) return;
+        c.Locals.Ints[Rules.CreatureRules.LocalSmite]--;
+        c.Locals.Touch(Rules.CreatureRules.LocalSmite);
+        var k = EffectConstants.Of(_world);
+        var hurt = new Effect { Type = k.Damage, Creator = c.Id };
+        hurt.Ints[0] = Random.Shared.Next(1, 7) + Random.Shared.Next(1, 7);
+        hurt.Ints[1] = 8; // DAMAGE_TYPE_MAGICAL
+        _world.System<Rules.EffectSystem>().Apply(hurt, k.Instant, victim, 0);
     }
 
     /// <summary>
