@@ -152,7 +152,7 @@ public sealed class SpellSystem : IWorldSystem
                 SpellSlots.Spend(_world, c, slot);
                 cs.Countered = true;
                 Notify("spell-countered", caster, new { spell = info.SpellId, counter, by = c.Id });
-                _world.Output?.PlayAnimation(c, SpellTable.CastAnimation("out"), 1, 1f);
+                _world.Output?.PlayAnimationClip(c, "castout", 1, 1f);
                 return c;
             }
         }

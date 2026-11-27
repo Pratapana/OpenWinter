@@ -73,7 +73,14 @@ public partial class CombatText : Control
         if (d.TryGetProperty("combat", out var c) && c.GetBoolean()) return; // shown by the attack notify
         uint target = d.GetProperty("target").GetUInt32();
         int amount = d.GetProperty("amount").GetInt32();
-        if (amount == 0) return;
+        // 生物 0 伤害不弹字；非生物（不可破坏的门/家具）要显示 0，和聊天栏一致
+        if (amount == 0)
+        {
+            // 非生物的 0 也要显示，并按伤害类型着色（和真实数字一致）
+            if (Session.Objects.TryGetValue(target, out var v) && v is not CreatureView)
+                Spawn(target, "0", TypeColor(d.GetProperty("type").GetInt32()), 20, 1.0);
+            return;
+        }
         if (amount > 0) { Spawn(target, "+" + amount, Palette.Success.Lightened(0.15f), 22, 1.2); return; }
         Spawn(target, (-amount).ToString(), TypeColor(d.GetProperty("type").GetInt32()), 24, 1.2, pop: 0.3f);
     }

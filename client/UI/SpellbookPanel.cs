@@ -41,7 +41,7 @@ public partial class SpellbookPanel : UiTheme.Window
 
     static readonly (int Bit, string Name, string Short)[] MetaNames =
     {
-        (1, "Empowered", "E"), (2, "Extended", "X"), (4, "Maximized", "M"), (8, "Quickened", "Q"), (16, "Silent", "Si"), (32, "Still", "St"),
+        (1, "Empowered", "E"), (2, "Extended", "X"), (4, "Maximized", "M"), (8, "Quickened", "Q"), (16, "Silent", "Si"), (32, "Stilled", "St"),
     };
 
     public static SpellbookPanel Create(ClientSession session, SpellCasting casting)
@@ -178,6 +178,8 @@ public partial class SpellbookPanel : UiTheme.Window
         return _icons[resref] = ChargenModel.Icon(Session.Content, resref);
     }
 
+    static string MetaList(int bits) => string.Join(", ", MetaNames.Where(x => (bits & x.Bit) != 0).Select(x => UiLanguage.T(x.Name)));
+
     static string LevelName(int level) => level == 0 ? UiLanguage.T("Cantrips") : UiLanguage.F("Level {0}", level);
 
     // ------------------------------------------------------------------ rendering
@@ -216,7 +218,7 @@ public partial class SpellbookPanel : UiTheme.Window
             _classInfo.AddChild(new TextureRect { Texture = ci, CustomMinimumSize = new Vector2(30, 30), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
         _classInfo.AddChild(Ui.Text($"{NwnText.Strip(S(cls, "name"))} {I(cls, "level")}", Ui.TextStyle.Title));
         _classInfo.AddChild(Chip.Create(UiLanguage.F("Caster level {0}", I(cls, "casterLevel")), Palette.Magic));
-        if (S(cls, "ability") is { Length: > 0 } ab) _classInfo.AddChild(Chip.Create(ab, Palette.TextSecondary, tooltip: $"Spells of this class depend on {ab}"));
+        if (S(cls, "ability") is { Length: > 0 } ab) _classInfo.AddChild(Chip.Create(ab, Palette.TextSecondary, tooltip: UiLanguage.F("Spells of this class depend on {0}", UiLanguage.T(ab))));
         _classInfo.AddChild(Chip.Create(memorizes ? "Prepares spells" : "Spontaneous", Palette.TextSecondary,
             tooltip: memorizes ? "Prepares spells in advance; each slot casts its spell once per rest." : "Casts any known spell using a slot of its level."));
 
@@ -282,7 +284,7 @@ public partial class SpellbookPanel : UiTheme.Window
         {
             // Pips: one per slot, lit while unused.
             var pips = Ui.HBox(3);
-            pips.TooltipText = $"{left} of {max} {what}";
+            pips.TooltipText = UiLanguage.F("{0} of {1} {2}", left, max, UiLanguage.T(what));
             pips.MouseFilter = MouseFilterEnum.Stop;
             for (int i = 0; i < Math.Min(max, 12); i++)
             {
@@ -344,9 +346,9 @@ public partial class SpellbookPanel : UiTheme.Window
         name.CustomMinimumSize = new Vector2(76, 0);
         name.MaxLinesVisible = 2;
         v.AddChild(name);
-        var metaText = meta != 0 ? $" ({string.Join(", ", MetaNames.Where(x => (meta & x.Bit) != 0).Select(x => x.Name))})" : "";
+        var metaText = meta != 0 ? $" ({MetaList(meta)})" : "";
         string footer = tooltip ?? (castable ? (ready ? "Click to cast  ·  drag to the action bar  ·  right-click: quickbar" : "No uses left until you rest.") : "");
-        string sub = info == null ? "" : (info.Innate == 0 ? "Cantrip" : info.Innate > 0 ? $"Level {info.Innate}" : "") + (info.School.Length > 0 ? $" {info.School.ToLowerInvariant()}" : "") + metaText;
+        string sub = info == null ? "" : (info.Innate == 0 ? UiLanguage.T("Cantrip") : info.Innate > 0 ? LevelName(info.Innate) : "") + (info.School.Length > 0 ? $" {info.School.ToLowerInvariant()}" : "") + metaText;
         tile.Tooltip = () => Tip.Card(info?.Name ?? $"Spell {spell}", sub, footer: footer, icon: GameIcon(info?.Icon ?? ""), width: 280);
         tile.Clicked = onClick ?? (() => { if (castable && ready) Cast(spell, classId, meta); });
         if (castable) tile.RightClicked = () => AddToQuickbar?.Invoke(spell, classId);
@@ -379,7 +381,11 @@ public partial class SpellbookPanel : UiTheme.Window
             var none = MetaToggle("None", 0, "Prepare spells normally");
             _metaRow.AddChild(none);
             foreach (var m in known)
-                _metaRow.AddChild(MetaToggle(S(m, "name"), I(m, "meta"), $"Prepare with {S(m, "name")}: uses a slot {I(m, "levels")} level{(I(m, "levels") == 1 ? "" : "s")} higher", GameIcon(S(m, "icon"))));
+                {
+                // The button says "Still" for the metamagic, which elsewhere is another word: ask for it as "Stilled".
+                string metaName = S(m, "name") == "Still" ? "Stilled" : S(m, "name");
+                _metaRow.AddChild(MetaToggle(metaName, I(m, "meta"), UiLanguage.F("Prepare with {0}: uses a slot {1} level(s) higher", UiLanguage.T(metaName), I(m, "levels")), GameIcon(S(m, "icon"))));
+            }
         }
         int cost = _meta == 0 ? 0 : known.Where(m => I(m, "meta") == _meta).Select(m => I(m, "levels")).FirstOrDefault();
         _hint.Text = "Click a spell to prepare it in the first free slot of its level  ·  click a prepared slot to empty it  ·  prepared spells are ready after resting";
@@ -408,7 +414,7 @@ public partial class SpellbookPanel : UiTheme.Window
             var available = source.ValueKind == JsonValueKind.Object ? source.GetProperty("available").EnumerateArray().Select(x => x.GetInt32()).ToList() : new List<int>();
             if (_meta != 0) available = available.Where(sp => (_info.GetValueOrDefault(sp)?.Metamagic & _meta) != 0).ToList();
             var cap = Ui.Text(available.Count == 0 ? (baseLevel < 0 ? "Too low a level for this metamagic." : spellbook ? "No spells of this level in your spellbook." : "Nothing to prepare at this level.")
-                : $"{(spellbook ? "From your spellbook" : "Available")}{(_meta != 0 ? $" · level {baseLevel} spells, {MetaNames.First(x => x.Bit == _meta).Name.ToLowerInvariant()}" : "")}", Ui.TextStyle.Caption);
+                : UiLanguage.T(spellbook ? "From your spellbook" : "Available") + (_meta != 0 ? UiLanguage.F(" · level {0} spells, {1}", baseLevel, MetaList(_meta).ToLowerInvariant()) : ""), Ui.TextStyle.Caption);
             _list.AddChild(cap);
             var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
             flow.AddThemeConstantOverride("h_separation", 8);
@@ -465,9 +471,9 @@ public partial class SpellbookPanel : UiTheme.Window
             }
             b.Pressed += () => Memorize(classId, level, index, -1, 0);
             b.MouseEntered += () => Select(spell, classId, meta);
-            var metaText = meta != 0 ? " · " + string.Join(", ", MetaNames.Where(x => (meta & x.Bit) != 0).Select(x => x.Name)) : "";
-            b.Tooltip = () => Tip.Card(info.Name, (domain ? "Domain slot" : $"{LevelName(level)} slot") + metaText,
-                footer: (ready ? "Ready to cast." : "Prepared: ready after you rest.") + "  Click to empty this slot.", icon: GameIcon(info.Icon), width: 260);
+            var metaText = meta != 0 ? " · " + MetaList(meta) : "";
+            b.Tooltip = () => Tip.Card(info.Name, (domain ? UiLanguage.T("Domain slot") : UiLanguage.F("{0} slot", LevelName(level))) + metaText,
+                footer: UiLanguage.T(ready ? "Ready to cast." : "Prepared: ready after you rest.") + "  " + UiLanguage.T("Click to empty this slot."), icon: GameIcon(info.Icon), width: 260);
         }
         else
         {
@@ -476,7 +482,7 @@ public partial class SpellbookPanel : UiTheme.Window
             plus.VerticalAlignment = VerticalAlignment.Center;
             plus.AnchorRight = plus.AnchorBottom = 1;
             b.AddChild(plus);
-            b.TooltipText = domain ? "Empty domain slot: prepare one of your domains' spells" : $"Empty {LevelName(level).ToLowerInvariant()} slot: click a spell below to prepare it";
+            b.TooltipText = domain ? "Empty domain slot: prepare one of your domains' spells" : UiLanguage.F("Empty {0} slot: click a spell below to prepare it", LevelName(level).ToLowerInvariant());
         }
         return b;
     }
@@ -521,7 +527,7 @@ public partial class SpellbookPanel : UiTheme.Window
         names.AddChild(title);
         var chips = Ui.HBox(6);
         if (info.School.Length > 0) chips.AddChild(Chip.Create(info.School, Palette.Magic));
-        if (info.Innate >= 0) chips.AddChild(Chip.Create(info.Innate == 0 ? "Cantrip" : $"Level {info.Innate}", Palette.TextSecondary));
+        if (info.Innate >= 0) chips.AddChild(Chip.Create(info.Innate == 0 ? "Cantrip" : LevelName(info.Innate), Palette.TextSecondary));
         if (info.Hostile) chips.AddChild(Chip.Create("Hostile", Palette.Hostile));
         names.AddChild(chips);
         head.AddChild(names);
@@ -539,11 +545,10 @@ public partial class SpellbookPanel : UiTheme.Window
             "I" => "Unlimited",
             _ => info.Range,
         }));
-        facts.AddChild(Ui.Stat("Components", info.Components.Length == 0 ? "None" : string.Join(", ", info.Components.Select(ch => ch == 'V' ? "Verbal" : ch == 'S' ? "Somatic" : ch.ToString()))));
+        facts.AddChild(Ui.Stat("Components", info.Components.Length == 0 ? "None" : string.Join(", ", info.Components.Select(ch => UiLanguage.T(ch == 'V' ? "Verbal" : ch == 'S' ? "Somatic" : ch.ToString())))));
         facts.AddChild(Ui.Stat("Target", Targets(info.TargetType)));
-        var metas = MetaNames.Where(x => (info.Metamagic & x.Bit) != 0).Select(x => x.Name).ToList();
-        if (metas.Count > 0) facts.AddChild(Ui.Stat("Metamagic", string.Join(", ", metas)));
-        if (_selected.Meta != 0) facts.AddChild(Ui.Stat("Prepared as", string.Join(", ", MetaNames.Where(x => (_selected.Meta & x.Bit) != 0).Select(x => x.Name)), Palette.Magic));
+        if (MetaList(info.Metamagic) is { Length: > 0 } metas) facts.AddChild(Ui.Stat("Metamagic", metas));
+        if (_selected.Meta != 0) facts.AddChild(Ui.Stat("Prepared as", MetaList(_selected.Meta), Palette.Magic));
 
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         _detail.AddChild(scroll);
@@ -579,7 +584,7 @@ public partial class SpellbookPanel : UiTheme.Window
         if ((t & 16) != 0) parts.Add("door");
         if ((t & 32) != 0) parts.Add("placeable");
         if ((t & 64) != 0) parts.Add("trigger");
-        var s = string.Join(", ", parts);
+        var s = string.Join(", ", parts.Select(UiLanguage.T));
         return s.Length > 0 ? char.ToUpperInvariant(s[0]) + s[1..] : "—";
     }
 

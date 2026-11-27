@@ -93,6 +93,17 @@ public static class SpellTable
         _ => -1,
     };
 
+    /// <summary>The cast clip for the CastAnim column ("castout", "castself", ...); "" for none.</summary>
+    public static string CastClip(string castAnim) => castAnim.ToLowerInvariant() switch
+    {
+        "out" => "castout",
+        "touch" or "point" => "castpoint",
+        "up" => "castup",
+        "self" => "castself",
+        "area" => "castarea",
+        _ => "",
+    };
+
     /// <summary>ANIMATION_LOOPING_CAST* for the CastAnim column, or -1.</summary>
     public static int CastAnimation(string castAnim) => castAnim.ToLowerInvariant() switch
     {

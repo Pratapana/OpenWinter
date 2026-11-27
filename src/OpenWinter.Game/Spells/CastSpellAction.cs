@@ -558,7 +558,10 @@ public sealed partial class CastSpellAction : GameAction
             anim = ItemRules.IsPotion(item.BaseItem) ? 113 : _scroll ? SpellTable.CastAnimation("out")
                 : ItemRules.SpellStyle(item.BaseItem) == ItemRules.SpellItemStyle.CraftedScroll ? 112 : anim;
         float cast = _castSeconds;
-        if (anim >= 0) world.Output?.PlayAnimation(owner, anim, 1, cast + _recoverySeconds);
+        // 用 clip 名而不是动画码：码 23-31 是 CUSTOM3-11，模块可能把它们定义成别的动作（例如攀爬）
+        string castClip = SpellTable.CastClip(row.Get(Spell, "CastAnim"));
+        if (castClip.Length > 0) world.Output?.PlayAnimationClip(owner, castClip, 1, cast + _recoverySeconds);
+        else if (anim >= 0) world.Output?.PlayAnimation(owner, anim, 1, cast + _recoverySeconds);
         // Native Seeker Arrow uses the equipped bow's ordinary shot clip once.
         // Resolve from authoritative equipment at release preparation, so an equip
         // immediately before casting cannot race the client's appearance update.
