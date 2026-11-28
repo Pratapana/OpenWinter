@@ -80,19 +80,27 @@ public partial class SelectCard : TipPanel
         return c;
     }
 
-    /// <summary>A small tag over the card's top-left corner (where a class comes from).</summary>
-    public void CornerTag(string text, Color colour)
+    /// <summary>Small tags over the card's top-left corner (where a class comes from, and its source books).</summary>
+    public void CornerTags(IEnumerable<(string Text, Color Colour)> tags)
     {
-        var tag = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ShrinkBegin, SizeFlagsVertical = SizeFlags.ShrinkBegin };
-        tag.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0.05f, 0.05f, 0.07f, 0.92f), 3, colour, 1, 0));
-        var label = Ui.Text($" {text} ", Ui.TextStyle.Small, colour, Palette.FontSmall - 3);
-        label.MouseFilter = MouseFilterEnum.Ignore;
-        tag.AddChild(label);
+        var line = Ui.HBox(4);
+        line.MouseFilter = MouseFilterEnum.Ignore;
+        line.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        line.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+        foreach (var (text, colour) in tags)
+        {
+            var tag = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+            tag.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0.05f, 0.05f, 0.07f, 0.92f), 3, colour, 1, 0));
+            var label = Ui.Text($" {text} ", Ui.TextStyle.Small, colour, Palette.FontSmall - 3);
+            label.MouseFilter = MouseFilterEnum.Ignore;
+            tag.AddChild(label);
+            line.AddChild(tag);
+        }
         // A panel lays its children over each other inside the padding: pull the tag out to the corner.
         var holder = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
         holder.AddThemeConstantOverride("margin_left", 6 - _pad);
         holder.AddThemeConstantOverride("margin_top", 3 - _pad);
-        holder.AddChild(tag);
+        holder.AddChild(line);
         AddChild(holder);
     }
 

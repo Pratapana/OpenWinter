@@ -54,6 +54,7 @@ public static class ChargenData
                 favored = races.GetInt(r, "Favored", -1),
                 source = ProgressionRules.RaceSource(w, r),
                 stock = r <= 6,
+                book = races.Get(r, ProgressionRules.BookColumn),
                 appearance = races.GetInt(r, "Appearance"),
                 age = races.GetInt(r, "AGE"),
                 // The help panel's title (racialtypes NamePlural), the default description (Biography) and the name
@@ -82,6 +83,7 @@ public static class ChargenData
                 // The tag on the class card, and the classes.2da label the search also finds.
                 source = ProgressionRules.ClassSource(w, c),
                 label = classes.Get(c, "Label"),
+                book = classes.Get(c, ProgressionRules.BookColumn),
                 // Allowed alignments, in the order of "alignments" below.
                 alignments = Alignments.Select(a => ProgressionRules.AlignmentAllowed(w, c, a.LawChaos, a.GoodEvil)).ToArray(),
                 packages = Enumerable.Range(0, packages.RowCount).Where(p => packages.GetInt(p, "ClassID", -1) == c && packages.GetInt(p, "PlayerClass") == 1).ToArray(),

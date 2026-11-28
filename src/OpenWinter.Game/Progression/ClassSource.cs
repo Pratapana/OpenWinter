@@ -8,6 +8,8 @@ public static partial class ProgressionRules
     /// <summary>Tag of the classes this fork adds (a working codename). Only this engine can have rows past 255.</summary>
     public const string ForkClassTag = "ZH";
     public const string PrcClassTag = "PRC8";
+    /// <summary>classes.2da / racialtypes.2da column naming the source book (several: "a|b"). Empty or absent: no book tag.</summary>
+    public const string BookColumn = "ForkBook";
     /// <summary>Tag of the old PRC 3.5 classes that PRC8 dropped and this fork brings back: rows from <see cref="ClassicFirstRow"/> on.</summary>
     public const string ClassicClassTag = "PRC Classic";
     public const int ClassicFirstRow = 517;
