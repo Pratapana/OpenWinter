@@ -11,7 +11,10 @@ static class NuiFunctions
 
     [NwFunc("NuiCreate")]
     static object? Create(Call c) =>
-        Pc(c, 0) is { } pc ? Nui(c).Create(pc, c.J(1).Node, "", c.S(2), c.S(3)) : 0;
+        // 卷宗学者（Archivist）的升级选法术/准备法术由引擎自己的界面接管，不弹 PRC 的那两个窗口
+        Pc(c, 0) is { } pc && !Rules.ArchvSpellbook.SuppressesNui(pc, c.S(2))
+            ? Nui(c).Create(pc, c.J(1).Node, "", c.S(2), c.S(3))
+            : 0;
     [NwFunc("NuiCreateFromResRef")]
     static object? CreateFromResRef(Call c) =>
         Pc(c, 0) is { } pc && c.S(1).Length > 0 ? Nui(c).Create(pc, null, c.S(1), c.S(2), c.S(3)) : 0;

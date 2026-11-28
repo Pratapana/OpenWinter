@@ -57,14 +57,14 @@ public partial class CombatText : Control
         // A coup de grace kills without damage; the attacker's player gets "*Coup De Grace!*" over her ("float-text").
         if (Flag(d, "coupDeGrace")) return;
         if (d.TryGetProperty("feedback", out var fb) && fb.ValueKind == JsonValueKind.Array && fb.GetArrayLength() > 0)
-            Spawn(target, string.Join(" · ", fb.EnumerateArray().Select(x => x.GetString())), Palette.AccentBright, 15, 1.8, bold: false);
-        if (word != null) { Spawn(target, word, Palette.TextSecondary, 16, 1.0); return; }
-        if (!d.GetProperty("hit").GetBoolean()) { Spawn(target, "Miss", Palette.TextSecondary, 16, 0.9); return; }
+            Spawn(target, string.Join(" · ", fb.EnumerateArray().Select(x => UiLanguage.T(x.GetString() ?? ""))), Palette.AccentBright, 15, 1.8, bold: false);
+        if (word != null) { Spawn(target, UiLanguage.T(word), Palette.TextSecondary, 16, 1.0); return; }
+        if (!d.GetProperty("hit").GetBoolean()) { Spawn(target, UiLanguage.T("Miss"), Palette.TextSecondary, 16, 0.9); return; }
         int damage = d.TryGetProperty("dealt", out var dealt) ? dealt.GetInt32() : d.GetProperty("damage").GetInt32();
         bool crit = d.GetProperty("critical").GetBoolean();
         bool mine = target == Session.ControlledId;
         var color = mine ? Palette.HealthBright : crit ? new Color("ff9a3c") : Palette.Text;
-        if (damage <= 0) { Spawn(target, "Absorbed", Palette.TextSecondary, 15, 1.0); return; }
+        if (damage <= 0) { Spawn(target, UiLanguage.T("Absorbed"), Palette.TextSecondary, 15, 1.0); return; }
         Spawn(target, crit ? damage + "!" : damage.ToString(), color, crit ? 34 : 24, crit ? 1.4 : 1.1, pop: crit ? 0.5f : 0.25f);
     }
 

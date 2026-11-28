@@ -165,6 +165,9 @@ public partial class Bar : Control
     public bool ShowTrail = true;
     public int FontSize = 12;
     public string? TextOverride;
+    /// <summary>Draws a dark outline/shadow around the filled part (loading bars).</summary>
+    public bool FillShadow;
+    public Color ShadowColor = new(0f, 0f, 0f, 0.75f);
     /// <summary>贴图填充（如 DragonUI 的血条材质）；为空时用纯色渐变。</summary>
     public Texture2D? FillTexture;
     float _value = 1, _trail = 1, _extra;
@@ -203,12 +206,19 @@ public partial class Bar : Control
     public override void _Draw()
     {
         var r = new Rect2(Vector2.Zero, Size);
-        DrawStyleBox(Rounded(Track, Palette.LineStrong), r);
+        // Track 透明时不画底槽和边框（只剩填充本身）
+        if (Track.A > 0.01f) DrawStyleBox(Rounded(Track, Palette.LineStrong), r);
         var inner = r.Grow(-1);
         if (ShowTrail && _trail > _value) DrawStyleBox(Rounded(Trail with { A = 0.55f }), new Rect2(inner.Position, new Vector2(inner.Size.X * _trail, inner.Size.Y)));
         if (_value > 0)
         {
             var fill = new Rect2(inner.Position, new Vector2(Math.Max(Radius * 2, inner.Size.X * _value), inner.Size.Y));
+            if (FillShadow)
+            {
+                // 阴影描边：外侧一圈半透明暗边 + 紧贴一圈更深的描边
+                DrawStyleBox(Rounded(ShadowColor with { A = 0.35f }, null), fill.Grow(3));
+                DrawStyleBox(Rounded(ShadowColor with { A = 0.65f }, null), fill.Grow(1.5f));
+            }
             if (FillTexture != null)
             {
                 // 贴图按整条满格宽度采样，只画出当前进度部分

@@ -391,7 +391,10 @@ public static partial class ProgressionRules
 
     /// <summary>A spellbook class (wizard): memorises spells and is limited to the spells it has learnt.</summary>
     public static bool HasSpellbook(World w, int cls) =>
-        !HasKnownTable(w, cls) && CreatureRules.IsSpellCaster(w, cls) && Classes(w).GetInt(cls, "MemorizesSpells") == 1 && Classes(w).GetInt(cls, "SpellbookRestricted") == 1;
+        !HasKnownTable(w, cls) && CreatureRules.IsSpellCaster(w, cls)
+        && ((Classes(w).GetInt(cls, "MemorizesSpells") == 1 && Classes(w).GetInt(cls, "SpellbookRestricted") == 1)
+            // PRC 的准备型职业（卷宗）：法术逐个学会，书页同样只列已学的
+            || (Rules.PrcSpellLists.Exists(w, cls) && CreatureRules.MemorizesSpells(w, cls)));
 
     /// <summary>The highest spell level a class's gain table gives at a class level (NumSpellLevels - 1, or the last non-empty column).</summary>
     public static int MaxSpellLevel(World w, int cls, int classLevel)
@@ -408,7 +411,12 @@ public static partial class ProgressionRules
     public static IEnumerable<int> ClassSpells(World w, int cls, int level, int school = -1)
     {
         var col = CreatureRules.SpellColumn(w, cls);
-        if (col.Length == 0) yield break;
+        if (col.Length == 0)
+        {
+            // PRC classes carry their list in cls_spell_<class>.2da (no spells.2da column): use it.
+            foreach (int prc in PrcSpellLists.SpellsOfLevel(w, cls, level)) yield return prc;
+            yield break;
+        }
         var spells = w.Resources.TwoDA("spells");
         int ci = spells.ColumnIndex(col);
         string banned = "";

@@ -35,6 +35,7 @@ public partial class Main : Node3D
     Interaction _interaction = null!;
     public SpellCasting Casting = null!;
     public SpellbookPanel Spellbook = null!;
+    public QuickCastPanel QuickCast = null!;
     public ActionBar ActionBar = null!;
     UI.DM.DmUi _dm = null!;
     UI.HudParts.HudState? _hudState;
@@ -308,6 +309,8 @@ public partial class Main : Node3D
         Casting = new SpellCasting { Session = _session, Interaction = _interaction };
         Spellbook = SpellbookPanel.Create(_session, Casting);
         hud.AddChild(Spellbook);
+        QuickCast = QuickCastPanel.Create(_session, Casting);
+        hud.AddChild(QuickCast);
         // Action bar, radial (right-click) menu and abilities window (K).
         ActionBar = new ActionBar { Session = _session, Casting = Casting };
         hud.ActionBarSlot.AddChild(ActionBar);
@@ -324,6 +327,7 @@ public partial class Main : Node3D
         };
         hud.AddChild(AbilitiesPanel.Create(_session, Casting));
         _input.ToggleSpellbook = Spellbook.Toggle;
+        _input.ToggleQuickCast = QuickCast.Toggle;
         var players = PlayerListPanel.Create(_session);
         hud.AddChild(players);
         _input.OpenPlayerList = players.Toggle;
@@ -340,8 +344,17 @@ public partial class Main : Node3D
         var spellFx = new Views.SpellFx { Session = _session, Effects = effects };
         AddChild(spellFx);
         _session.NotifyReceived += spellFx.Handle;
-        AddChild(new PlayerFx { Session = _session, Camera = _camera, Hud = hud, Dialog = dialog, Chat = chat, Input_ = _input, Interaction = _interaction, EffectsHost = hud.Player.Effects });
-        AddChild(new GuiPanels { Session = _session, Input_ = _input }); // SetGuiPanelDisabled, PopUpGUIPanel, GUI events
+        var playerFx = new PlayerFx { Session = _session, Camera = _camera, Hud = hud, Dialog = dialog, Chat = chat, Input_ = _input, Interaction = _interaction, EffectsHost = hud.Player.Effects };
+        AddChild(playerFx);
+        // buff 列表窗口：点屏幕右上角 buff 图标条打开（数据来自 active-effects，和图标条同源）
+        var buffs = new BuffsWindow
+        {
+            Session = _session,
+            Source = () => playerFx.Buffs,
+            Poll = () => _session.Request("active-effects"),
+        };
+        AddChild(buffs);
+        playerFx.OpenBuffs = buffs.Toggle;        AddChild(new GuiPanels { Session = _session, Input_ = _input }); // SetGuiPanelDisabled, PopUpGUIPanel, GUI events
         var saves = SaveLoadPanel.Create(_session);
         saves.Input_ = _input;
         saves.Feedback = text => chat.Feedback(text);

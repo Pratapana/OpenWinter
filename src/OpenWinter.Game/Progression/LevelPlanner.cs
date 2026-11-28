@@ -270,12 +270,19 @@ public static partial class ProgressionRules
         }
         else if (HasSpellbook(w, cls))
         {
+            // 卷宗学者（Archivist）：1 级学会全部 0 环 + 3+智力调整值 个 1 环法术，之后每级 2 个
+            // （PRC 的 prc_nui_lv_inc.nss:1404-1411 也是这个规则）；能学的环受 智力−10 限制。
+            bool archivist = cls == Rules.ArchvSpellbook.ClassArchivist;
+            int archvIntCap = archivist
+                ? CreatureRules.AbilityScore(w, s, NwRules.AbilityInt, baseOnly: true) - 10
+                : 9;
             int school = cc.School;
             if (cc.Level == 1)
             {
                 var cantrips = ClassSpells(w, cls, 0, school).Where(sp => !cc.KnownSpells[0].Contains(sp)).ToList();
                 if (cantrips.Count > 0) pick.Granted[0] = cantrips;
-                int ability = NwRules.AbilityFromLabel(Classes(w).Get(cls, "SpellcastingAbil"));
+                // 卷宗的 classes.2da 里 SpellcastingAbil 是空的，但它按智力算（PRC 用 ABILITY_INTELLIGENCE）
+                int ability = archivist ? NwRules.AbilityInt : NwRules.AbilityFromLabel(Classes(w).Get(cls, "SpellcastingAbil"));
                 int mod = ability >= 0 ? CreatureRules.Modifier(CreatureRules.AbilityScore(w, s, ability, baseOnly: true)) : 0;
                 var options = ClassSpells(w, cls, 1, school).Where(sp => !cc.KnownSpells[1].Contains(sp)).ToList();
                 pick.PerLevel[1] = Math.Min(Math.Max(0, 3 + mod), options.Count);
@@ -283,7 +290,7 @@ public static partial class ProgressionRules
             }
             else
             {
-                pick.MaxLevel = MaxSpellLevel(w, cls, cc.Level);
+                pick.MaxLevel = Math.Min(MaxSpellLevel(w, cls, cc.Level), archvIntCap);
                 int available = 0;
                 for (int lvl = 0; lvl <= pick.MaxLevel; lvl++)
                 {

@@ -1347,3 +1347,138 @@ Loading failed: {0}	读取失败：{0}
 There is no quick save yet.	还没有快速存档。
 You cannot save during a conversation.	对话中无法存档。
 {0}  ·  saved {1}	{0}  ·  存档于 {1}
+Loaded: Quick Save	已读取：快速存档
+Loaded: Auto Save	已读取：自动存档
+Game Saved	游戏已保存
+Game saved: Quick Save	游戏已保存：快速存档
+Game saved: Auto Save	游戏已保存：自动存档
+Bludgeoning	钝击
+Piercing	穿刺
+Slashing	挥砍
+Poison	毒素
+Magic	魔法
+That item has no uses left.	这件物品已经用完了。
+parried	被格挡
+deflected	被偏转
+concealed	被隐蔽
+epic dodge	闪避
+vs.	对抗
+Death	死亡
+Mind	心智
+Traps	陷阱
+Disease	疾病
+Fear	恐惧
+Paralysis	麻痹
+{0} : {1} : *immune*	{0}：{1} 免疫
+{0} : {1} : *success* : ({2} + {3} = {4} vs. DC: {5})	{0}：{1} 成功（{2}+{3}={4}，DC {5}）
+{0} : {1} : *failure* : ({2} + {3} = {4} vs. DC: {5})	{0}：{1} 失败（{2}+{3}={4}，DC {5}）
+This module has no model for it.	这个模组没有对应的模型。
+Saving Throw	豁免检定
+Someone	某人
+Armour Class	防御等级
+Critical 	重击 
+Quicksave	快速存档
+Choose a character	选择角色
+Last joined 	上次加入 
+Gold	金币
+Single player. Easy: enemies' weapons hit you for less, yours hit harder, no critical hits on you. Normal: no critical hits on you. Hardcore: full rules; your area spells can hurt your companions. Very Difficult: enemies' weapons hit harder.	单人游戏。简单：敌人的武器伤害更低、你的伤害更高，你不会被暴击。普通：你不会被暴击。核心规则：全部规则生效，你的范围法术会伤到同伴。极难：敌人的武器伤害更高。
+Sell {0} for {1}?	以 {1} 出售{0}？
+Buy {0} for {1}? You will have {2} left.	以 {1} 购买{0}？之后还剩 {2}。
+The merchant sells at {0}% of an item's value and buys at {1}%	商人按物品价值的 {0}% 出售、按 {1}% 收购
+  ·  identifies for {0}	  ·  鉴定费 {0}
+  ·  double-click or drag to trade	  ·  双击或拖动来交易
+{0} wares	{0} 件商品
+{0} items	{0} 件物品
+The merchant can identify it for {0}.	商人可以花 {0} 鉴定它。
+Identify ({0})	鉴定（{0}）
+Drop {0} on the ground?	把{0}丢在地上？
+How many {0} go into the new stack?	新的那一堆放几个{0}？
+The module this game was saved in ({0}) is not in your modules folder or the campaign.	这个存档所在的模组（{0}）不在你的模组文件夹或战役里。
+{0} attacks {1} : {2} : {3}	{0} 攻击 {1}：{2} {3}
+{0} : {1} attacks {2} : {3} : {4}	{0}：{1} 攻击 {2}：{3} {4}
+miss	未命中
+hit	命中
+critical hit	重击
+automatic hit	自动命中
+target concealed	目标隐蔽
+Attack evaded	攻击被闪避
+Epic Dodge	传奇闪避
+Coup De Grace	夺命一击
+Sneak Attack	偷袭
+Death Attack	死亡攻击
+Critical Hit	重击
+Devastating Critical	毁灭性重击
+Defensive Roll	防御翻滚
+Deflect Arrows	拨挡箭矢
+Disarmed	已被卸除武器
+Cannot be disarmed	无法被卸除武器
+Immune to Knockdown	免疫击倒
+Knocked Down	被击倒
+Target too large	目标太大
+Discipline: resisted	专注：已抵抗
+Fortitude: resisted	强韧：已抵抗
+Immune to Stunning Fist	免疫震慑拳
+Quivering Palm: no effect	震颤掌：无效
+Stunned	被震慑
+Dazed	被眩晕
+Arm Wounded	手臂受伤
+Leg Wounded	腿部受伤
+{0} : Initiative Roll : {1} : ({2})	{0}：先攻检定 {1}（{2}）
+Initiative Roll	先攻检定
+{0} : {1} absorbs {2}	{0}：{1} 吸收了{2}
+Damage Reduction	伤害减免
+Damage Resistance	伤害抗力
+Damage Immunity	伤害免疫
+point(s) of	点的
+Status effects	状态效果
+No status effects right now.	当前没有状态效果。
+Cast on yourself	自身施放
+Other sources	其他来源
+Permanent	永久
+{0} min {1:00} s	{0} 分 {1:00} 秒
+{0:0} s	{0:0} 秒
+← Back	← 返回
+Quick cast	快捷施法
+Spell names, tooltips, background opacity and window size	法术名、悬浮提示、底图透明度与窗口大小
+Open settings…	打开设置…
+Show spell names under icons	在图标下方显示法术名
+Off shows icons only, so more levels fit on screen; hovering still shows the name and description.	关闭后只显示图标，一屏能看到更多环；悬停仍可看到名字与说明。
+Tooltips	悬浮提示
+What appears when the mouse rests on a spell icon.	鼠标停在法术图标上时显示什么。
+Full spell card	完整法术卡
+Name only	只显示名称
+Background opacity	底图透明度
+How dark the quick cast window is; at 0 it is fully transparent and only spell icons remain.	快捷施法窗口背景的深浅；调到 0 则完全透明，只剩法术图标。
+Scales everything evenly (icons and text); the handle at the bottom right adjusts the layout size further.	整体等比放大（图标与文字一起缩放）；窗口右下角手柄可再微调布局尺寸。
+Slightly wounded	轻伤
+Healthy	完好
+Indestructible	不可破坏
+Learn spell	学习法术
+Resting…	休息中…
+This character can't cast spells.	这个角色不会施法。
+No maneuvers prepared yet: pick some on the Prepare page of the spellbook (B); they appear here once written back.	还没有准备招式——在法术书（B）的「准备」页选几个，写回后就会出现在这里。
+No spells available to cast today.	今天没有可施放的法术。
+Spell level {0}	{0} 环
+Stance	架势
+Feature	功能
+Recovering…	恢复中…
+Recover maneuvers	恢复招式
+Recovering the whole round: no maneuvers can be used for these few seconds; when it ends the expended ones return.	正在整轮恢复：这几秒内不能出招，结束后已消耗的招式就回来了
+Full-round recovery: costs a round of actions and restores all expended maneuvers (in combat you can click an expended maneuver to recover it alone).	整轮恢复：消耗一轮动作，把已消耗的招式恢复回来（战斗中可点已消耗的招式单独恢复）
+Self	自身
+Close range (8 m)	近距（8 米）
+Medium range (20 m)	中距（20 米）
+Long range (40 m)	远距（40 米）
+, 	、
+Area	区域
+Placeable	可放置物
+Trigger	触发区
+Spell {0}	法术 {0}
+You must improve your Lore skill before you can try again.	你必须在知识（Lore）技能上有所长进，才能再试一次。
+Lore check failed (DC {0}); you cannot learn this spell yet.	知识检定失败（DC {0}），这个法术暂时学不会。
+{0} has been scribed into the {1} spellbook.	{0} 已抄录进{1}的法术书。
+You cannot learn anything from this item.	你无法从这件物品上学到任何东西。
+This spell is not on your class spell list.	这个法术不在你的职业法术表里。
+You have not reached the level needed to learn this spell.	你还没有达到学习这个法术所需的等级。
+Your intelligence is too low to learn this spell.	你的智力不足以学会这个法术。
+This spell is already in your spellbook.	你的法术书里已经有这个法术了。

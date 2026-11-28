@@ -90,7 +90,7 @@ public static class ActionCatalog
     public const string ZoomInFull = "camera_zoom_in_full", ZoomOutFull = "camera_zoom_out_full", CameraUpFull = "camera_up_full", CameraDownFull = "camera_down_full", CameraMode = "camera_mode";
     public const string Attack = "attack", ToggleStance = "toggle_stance", Gesture = "gesture", Rest = "rest", Stealth = "stealth", Detect = "detect", HighlightObjects = "highlight_objects", Pause = "pause";
     public const string RadialSelf = "radial_self", RadialBack = "radial_back";
-    public const string Inventory = "inventory", Character = "character", Journal = "journal", Map = "map", Spellbook = "spellbook", PlayerList = "player_list", QuickChat = "quick_chat", SaveLoad = "save_load", Options = "options", Chat = "chat";
+    public const string Inventory = "inventory", Character = "character", Journal = "journal", Map = "map", Spellbook = "spellbook", PlayerList = "player_list", QuickChat = "quick_chat", SaveLoad = "save_load", Options = "options", Chat = "chat", QuickCast = "quick_cast";
     public const string InventoryPrevious = "inventory_previous", InventoryNext = "inventory_next", ToggleGui = "toggle_gui", ToggleKeyhole = "toggle_keyhole";
     public const string QuickSave = "quicksave", QuickLoad = "quickload", Screenshot = "screenshot", GameMenu = "game_menu";
     public const string QuickbarRow2 = "quickbar_row_2", QuickbarRow3 = "quickbar_row_3";
@@ -158,6 +158,7 @@ public static class ActionCatalog
             new(Journal, "Journal", "Windows", [K("J")]),
             new(Map, "Map", "Windows", [K("M")]),
             new(Spellbook, "Spellbook", "Windows", [K("B")]),
+            new(QuickCast, "Quick cast", "Windows", [K("Z")]),
             new(PlayerList, "Player list (PvP)", "Windows", [K("P")]),
             new(QuickChat, "Quick chat", "Windows", [K("V")]),
             new(Options, "Options", "Windows", [K("O")]),
