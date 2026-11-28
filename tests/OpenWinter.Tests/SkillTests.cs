@@ -192,6 +192,68 @@ public class SkillTests
     }
 
     [Theory]
+    [InlineData(10, 0, 0)]
+    [InlineData(9, 0, 1)]
+    [InlineData(6, 0, 1)]     // short by 4: no headway
+    [InlineData(5, 0, 2)]     // short by 5: under the water
+    [InlineData(1, 4, 2)]
+    [InlineData(2, 8, 0)]
+    public void ASwimCheckPassesStrugglesOrGoesUnder(int roll, int bonus, int outcome) => Assert.Equal(outcome, CreatureRules.SwimOutcome(roll, bonus));
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 3)]
+    [InlineData(2, 6)]
+    public void AHeavyLoadCostsThreeOrSixOffTheSwimCheck(int stage, int penalty) => Assert.Equal(penalty, CreatureRules.LoadCheckPenalty(new Creature { LoadStage = stage }));
+
+    [DataFact]
+    public void GoingUnderHoldsTheBreathForTwiceConstitutionRoundsThenDrownsInThreeStepsAndAPassBringsTheSwimmerUp()
+    {
+        var f = PoolArea();
+        var player = f.Spawn("player", 5, 5, Commoner, pc: true);
+        player.Position = new Vector3(5, 5, 0);
+        player.Abilities[NwRules.AbilityCon] = 10;
+        player.MaxHitPoints = player.CurrentHitPoints = 30;
+        var swimming = f.World.System<SwimmingSystem>();
+        var ints = player.Locals.Ints;
+        swimming.Round(player, 1, 20);                                   // short by 9: under the water
+        Assert.Equal(1, ints[CreatureRules.LocalUnderwater]);
+        for (int i = 2; i <= 20; i++) swimming.Round(player, 1, 1);      // the breath holds for 20 rounds
+        Assert.Equal(30, HitPoints.Current(player));
+        Assert.Equal(0, ints.GetValueOrDefault(CreatureRules.LocalDrowning));
+        swimming.Round(player, 1, 20);                                   // round 21: a Constitution check, DC 10, passed by a 20
+        Assert.Equal(0, ints.GetValueOrDefault(CreatureRules.LocalDrowning));
+        swimming.Round(player, 1, 1);                                    // round 22: DC 11, failed
+        Assert.Equal(1, ints[CreatureRules.LocalDrowning]);
+        Assert.Equal(0, HitPoints.Current(player));
+        swimming.Round(player, 1, 1);
+        Assert.Equal(-1, HitPoints.Current(player));
+        swimming.Round(player, 1, 1);
+        Assert.True(player.IsDead);
+
+        // A pass brings a swimmer up and clears the count.
+        var other = f.Spawn("other", 5, 6, Commoner, pc: true);
+        other.Position = new Vector3(5, 6, 0);
+        swimming.Round(other, 1, 20);
+        Assert.Equal(1, other.Locals.Ints[CreatureRules.LocalUnderwater]);
+        swimming.Round(other, 20, 20);
+        Assert.Equal(0, other.Locals.Ints[CreatureRules.LocalUnderwater]);
+        Assert.Equal(0, other.Locals.Ints[CreatureRules.LocalBreath]);
+    }
+
+    [DataFact]
+    public void AWaterBreatherNeverGoesUnder()
+    {
+        var f = PoolArea();
+        var player = f.Spawn("gill", 5, 5, Commoner, pc: true);
+        player.Position = new Vector3(5, 5, 0);
+        player.Feats.Add(CreatureRules.WaterBreathingFeat);
+        f.World.System<SwimmingSystem>().Round(player, 1, 1);
+        Assert.Equal(0, player.Locals.Ints.GetValueOrDefault(CreatureRules.LocalUnderwater));
+        Assert.Equal(0, player.Locals.Ints.GetValueOrDefault(CreatureRules.LocalDrowning));
+    }
+
+    [Theory]
     [InlineData(9, 1, true)]
     [InlineData(9, 0, false)]
     [InlineData(10, 0, true)]

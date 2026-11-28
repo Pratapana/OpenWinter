@@ -9,8 +9,10 @@ namespace OpenWinter.Game.Rules;
 ///
 /// Tabletop rules (the module local OW_RULES_CLASSIC turns this off, leaving swimming to those races): a player of any
 /// race may go into deep water. Without a swim speed, a Swim check (DC 10, the skill's modifier, or Strength without the
-/// skill) is rolled each round of 6 seconds: a pass moves at half speed that round, a fail makes no headway. Drowning,
-/// armour and load are not modelled.
+/// skill) is rolled each round of 6 seconds (<see cref="Skills"/>' armour check penalty twice, -3 or -6 for a heavy load): a pass
+/// moves at half speed that round, a fail by 4 or less makes no headway, a fail by 5 or more goes under water, where the
+/// creature holds its breath for twice its Constitution in rounds and then makes a Constitution check (DC 10, +1 each
+/// round) or is taken to 0 hit points, then -1, then dies. <see cref="SwimmingSystem"/> keeps the rounds.
 /// </summary>
 public static partial class CreatureRules
 {
@@ -19,9 +21,10 @@ public static partial class CreatureRules
     /// <summary>Swim speed in feet; 0 for creatures that can't swim (every race without the column).</summary>
     public static int SwimSpeed(World world, Creature c) => Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkSwim", 0));
 
-    public const string LocalSwimRound = "OW_SWIM_ROUND", LocalSwimPass = "OW_SWIM_OK";
-    public const int SwimDc = 10;
-    const double RoundSeconds = 6.0;
+    public const string LocalSwimRound = "OW_SWIM_ROUND", LocalSwimPass = "OW_SWIM_OK", LocalUnderwater = "OW_SWIM_UNDER",
+        LocalBreath = "OW_SWIM_BREATH", LocalDrowning = "OW_SWIM_DROWN";
+    public const int SwimDc = 10, WaterBreathingFeat = 4793;
+    public const double SwimRoundSeconds = 6.0;
 
     /// <summary>May the creature go into deep water: a race with a swim speed, and under tabletop rules any player.</summary>
     public static bool CanSwim(World world, Creature c) => SwimSpeed(world, c) > 0 || (c.IsPC && Tabletop(world));
@@ -29,21 +32,40 @@ public static partial class CreatureRules
     /// <summary>The Swim check against <see cref="SwimDc"/>.</summary>
     public static bool SwimPasses(int roll, int bonus) => roll + bonus >= SwimDc;
 
-    /// <summary>Whether the creature has made this round's Swim check, rolling it at the round's first use.</summary>
-    static bool SwimmingThisRound(World world, Creature c)
+    /// <summary>How the Swim check went, by how far it fell short: 0 pass, 1 no headway (short by 4 or less), 2 under the water (by 5 or more).</summary>
+    public static int SwimOutcome(int roll, int bonus) => roll + bonus >= SwimDc ? 0 : roll + bonus > SwimDc - 5 ? 1 : 2;
+
+    /// <summary>Armour's and a shield's check penalty a second time (the Swim skill's own modifier has them once; tabletop doubles them).</summary>
+    public static int ExtraArmourCheckPenalty(World world, Creature c)
     {
-        int round = (int)(world.Time / RoundSeconds);
-        var ints = c.Locals.Ints;
-        if (ints.GetValueOrDefault(LocalSwimRound, -1) == round) return ints.GetValueOrDefault(LocalSwimPass) != 0;
+        if (c.PolymorphForm != null) return 0;
+        int armour = c.Equipment.TryGetValue(EquipSlot.Chest, out var a) ? Math.Abs(world.Resources.TwoDA("armor").GetInt(ArmourItemAC(world, a), "ACCHECK")) : 0;
+        int shield = c.Equipment.TryGetValue(EquipSlot.LeftHand, out var sh) ? Math.Abs(world.Resources.TwoDA("baseitems").GetInt(sh.BaseItem, "ArmorCheckPen")) : 0;
+        return armour + shield;
+    }
+
+    /// <summary>The check penalty a heavy load gives (3.5: medium load -3, heavy -6; here encumbered and overloaded).</summary>
+    public static int LoadCheckPenalty(Creature c) => c.LoadStage switch { <= 0 => 0, 1 => 3, _ => 6 };
+
+    /// <summary>The Swim check's modifier: the skill (or Strength without it), armour counted twice, and the load.</summary>
+    public static int SwimBonus(World world, Creature c)
+    {
         var skills = world.System<Skills.SkillSystem>();
         int skill = skills.Added("Swim");
-        int bonus = skill >= 0 ? skills.Bonus(c, skill) : Modifier(c.Abilities[NwRules.AbilityStr]);
-        bool pass = SwimPasses(Random.Shared.Next(1, 21), bonus);
-        ints[LocalSwimRound] = round;
-        ints[LocalSwimPass] = pass ? 1 : 0;
-        if (!pass) world.Output?.SendMessage(c, "You struggle against the water.");
-        return pass;
+        int bonus = skill >= 0 ? skills.Bonus(c, skill) : Modifier(c.Abilities[NwRules.AbilityStr]) - ExtraArmourCheckPenalty(world, c);
+        return bonus - (skill >= 0 ? ExtraArmourCheckPenalty(world, c) : 0) - LoadCheckPenalty(c);
     }
+
+    /// <summary>Whether the creature has made this round's Swim check (the swimming system rolls it; before the first roll it gets the benefit of the doubt).</summary>
+    static bool SwimmingThisRound(World world, Creature c)
+    {
+        int round = (int)(world.Time / SwimRoundSeconds);
+        var ints = c.Locals.Ints;
+        return ints.GetValueOrDefault(LocalSwimRound, -1) != round || ints.GetValueOrDefault(LocalSwimPass, 1) != 0;
+    }
+
+    /// <summary>A creature that doesn't need to hold its breath under water.</summary>
+    public static bool BreathesWater(World world, Creature c) => HasFeat(world, c, WaterBreathingFeat, ignoreUses: true);
 
     /// <summary>The ground of the creature's area as it can move over it.</summary>
     public static Walkmesh GroundFor(World world, Creature c) =>
