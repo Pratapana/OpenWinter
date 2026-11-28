@@ -251,16 +251,30 @@ public static partial class CreatureRules
     }
 
     /// <summary>Total item and effect adjustments to an ability: (bonus, penalty), both positive.</summary>
+    /// <summary>
+    /// A form that adds to the creature's own scores instead of replacing them (the Bear Warrior's Bear Form): the
+    /// creature local <c>OW_FORM_ADD</c> = 1 under a polymorph, with the bonuses in OW_FORM_STR / OW_FORM_DEX / OW_FORM_CON.
+    /// The Barbarian Rage's own Strength and Constitution bonus (spell 288) is replaced by the form's.
+    /// </summary>
+    public const string FormAddLocal = "OW_FORM_ADD";
+    public const int BarbarianRageSpell = 288;
+
+    static bool AddingForm(World w, Creature c) => Polymorph(w, c) != null && c.Locals.Ints.GetValueOrDefault(FormAddLocal) == 1;
+
     public static (int Bonus, int Penalty) AbilityAdjustments(World w, Creature c, int ability, bool effects = true, bool items = true)
     {
         int dec = 0;
+        bool formAdds = effects && ability is NwRules.AbilityStr or NwRules.AbilityCon && AddingForm(w, c);
         var bonuses = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.Ability, penalty: false);
         var penalties = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.Ability, penalty: true);
         foreach (var e in effects ? Effects(c) : Enumerable.Empty<Effect>())
         {
             switch (e.Type)
             {
-                case NwRules.EffectAbilityIncrease when e.Ints[0] == ability: bonuses.Add(e, e.Ints[1]); break;
+                case NwRules.EffectAbilityIncrease when e.Ints[0] == ability:
+                    if (formAdds && e.SpellId == BarbarianRageSpell) break;     // the form's bonus replaces the rage's
+                    bonuses.Add(e, e.Ints[1]);
+                    break;
                 case NwRules.EffectAbilityDecrease when e.Ints[0] == ability: penalties.Add(e, e.Ints[1]); break;
                 // A curse's Constitution loss sets in a moment after it is applied.
                 case NwRules.EffectCurse when (e.CurseBlockedAbilities & (1 << ability)) == 0
@@ -294,7 +308,9 @@ public static partial class CreatureRules
         if (ability is NwRules.AbilityStr or NwRules.AbilityCon or NwRules.AbilityDex && Polymorph(w, c) is { } p)
         {
             int v = ability == NwRules.AbilityStr ? p.Str : ability == NwRules.AbilityCon ? p.Con : p.Dex;
-            if (v > 0) score = v;
+            if (AddingForm(w, c))
+                score += c.Locals.Ints.GetValueOrDefault(ability == NwRules.AbilityStr ? "OW_FORM_STR" : ability == NwRules.AbilityCon ? "OW_FORM_CON" : "OW_FORM_DEX");
+            else if (v > 0) score = v;
         }
         return score + w.Resources.TwoDA("racialtypes").GetInt(c.Race, RacialAdjustColumns[ability]);
     }
