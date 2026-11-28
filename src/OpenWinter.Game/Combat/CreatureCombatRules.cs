@@ -367,6 +367,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
                 case CombatK.IpDecreasedEnhancement: penalty += Math.Abs(Value(p)); break;
             }
         }
+        if (ForkClassRules.OtherEndEnhancement(_w, a.Attacker, WeaponItem(a) ?? a.Attacker.Equipment.GetValueOrDefault(EquipSlot.RightHand), a.OffHand, a.ExtraAttack) is int other) best = other;
         return best - penalty;
     }
 

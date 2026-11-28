@@ -341,7 +341,21 @@ public static class ForkClassRules
         return theirs >= mine;
     }
 
-    public const string TripDropLocal = "OW_TRIP_DROP", ShakenTag = "ZH_Shaken";
+    public const string TripDropLocal = "OW_TRIP_DROP", ShakenTag = "ZH_Shaken", EndLocal = "OW_END", SecondEndLocal = "OW_END2";
+
+    /// <summary>
+    /// A double weapon's two ends (tabletop rules; classic keeps one enhancement for the whole item). The item local OW_END2 is
+    /// the other end's enhancement plus one (unset or 0: the same as the first end, as in the original). The other end is the
+    /// one an off-hand attack strikes with, and the one an extra attack (Flurry of Strikes) or a throw uses while the
+    /// creature's local OW_END is 1. Returns the enhancement to use instead of the item's own, or null.
+    /// </summary>
+    public static int? OtherEndEnhancement(World w, Creature attacker, Item? weapon, bool offHand, bool extra)
+    {
+        if (!Pnp(w) || weapon == null || !Flag(w, weapon, "Double")) return null;
+        int second = weapon.Locals.Ints.GetValueOrDefault(SecondEndLocal);
+        if (second <= 0) return null;
+        return offHand || (extra && attacker.Locals.Ints.GetValueOrDefault(EndLocal) == 1) ? second - 1 : null;
+    }
 
     /// <summary>
     /// fork_commonfeat.2da (Feat): feats every creature with a class level has (the tabletop's actions that need no feat, such as

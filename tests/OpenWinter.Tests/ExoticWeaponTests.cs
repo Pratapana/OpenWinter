@@ -208,4 +208,23 @@ public class ExoticWeaponTests
         w.Register(sword); pc.Equipment[EquipSlot.RightHand] = sword; sword.Possessor = pc.Id;
         Assert.True(ForkClassRules.DropsWeaponToAvoidFall(pc));
     }
+
+    [DataFact]
+    public void ADoubleWeaponsOtherEndHasItsOwnEnhancement()
+    {
+        var (f, pc, w, _) = Setup(); using var _ = f;
+        var staff = Weapon(w, TwoBladed);
+        Assert.Null(ForkClassRules.OtherEndEnhancement(w, pc, staff, true, false));          // no OW_END2: both ends alike, as in the original
+        staff.Locals.Ints[ForkClassRules.SecondEndLocal] = 3;                                  // the other end is +2
+        Assert.Equal(2, ForkClassRules.OtherEndEnhancement(w, pc, staff, true, false));      // the off-hand attack strikes with it
+        Assert.Null(ForkClassRules.OtherEndEnhancement(w, pc, staff, false, false));         // the main attack uses the first end
+        Assert.Null(ForkClassRules.OtherEndEnhancement(w, pc, staff, false, true));          // an extra attack too, until the choice is made
+        pc.Locals.Ints[ForkClassRules.EndLocal] = 1;
+        Assert.Equal(2, ForkClassRules.OtherEndEnhancement(w, pc, staff, false, true));      // chosen: the extra attack uses the other end
+        var sword = Weapon(w, Longsword);
+        sword.Locals.Ints[ForkClassRules.SecondEndLocal] = 3;
+        Assert.Null(ForkClassRules.OtherEndEnhancement(w, pc, sword, true, false));          // not a double weapon
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Null(ForkClassRules.OtherEndEnhancement(w, pc, staff, true, false));          // classic: one enhancement for the item
+    }
 }
