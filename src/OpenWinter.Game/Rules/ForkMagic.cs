@@ -11,7 +11,7 @@ namespace OpenWinter.Game.Rules;
 /// Columns: Race (RACIAL_TYPE_*), Feat, Local (a creature local that must be set), Kind (CL, SAVE or RESONANCE),
 /// Descriptor and Subschool (hex bit masks), School (spells.2da letter), Caster (saves only: text the appearance
 /// label of an elemental or outsider caster must hold, e.g. Water), CapToLevel (1: a caster level bonus never takes
-/// the caster level past the character's hit dice), Bonus (0 with a Local: the local's value). **** means "any"; a row must name who
+/// the caster level past the character's hit dice), CasterRace (saves only: RACIAL_TYPE_* the caster must have), Bonus (0 with a Local: the local's value). **** means "any"; a row must name who
 /// it is for (Race, Feat or Local) and may narrow the spells (School, else Descriptor, else Subschool). Matching rows
 /// add up.
 /// </summary>
@@ -30,6 +30,7 @@ public static partial class CreatureRules
         foreach (var (t, r) in ForkMagicRows(w, c, kind, spell))
         {
             if (t.Get(r, "Caster") is { Length: > 0 } needed && !CasterLooksLike(w, versus, needed)) continue;
+            if (t.GetInt(r, "CasterRace", -1) is >= 0 and var casterRace && CasterOf(w, versus)?.Race != casterRace) continue;
             if (!SpellMatches(w, kind == MagicCasterLevel ? c : null, t, r, spell)) continue;
             int bonus = t.GetInt(r, "Bonus", 0);
             if (bonus == 0 && t.Get(r, "Local") is { Length: > 0 } local) bonus = c.Locals.Ints.GetValueOrDefault(local);
@@ -43,7 +44,8 @@ public static partial class CreatureRules
     static IEnumerable<(Aurora.Formats.TwoDA Table, int Row)> ForkMagicRows(World w, Creature c, string kind, int spell)
     {
         if (spell < 0 || w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0) yield break;
-        var t = w.Resources.TwoDA("fork_magic");
+        // fork_magic.2da comes with the races; fork_class_magic.2da (same columns) with the restored classes.
+        foreach (var t in new[] { w.Resources.TwoDA("fork_magic"), w.Resources.TwoDA("fork_class_magic") })
         for (int r = 0; r < t.RowCount; r++)
         {
             if (!t.Get(r, "Kind").Equals(kind, StringComparison.OrdinalIgnoreCase)) continue;
