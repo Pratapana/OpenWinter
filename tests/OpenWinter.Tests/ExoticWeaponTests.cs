@@ -13,7 +13,7 @@ namespace OpenWinter.Tests;
 /// <summary>Exotic Weapon Master stunts that change the combat rules (feats a module adds; fork_exotic.2da names the exotic weapons).</summary>
 public class ExoticWeaponTests
 {
-    const int Kukri = 42, Katana = 41, TwoBladed = 12, Longsword = 1, Shuriken = 59;
+    const int Kukri = 42, Katana = 41, TwoBladed = 12, Longsword = 1, Shuriken = 59, Whip = 111;
     const int Twin = 27022, Uncanny = 27024, DoubleDefense = 27014, Strikes = 27017, CloseQuarters = 27013;
 
     static (ModuleTransitionTests.Fixture F, Creature Pc, World W, CreatureCombatRules Rules) Setup()
@@ -23,7 +23,7 @@ public class ExoticWeaponTests
         var w = f.Server.World;
         var source = new MemorySource("fork exotic");
         source.Set(ResKey.Of("fork_exotic", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
-            "2DA V2.0\r\n\r\n   BaseItem Light Double Reach\r\n0  42 1 0 0\r\n1  41 0 0 0\r\n2  12 0 1 0\r\n3  59 0 0 0\r\n"));
+            "2DA V2.0\r\n\r\n   BaseItem Light Double Reach Trip\r\n0  42 1 0 0 0\r\n1  41 0 0 0 0\r\n2  12 0 1 0 0\r\n3  59 0 0 0 0\r\n4  111 0 0 0 1\r\n"));
         w.Resources.AddFirst(source);
         var rules = (CreatureCombatRules)typeof(CombatSystem).GetProperty("Creature", BindingFlags.NonPublic | BindingFlags.Instance)!
             .GetValue(w.System<CombatSystem>())!;
@@ -112,5 +112,33 @@ public class ExoticWeaponTests
         pc.Feats.Add(CloseQuarters);
         Assert.True(ForkClassRules.NoShotProvocation(w, pc, shuriken));
         Assert.False(ForkClassRules.NoShotProvocation(w, pc, Weapon(w, Longsword)));
+    }
+
+    [DataFact]
+    public void TripAttackNeedsAMeleeExoticWeaponAndTheWhipAddsTwo()
+    {
+        var (f, pc, w, rules) = Setup(); using var _ = f;
+        Assert.True(ForkClassRules.CanTripWith(w, Weapon(w, Katana)));
+        Assert.False(ForkClassRules.CanTripWith(w, Weapon(w, Longsword)));
+        var whip = Weapon(w, Whip);
+        int Mod(Item weapon, int feat) => rules.SpecialAttackModifier(new AttackContext
+            { World = w, Attacker = pc, Target = pc, Dice = new Mid(), Weapon = weapon, SpecialAttack = CombatK.SpecialKnockdown, SpecialFeat = feat });
+        int plain = Mod(Weapon(w, Katana), ForkClassRules.FeatExoticTrip);
+        Assert.Equal(plain + 2, Mod(whip, ForkClassRules.FeatExoticTrip));
+        Assert.Equal(plain, Mod(whip, CombatK.FeatKnockdown));           // the +2 belongs to the stunt, not to Knockdown
+    }
+
+    [DataFact]
+    public void RangedDisarmNeedsAnExoticWeaponAndCountsItAsLight()
+    {
+        var (f, pc, w, rules) = Setup(); using var _ = f;
+        Assert.True(ForkClassRules.CanDisarmFrom(w, Weapon(w, Shuriken)));
+        Assert.False(ForkClassRules.CanDisarmFrom(w, Weapon(w, Longsword)));
+        var victim = w.Creatures.FromBlueprint("nw_goblina")!;
+        victim.Equipment[EquipSlot.RightHand] = Weapon(w, Longsword);
+        int Mod(Item weapon, int feat) => rules.SpecialAttackModifier(new AttackContext
+            { World = w, Attacker = pc, Target = victim, Dice = new Mid(), Weapon = weapon, SpecialAttack = CombatK.SpecialDisarm, SpecialFeat = feat });
+        var shuriken = Weapon(w, Shuriken);
+        Assert.True(Mod(shuriken, ForkClassRules.FeatExoticRangedDisarm) <= Mod(shuriken, CombatK.FeatDisarm));
     }
 }

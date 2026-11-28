@@ -80,7 +80,7 @@ public static class ForkClassRules
     // BaseItem, Light (1 = a light weapon), Double (1 = double weapon), Reach (1 = a long weapon).
 
     public const int FeatCloseQuarters = 27013, FeatDoubleWeaponDefense = 27014, FeatFlurryOfStrikes = 27017,
-        FeatStunningBlow = 27020, FeatTwinExotic = 27022, FeatUncannyBlow = 27024;
+        FeatStunningBlow = 27020, FeatTwinExotic = 27022, FeatUncannyBlow = 27024, FeatExoticRangedDisarm = 27018, FeatExoticTrip = 27023;
 
     static int ExoticRow(World w, Item? item)
     {
@@ -115,6 +115,14 @@ public static class ForkClassRules
         if (!c.Equipment.TryGetValue(EquipSlot.RightHand, out var main) || !Flag(w, main, "Double") || !Owns(w, c, FeatDoubleWeaponDefense)) return 0;
         return 1;
     }
+
+    /// <summary>Trip Attack: knock a foe down with a melee exotic weapon; +2 on the attempt when the weapon is one that trips (the whip).</summary>
+    public static bool CanTripWith(World w, Item? weapon) => weapon != null && IsExotic(w, weapon);
+
+    public static int TripWeaponBonus(World w, Item? weapon) => Flag(w, weapon, "Trip") ? 2 : 0;
+
+    /// <summary>Ranged Disarm: a ranged exotic weapon can disarm, and counts as a light weapon for the attempt.</summary>
+    public static bool CanDisarmFrom(World w, Item? weapon) => weapon != null && IsExotic(w, weapon);
 
     /// <summary>Close-Quarters Combat: shooting an exotic ranged weapon provokes no attack of opportunity.</summary>
     public static bool NoShotProvocation(World w, Creature shooter, Item? weapon) =>

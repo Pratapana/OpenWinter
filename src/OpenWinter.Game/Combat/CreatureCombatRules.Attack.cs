@@ -228,12 +228,17 @@ public sealed partial class CreatureCombatRules
         var c = a.Attacker;
         switch (a.SpecialAttack)
         {
-            case CombatK.SpecialKnockdown or CombatK.SpecialImprovedKnockdown: return RI("KNOCKDOWN_TO_HIT_MODIFIER", -4);
+            case CombatK.SpecialKnockdown or CombatK.SpecialImprovedKnockdown:
+                return RI("KNOCKDOWN_TO_HIT_MODIFIER", -4) + (a.SpecialFeat == ForkClassRules.FeatExoticTrip ? ForkClassRules.TripWeaponBonus(_w, a.Weapon) : 0);
             case CombatK.SpecialDisarm or CombatK.SpecialImprovedDisarm:
             {
                 int m = a.SpecialAttack == CombatK.SpecialImprovedDisarm ? RI("IMPROVED_DISARM_TO_HIT_MODIFIER", -4) : RI("DISARM_TO_HIT_MODIFIER", -6);
                 if (a.Target is Creature t && Weapons(t).Main is { } theirs)
-                    m += (Stats(a.Weapon).Size - Stats(theirs).Size) * RI("DISARM_WEAPON_SIZE_MODIFIER", 4);
+                {
+                    // Ranged Disarm counts the ranged weapon as a light one.
+                    int ours = a.SpecialFeat == ForkClassRules.FeatExoticRangedDisarm ? Math.Min(Stats(a.Weapon).Size, 2) : Stats(a.Weapon).Size;
+                    m += (ours - Stats(theirs).Size) * RI("DISARM_WEAPON_SIZE_MODIFIER", 4);
+                }
                 return m;
             }
             case CombatK.SpecialCalledShotArm or CombatK.SpecialCalledShotLeg: return RI("CALLED_SHOT_TO_HIT_MODIFIER", -4);

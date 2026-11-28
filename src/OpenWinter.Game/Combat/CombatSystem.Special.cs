@@ -14,7 +14,7 @@ public sealed partial class CombatSystem
     {
         CombatK.FeatKnockdown, CombatK.FeatImprovedKnockdown, CombatK.FeatDisarm, CombatK.FeatImprovedDisarm,
         CombatK.FeatCalledShot, CombatK.FeatSap, CombatK.FeatStunningFist, NwRules.FeatSmiteEvil, NwRules.FeatSmiteGood,
-        CombatK.FeatQuiveringPalm,
+        CombatK.FeatQuiveringPalm, ForkClassRules.FeatExoticTrip, ForkClassRules.FeatExoticRangedDisarm,
     };
 
     public static bool IsAttackFeat(int feat) => AttackFeats.Contains(feat);
@@ -53,8 +53,13 @@ public sealed partial class CombatSystem
             CombatK.FeatCalledShot => subFeat == CombatK.SpecialCalledShotArm ? CombatK.SpecialCalledShotArm : CombatK.SpecialCalledShotLeg,
             CombatK.FeatSap => CombatK.SpecialSap,
             CombatK.FeatStunningFist => CombatK.SpecialStunningFist,
+            ForkClassRules.FeatExoticTrip => CombatK.SpecialKnockdown,
+            ForkClassRules.FeatExoticRangedDisarm => CombatK.SpecialDisarm,
             _ => 0,
         };
+        // Exotic Weapon Master: a trip with a melee exotic weapon, a disarm with a ranged one.
+        if (feat == ForkClassRules.FeatExoticTrip && (a.Ranged || !ForkClassRules.CanTripWith(_world, a.Weapon))) { a.SpecialFeat = -1; return; }
+        if (feat == ForkClassRules.FeatExoticRangedDisarm) { if (!a.Ranged || !ForkClassRules.CanDisarmFrom(_world, a.Weapon)) a.SpecialFeat = -1; else a.SpecialAttack = special; return; }
         if (a.Ranged && special != 0) { a.SpecialFeat = -1; return; }
         if (feat == CombatK.FeatQuiveringPalm && !a.Unarmed) { a.SpecialFeat = -1; return; }
         a.SpecialAttack = special;
