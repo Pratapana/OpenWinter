@@ -192,6 +192,61 @@ public class SkillTests
     }
 
     [Theory]
+    [InlineData(1, -8)]
+    [InlineData(2, -4)]
+    [InlineData(3, 0)]
+    [InlineData(4, 4)]
+    [InlineData(5, 8)]
+    public void AGrappleCheckAddsTheSizeModifier(int size, int modifier) => Assert.Equal(modifier, GrappleSystem.SizeModifier(size));
+
+    [DataFact]
+    public void AGrappleHoldsBothSidesTheHeldBreaksFreeOrIsCrushedAndClassicRulesHaveNone()
+    {
+        var f = FlatArea();
+        var holder = f.Spawn("holder", 10, 10, Hostile);
+        var held = f.Spawn("held", 11, 10, Commoner);
+        var grapple = f.World.System<GrappleSystem>();
+        bool Entangled(Creature c) => c.Effects.Any(e => e.Type == NwRules.EffectEntangle && e.Tag == GrappleSystem.HoldTag);
+
+        Assert.False(grapple.Begin(holder, held, holderRoll: 1, heldRoll: 20));    // the attacked side wins: nothing
+        Assert.Null(grapple.HolderOf(held));
+        Assert.True(grapple.Begin(holder, held, holderRoll: 20, heldRoll: 1));
+        Assert.Same(holder, grapple.HolderOf(held));
+        Assert.True(grapple.IsHolding(holder));
+        Assert.True(Entangled(holder) && Entangled(held));
+        Assert.False(grapple.Begin(holder, f.Spawn("third", 12, 10, Commoner), holderRoll: 20, heldRoll: 1));   // already holding
+
+        int hp = HitPoints.Current(held);
+        grapple.Round(held, heldRoll: 1, holderRoll: 20, damageRoll: 3);          // the holder wins the round: it crushes
+        Assert.True(HitPoints.Current(held) < hp);
+        Assert.Same(holder, grapple.HolderOf(held));
+        grapple.Round(held, heldRoll: 20, holderRoll: 1);                         // the held creature wins: free
+        Assert.Null(grapple.HolderOf(held));
+        Assert.False(Entangled(holder) || Entangled(held));
+
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.False(grapple.Begin(holder, held, holderRoll: 20, heldRoll: 1));
+    }
+
+    [DataFact]
+    public void ARequestFromAScriptStartsAGrappleAndWalkingAwayEndsIt()
+    {
+        var f = FlatArea();
+        var holder = f.Spawn("holder", 10, 10, Hostile);
+        var held = f.Spawn("held", 11, 10, Commoner);
+        holder.Locals.Objects[GrappleSystem.RequestLocal] = held.Id;
+        f.World.System<GrappleSystem>().Step(1f);
+        var grapple = f.World.System<GrappleSystem>();
+        Assert.False(holder.Locals.Objects.ContainsKey(GrappleSystem.RequestLocal));   // taken up
+        if (grapple.HolderOf(held) != null)                                          // a random opposed check: held or not, the hold ends when they are apart
+        {
+            held.Position = new Vector3(20, 10, 0);
+            grapple.Step(1f);
+            Assert.Null(grapple.HolderOf(held));
+        }
+    }
+
+    [Theory]
     [InlineData(10, 0, 0)]
     [InlineData(9, 0, 1)]
     [InlineData(6, 0, 1)]     // short by 4: no headway
