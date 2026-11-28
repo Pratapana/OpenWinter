@@ -12,7 +12,7 @@ namespace OpenWinter.Game.Spells;
 /// keeps per-player spell targeting overrides (SetSpellTargetingData), and resolves counterspells.
 /// Casting itself (range, animations, slots, interruption) is <see cref="CastSpellAction"/>.
 /// </summary>
-public sealed class SpellSystem : IWorldSystem
+public sealed partial class SpellSystem : IWorldSystem
 {
     readonly World _world;
     readonly Dictionary<(uint Player, int Spell), TargetingData> _targeting = new();
@@ -39,8 +39,12 @@ public sealed class SpellSystem : IWorldSystem
     /// <summary>The metamagic of the spell whose impact script is running now (0 outside one): Widen doubles the shapes it asks for.</summary>
     public int ImpactMeta;
 
-    public void RunImpact(GameObject caster, SpellCastInfo info, Item? item = null, string? impactScript = null)
+    /// <summary>How many times an impact script has been run (a count the metamagic checks read).</summary>
+    public int ImpactRuns;
+
+    void RunImpactOnce(GameObject caster, SpellCastInfo info, Item? item = null, string? impactScript = null)
     {
+        ImpactRuns++;
         caster.LastSpell = info;
         if (item != null) info.CastItem = item.Id;
         var script = impactScript is { Length: > 0 } own ? (own == "****" ? "" : own) : SpellTable.ImpactScript(_world, info.SpellId);

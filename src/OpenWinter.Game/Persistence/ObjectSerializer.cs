@@ -300,7 +300,7 @@ public static partial class ObjectSerializer
                 {
                     if (cc.Memorized[lvl].Count == 0) e.Remove(memLabel);
                     else e.SetList(memLabel, cc.Memorized[lvl].Select(m => new GffStruct(3).SetWord("Spell", m.Spell)
-                        .SetByte("SpellFlags", 1).SetRowId("SpellMetaMagic", m.Meta).SetInt("Ready", m.Ready ? 1 : 0)).ToList());
+                        .SetByte("SpellFlags", 1).Set("SpellMetaMagic", m.Meta > 65535 ? GffType.DWord : m.Meta > 255 ? GffType.Word : GffType.Byte, m.Meta > 65535 ? (object)(uint)m.Meta : m.Meta > 255 ? (object)(ushort)m.Meta : (object)(byte)m.Meta).SetInt("Ready", m.Ready ? 1 : 0)).ToList());
                 }
             }
             classes.Add(e);

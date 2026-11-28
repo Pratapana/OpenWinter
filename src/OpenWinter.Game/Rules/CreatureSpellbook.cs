@@ -300,7 +300,7 @@ public static partial class CreatureRules
 
     /// <summary>The cost for this caster: what its feats take off (Improved Maximize Spell of the Arcane Scholar).</summary>
     public static int MetaMagicCost(World w, Creature c, int meta) =>
-        meta == 0 ? 0 : Math.Max(1, MetaMagicCost(w, meta) - ForkMetaMagic.Cut(w, c, meta));
+        meta == 0 || MetaMagicCost(w, meta) == 0 ? 0 : Math.Max(1, MetaMagicCost(w, meta) - ForkMetaMagic.Cut(w, c, meta));
 
     /// <summary>Uses left of a spell for one class (GetSpellUsesLeft).</summary>
     public static int SpellUsesLeft(World w, Creature c, int cls, int spell, int meta = NwRules.MetaNone, int domainLevel = 0)

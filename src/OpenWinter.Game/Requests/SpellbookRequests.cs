@@ -22,7 +22,10 @@ public static class SpellbookRequests
 
     /// <summary><see cref="MetaFeats"/> plus the metamagic the module adds (fork_metamagic.2da).</summary>
     public static IEnumerable<(int Meta, int Feat, string Name)> MetaFeatsOf(World w) =>
-        MetaFeats.Concat(ForkMetaMagic.Listed(w));
+        MetaFeats.Concat(ForkMetaMagic.Listed(w).Select(m => (m.Meta, m.Feat, FeatName(w, m.Feat) + m.Name)));
+
+    static string FeatName(World w, int feat) =>
+        uint.TryParse(w.Resources.TwoDA("feat").Get(feat, "FEAT"), out uint strref) ? w.Resources.TlkString(strref) : w.Resources.TwoDA("feat").Get(feat, "LABEL");
 
     [ClientRequest("spellbook")]
     static void Spellbook(Request r) => SendBook(r);
