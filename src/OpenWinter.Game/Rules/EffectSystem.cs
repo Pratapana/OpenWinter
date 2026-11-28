@@ -190,6 +190,7 @@ public sealed partial class EffectSystem : IWorldSystem
             leaf.AppliedAt = now;
             leaf.ExpiresAt = durationType == k.Temporary ? now + leaf.Duration : 0;
             leaf.Hidden = hidden;
+            if (durationType == k.Temporary) PersistLanding(leaf);
             if (!Admit(k, leaf, target)) continue;
             // Native keeps the curse's original payload, but suppresses penalties
             // permanently if ability-decrease immunity is present on application.

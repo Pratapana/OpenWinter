@@ -52,6 +52,7 @@ public sealed class SpellSystem : IWorldSystem
         using var prc = info.CastItem == GameObject.InvalidId ? Rules.CreatureRules.PrcCasterLevelAdjustment(_world, caster, info.ClassType) : null;
         var fx = _world.System<Rules.EffectSystem>();
         long mark = fx.LastId;
+        if (info.MetaMagic != Rules.ForkMetaMagic.Persistent) fx.EndPersistWindow(caster.Id, info.SpellId);
         var knownAreas = info.MetaMagic is Rules.ForkMetaMagic.Persistent or Rules.ForkMetaMagic.Widen ? _world.AllObjects.OfType<AreaOfEffect>().Select(a => a.Id).ToHashSet() : null;
         int outer = ImpactMeta;
         ImpactMeta = info.MetaMagic;

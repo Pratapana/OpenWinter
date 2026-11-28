@@ -22,8 +22,35 @@ public sealed partial class EffectSystem
                 }
         // The area-effect objects the spell made (a Fog, a Wall) and the auras it put on someone: they were created with the
         // spell's own duration, so they last a day from now.
+        double windowEnd = _world.Time + DelayedEffectSeconds;
         foreach (var aoe in _world.AllObjects.OfType<AreaOfEffect>().ToList())
-            if ((knownAreas != null ? !knownAreas.Contains(aoe.Id) : aoe.EffectId > afterId) && aoe.Creator == creator && aoe.SpellId == spell && aoe.ExpiresAt > 0 && aoe.ExpiresAt < _world.Time + seconds)
-                aoe.ExpiresAt = _world.Time + seconds;
+            if ((knownAreas != null ? !knownAreas.Contains(aoe.Id) : aoe.EffectId > afterId) && aoe.Creator == creator && aoe.SpellId == spell && aoe.ExpiresAt > 0)
+            {
+                if (aoe.ExpiresAt < _world.Time + seconds) aoe.ExpiresAt = _world.Time + seconds;
+                windowEnd = Math.Max(windowEnd, aoe.ExpiresAt);   // what the area applies to those inside, for as long as it stands
+            }
+        // What the spell's scripts put on someone later (a DelayCommand, an area's heartbeat) is persistent too, for as long as the window lasts.
+        _persistWindows.RemoveAll(x => x.Until <= _world.Time);
+        _persistWindows.Add((creator, spell, windowEnd, seconds));
+    }
+
+    /// <summary>How long after a Persistent Spell goes off effects it applies from delayed scripts still last a day (when it made no area).</summary>
+    public const double DelayedEffectSeconds = 12;
+
+    readonly List<(uint Creator, int Spell, double Until, float Seconds)> _persistWindows = new();
+
+    /// <summary>A plain cast of the same spell by the same caster ends the earlier Persistent one's window.</summary>
+    public void EndPersistWindow(uint creator, int spell) => _persistWindows.RemoveAll(x => x.Creator == creator && x.Spell == spell);
+
+    /// <summary>A temporary effect landing inside a Persistent Spell's window lasts the window's seconds.</summary>
+    void PersistLanding(Scripting.Effect leaf)
+    {
+        if (_persistWindows.Count == 0 || leaf.SpellId < 0) return;
+        foreach (var w in _persistWindows)
+            if (w.Until > _world.Time && w.Creator == leaf.Creator && w.Spell == leaf.SpellId && leaf.Duration < w.Seconds)
+            {
+                leaf.Duration = w.Seconds;
+                leaf.ExpiresAt = leaf.AppliedAt + w.Seconds;
+            }
     }
 }
