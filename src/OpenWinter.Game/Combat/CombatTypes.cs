@@ -128,6 +128,8 @@ public sealed class DamageRoll
     /// <summary>Sneak attack and death attack damage included in <see cref="ByType"/>.</summary>
     public int Sneak;
     public bool DeathAttack;
+    /// <summary>The sneak attack gave up a die for a bleeding wound (Invisible Blade); the wound starts when the blow lands.</summary>
+    public bool Bleed;
     public int Total => ByType.Values.Sum();
     public void Add(int type, int amount)
     {

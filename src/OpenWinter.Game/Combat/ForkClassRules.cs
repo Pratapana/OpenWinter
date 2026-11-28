@@ -1,6 +1,7 @@
 using OpenWinter.Aurora.Formats;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
 using OpenWinter.Game.Skills;
 
 namespace OpenWinter.Game.Combat;
@@ -123,6 +124,57 @@ public static class ForkClassRules
 
     /// <summary>Ranged Disarm: a ranged exotic weapon can disarm, and counts as a light weapon for the attempt.</summary>
     public static bool CanDisarmFrom(World w, Item? weapon) => weapon != null && IsExotic(w, weapon);
+
+    // ------------------------------------------------------------------ Invisible Blade
+    // fork_blade.2da (BaseItem): the dagger-type weapons the class's sneak attack, defense and feints work with.
+    public const int FeatDaggerSneak1 = 27035, FeatDaggerSneak2 = 27036, FeatDaggerSneak3 = 27037, FeatUnfettered = 27038,
+        FeatBleeding = 27039, FeatFeintMastery = 27041;
+    public const string BleedModeLocal = "OW_BLEED", FeintByLocal = "OW_FEINT_BY", BleedTag = "ZH_Bleed";
+
+    public static bool IsBlade(World w, Item? item)
+    {
+        if (item == null) return false;
+        var t = w.Resources.TwoDA("fork_blade");
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.GetInt(i, "BaseItem", -1) == item.BaseItem) return true;
+        return false;
+    }
+
+    /// <summary>Dagger Sneak Attack: 1d6 / 2d6 / 3d6 more sneak damage, only with a dagger-type weapon; it adds to other sneak attack dice.</summary>
+    public static int DaggerSneakDice(World w, Creature c, Item? weapon)
+    {
+        if (!IsBlade(w, weapon)) return 0;
+        if (Owns(w, c, FeatDaggerSneak3)) return 3;
+        if (Owns(w, c, FeatDaggerSneak2)) return 2;
+        return Owns(w, c, FeatDaggerSneak1) ? 1 : 0;
+    }
+
+    /// <summary>Unfettered Defense: the Intelligence bonus (if any) as a bonus to AC, with no armour, no shield and only dagger-type weapons in hand.</summary>
+    public static int UnfetteredDefense(World w, Creature c)
+    {
+        if (!Owns(w, c, FeatUnfettered) || CreatureRules.ArmourBaseAC(w, c) != 0) return 0;
+        c.Equipment.TryGetValue(EquipSlot.RightHand, out var main);
+        c.Equipment.TryGetValue(EquipSlot.LeftHand, out var off);
+        if (!IsBlade(w, main) || off != null && !IsBlade(w, off)) return 0;
+        return Math.Max(0, CreatureRules.AbilityModifier(w, c, NwRules.AbilityInt));
+    }
+
+    /// <summary>Bleeding Wound: the attacker has chosen to trade 1d6 sneak damage for a bleeding wound, and strikes with a dagger-type weapon.</summary>
+    public static bool BleedingChosen(World w, Creature c, Item? weapon) =>
+        c.Locals.Ints.GetValueOrDefault(BleedModeLocal) == 1 && Owns(w, c, FeatBleeding) && IsBlade(w, weapon);
+
+    /// <summary>The wound itself: an effect that runs zh_cl_il_bleed every round (1 damage); several wounds add up.</summary>
+    public static void StartBleeding(World w, Creature attacker, Creature target)
+    {
+        var k = EffectConstants.Of(w);
+        var e = new Effect { Type = k.RunScript, SubType = k.Extraordinary, Creator = attacker.Id, Tag = BleedTag };
+        e.Strings[3] = "zh_cl_il_bleed";
+        e.Floats[0] = 6f;
+        w.System<EffectSystem>().Apply(e, k.Permanent, target, 0);
+    }
+
+    /// <summary>Uncanny Feint: the target is denied its Dexterity bonus against this attacker's next attack.</summary>
+    public static bool Feinted(Creature attacker, Creature target) => target.Locals.Ints.GetValueOrDefault(FeintByLocal) == (int)attacker.Id;
 
     // ------------------------------------------------------------------ Elocater
     public const int FeatOpportunistic2 = 27029, FeatOpportunistic4 = 27030, FeatOpportunistic6 = 27031;

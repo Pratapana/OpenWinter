@@ -313,7 +313,7 @@ public sealed partial class CreatureCombatRules
     }
 
     /// <summary>Sneak attack dice the attacker has (the best feat of each chain), and death attack dice.</summary>
-    public (int Sneak, int Death) SneakDice(Creature c)
+    public (int Sneak, int Death) SneakDice(Creature c, Item? weapon = null)
     {
         // Feats owned outright: feat.2da chains them by SUCCESSOR, and Death Attack 20's successor is Sneak Attack 10,
         // so following successors would give every rogue with Sneak Attack 10 twenty death attack dice.
@@ -322,6 +322,7 @@ public sealed partial class CreatureCombatRules
         foreach (var chain in CombatK.SneakAttackChains)
             for (int i = chain.Length - 1; i >= 0; i--)
                 if (owned.Contains(chain[i])) { sneak += i + 1; break; }
+        sneak += ForkClassRules.DaggerSneakDice(_w, c, weapon);
         int death = 0;
         for (int i = CombatK.DeathAttackChain.Length - 1; i >= 0; i--)
             if (owned.Contains(CombatK.DeathAttackChain[i])) { death = i + 1; break; }
@@ -335,6 +336,8 @@ public sealed partial class CreatureCombatRules
     void SneakAttack(AttackContext a, DamageRoll d, int baseType)
     {
         if (!SneakAttackApplies(a, out int sneak, out int death)) return;
+        // Bleeding Wound: one die less sneak damage, a wound that bleeds after the blow.
+        if (sneak + death > 1 && ForkClassRules.BleedingChosen(_w, a.Attacker, a.Weapon)) { sneak--; d.Bleed = true; }
         int amount = a.Dice.Roll(sneak + death, 6);
         d.Add(baseType, amount);
         d.Sneak = amount;
@@ -353,7 +356,7 @@ public sealed partial class CreatureCombatRules
         sneak = death = 0;
         if (!(a.TargetDeniedDex || a.FlatFooted || a.Flanked) || a.Target is not Creature) return false;
         if (a.Ranged && a.Distance > RF("MAX_RANGED_SNEAK_ATTACK_DISTANCE", 10f)) return false;
-        (sneak, death) = SneakDice(a.Attacker);
+        (sneak, death) = SneakDice(a.Attacker, a.Weapon);
         if (!(a.TargetDeniedDex || a.FlatFooted)) death = 0;
         return sneak + death > 0;
     }

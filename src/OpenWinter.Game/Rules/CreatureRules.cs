@@ -699,7 +699,7 @@ public static partial class CreatureRules
             var cap = w.Resources.TwoDA("armor").Get(p.Armour, "DEXBONUS");
             if (cap.Length > 0 && int.TryParse(cap, out int max)) dex = Math.Min(dex, max);
         }
-        p.Dex = dex;
+        p.Dex = dex + Combat.ForkClassRules.UnfetteredDefense(w, c);       // Invisible Blade: lost with the Dexterity bonus
         p.Size = poly == null ? SizeACModifier(w, c.Size) : 0;
 
         // Bonuses of one type don't stack (best applies) except dodge; so do penalties. Each comes off its own type.
