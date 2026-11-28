@@ -43,6 +43,7 @@ public static class Movement
     public static void Step(World world, Creature c, float dt)
     {
         if (c.Area == null) return;
+        if (Rules.CreatureRules.StepAltitude(c, dt)) world.MarkChanged(c);
         if (c.DriveInput != null)
         {
             if (!c.IsDead && c.Commandable && world.Time <= c.DriveExpires && c.Actions.Count == 0) { Driving.Step(world, c, dt); return; }
@@ -188,7 +189,8 @@ public static class Movement
     static Vector3? Unblocked(World world, Creature c, Vector3? next) =>
         next is { } p && PersonalSpace.Step(world, c, p) == null ? p : null;
 
-    static Vector3? TryMove(World world, Creature c, Vector2 step) => Step(Rules.CreatureRules.GroundFor(world, c), c.Position, step);
+    static Vector3? TryMove(World world, Creature c, Vector2 step) =>
+        Step(Rules.CreatureRules.GroundFor(world, c), c.Position, step, Rules.CreatureRules.IsFlying(c) ? Rules.CreatureRules.FlyStep : MaxStep);
 
     /// <summary>
     /// Where a step from <paramref name="from"/> lands on the ground, or null where the walkmesh doesn't let a creature
@@ -198,11 +200,11 @@ public static class Movement
     public static Vector3? Step(Area area, Vector3 from, Vector2 step) => Step(area.Walkmesh, from, step);
 
     /// <summary>As above on a given view of the ground (<see cref="Areas.Walkmesh.Swimming"/> for swimmers).</summary>
-    public static Vector3? Step(Walkmesh ground, Vector3 from, Vector2 step)
+    public static Vector3? Step(Walkmesh ground, Vector3 from, Vector2 step, float maxStep = MaxStep)
     {
         if (step.LengthSquared() < 1e-12f) return null;
         var target = from + new Vector3(step.X, step.Y, 0);
-        var z = ground.GroundHeight(target.X, target.Y, from.Z, MaxStep);
+        var z = ground.GroundHeight(target.X, target.Y, from.Z, maxStep);
         if (z == null) return null;
         target.Z = z.Value;
         return target;

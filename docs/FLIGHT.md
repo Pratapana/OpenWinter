@@ -1,0 +1,9 @@
+# Flight (fork addition)
+
+The original engine has no flight; this fork adds a minimal one, used first by the Rainbow Servant's wings.
+
+- **State**: the creature local `OW_FLY` is the height in decimetres (`20` = 2 m); `0`/unset = on the ground. A script sets and clears it. A dead creature does not fly.
+- **Movement**: a flier uses `Walkmesh.Flying`, a view of the ground where water, lava and bottomless pits count as ground (surfacemat `IsWater`, `Lava`, `BottomlessPit`) and where placeable footprints do not block. Walls, Nonwalk faces and closed doors still do. It crosses ledges up to `CreatureRules.FlyStep` (4 m) in one step. Pathfinding has a matching flier's finder (`Area.PathfinderFor(..., fly: true)`).
+- **Height**: `Position` keeps the ground's height, so pathing, reach, line checks and everything else that reads it are unchanged. `Creature.FlightAltitude` eases toward the flight height at 2 m/s; the clients are sent `Position` plus it (spawn and update messages, `GameServer.Shown`), and `Surface` is 0 while airborne (no footsteps).
+- **Not done**: combat does not use the height (a flier can still be hit by anything that reaches its ground point); no wing or hover animation; the client has not been checked with the camera and click-to-move while the player flies; the pathfinder's own step limit (0.9 m) is the walker's.
+- Tests: `FlightTests`.

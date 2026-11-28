@@ -1130,6 +1130,10 @@ public sealed partial class GameServer : IWorldOutput
     }
 
 
+    /// <summary>Where the clients draw an object: a flier is up in the air (Position is the ground under it).</summary>
+    static System.Numerics.Vector3 Shown(GameObject o) =>
+        o is Creature { FlightAltitude: > 0 } c ? c.Position + new System.Numerics.Vector3(0, 0, c.FlightAltitude) : o.Position;
+
     SpawnMessage BuildSpawn(GameObject o)
     {
         var msg = new SpawnMessage
@@ -1137,7 +1141,7 @@ public sealed partial class GameServer : IWorldOutput
             ObjectId = o.Id,
             Tag = o.Tag,
             Name = o.Name.Resolve(World.Resources.Talk),
-            Position = o.Position,
+            Position = Shown(o),
             Facing = ShownFacing(o),
         };
         switch (o)
@@ -1266,8 +1270,8 @@ public sealed partial class GameServer : IWorldOutput
             var update = o is Creature c
                 ? new UpdateMessage
                 {
-                    ObjectId = c.Id, Position = c.Position, Facing = spawn.Facing, Speed = c.Speed, Mode = c.Mode, InCombat = c.InCombat, Flags = spawn.Flags,
-                    Surface = c.Area == null ? 0 : Rules.CreatureRules.GroundFor(World, c).SurfaceAt(c.Position),
+                    ObjectId = c.Id, Position = Shown(c), Facing = spawn.Facing, Speed = c.Speed, Mode = c.Mode, InCombat = c.InCombat, Flags = spawn.Flags,
+                    Surface = c.Area == null || c.FlightAltitude > 0 ? 0 : Rules.CreatureRules.GroundFor(World, c).SurfaceAt(c.Position),
                     FootstepType = c.FootstepOverride >= 0 ? c.FootstepOverride : World.Resources.TwoDA("appearance").GetInt(c.AppearanceType, "FOOTSTEPTYPE", -1)
                 }
                 : new UpdateMessage { ObjectId = o.Id, Position = o.Position, Facing = spawn.Facing, Flags = spawn.Flags };

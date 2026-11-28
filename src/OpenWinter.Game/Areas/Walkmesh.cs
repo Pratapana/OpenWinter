@@ -17,10 +17,12 @@ public sealed class Walkmesh
         public readonly int Owner;
         /// <summary>Water too deep to walk in (surfacemat IsWater, not Walk): ground only for swimmers.</summary>
         public readonly bool Swimmable;
+        /// <summary>Ground a flier may cross though nobody can walk on it (lava, a bottomless pit; water too, see Swimmable).</summary>
+        public readonly bool Flyable;
 
-        public Triangle(Vector3 a, Vector3 b, Vector3 c, int surface, bool walkable, int owner, bool swimmable = false)
+        public Triangle(Vector3 a, Vector3 b, Vector3 c, int surface, bool walkable, int owner, bool swimmable = false, bool flyable = false)
         {
-            A = a; B = b; C = c; Surface = surface; Walkable = walkable; Owner = owner; Swimmable = swimmable;
+            A = a; B = b; C = c; Surface = surface; Walkable = walkable; Owner = owner; Swimmable = swimmable; Flyable = flyable;
         }
 
         /// <summary>Height of the triangle's plane at (x, y) if the point lies inside it in XY.</summary>
@@ -52,11 +54,18 @@ public sealed class Walkmesh
     /// <summary>Recent changes: the version they made and the XY box they touched (null: anywhere).</summary>
     readonly List<(int Version, (float MinX, float MinY, float MaxX, float MaxY)? Box)> _changes;
 
-    /// <summary>The walking view this one is the swimmers' view of (null on the walking view itself).</summary>
+    /// <summary>The walking view this one is the swimmers' or fliers' view of (null on the walking view itself).</summary>
     readonly Walkmesh? _land;
-    Walkmesh? _swimming;
+    /// <summary>0 walking, 1 swimming, 2 flying.</summary>
+    readonly int _view;
+    Walkmesh? _swimming, _flying;
     /// <summary>The same ground as a swimmer sees it: deep water counts as ground. Shares all geometry and door state.</summary>
-    public Walkmesh Swimming => _land != null ? this : _swimming ??= new Walkmesh(this);
+    public Walkmesh Swimming => _view == 1 ? this : (_land ?? this)._swimming ??= new Walkmesh(_land ?? this, 1);
+    /// <summary>
+    /// The same ground as a flier sees it (a fork addition): water, lava and pits count as ground too, and the footprints of
+    /// placeables (flat, blocking at ground level) do not block; walls and closed doors still do. Heights are the ground's.
+    /// </summary>
+    public Walkmesh Flying => _view == 2 ? this : (_land ?? this)._flying ??= new Walkmesh(_land ?? this, 2);
 
     public Walkmesh()
     {
@@ -64,16 +73,16 @@ public sealed class Walkmesh
         _ownerBounds = new(); _changes = new();
     }
 
-    Walkmesh(Walkmesh land)
+    Walkmesh(Walkmesh land, int view)
     {
-        _land = land;
+        _land = land; _view = view;
         _triangles = land._triangles; _cells = land._cells; _disabledOwners = land._disabledOwners;
         _placeableOwners = land._placeableOwners; _closedDoorOwners = land._closedDoorOwners;
         _ownerBounds = land._ownerBounds; _changes = land._changes;
     }
 
     /// <summary>Ground in this view.</summary>
-    bool Open(in Triangle t) => t.Walkable || (_land != null && t.Swimmable);
+    bool Open(in Triangle t) => t.Walkable || (_view >= 1 && t.Swimmable) || (_view == 2 && t.Flyable);
 
     public int TriangleCount => _triangles.Count;
     /// <summary>Changes whenever walkability changes (doors opening, footprints added), so caches can rebuild.</summary>
@@ -84,12 +93,12 @@ public sealed class Walkmesh
     public IReadOnlyList<Triangle> Triangles => _triangles;
 
     /// <summary>Adds a triangle. <paramref name="owner"/> lets door footprints be switched off when opened (0 = permanent).</summary>
-    public void Add(Vector3 a, Vector3 b, Vector3 c, int surface, bool walkable, int owner = 0, bool swimmable = false)
+    public void Add(Vector3 a, Vector3 b, Vector3 c, int surface, bool walkable, int owner = 0, bool swimmable = false, bool flyable = false)
     {
         int index = _triangles.Count;
         GeometryVersion++;
         Changed(null);
-        _triangles.Add(new Triangle(a, b, c, surface, walkable, owner, swimmable));
+        _triangles.Add(new Triangle(a, b, c, surface, walkable, owner, swimmable, flyable));
         float minX = MathF.Min(a.X, MathF.Min(b.X, c.X)), maxX = MathF.Max(a.X, MathF.Max(b.X, c.X));
         float minY = MathF.Min(a.Y, MathF.Min(b.Y, c.Y)), maxY = MathF.Max(a.Y, MathF.Max(b.Y, c.Y));
         if (owner != 0)
@@ -187,7 +196,7 @@ public sealed class Walkmesh
             var t = _triangles[i];
             if (tilesOnly && t.Owner != 0 || Open(t) || (t.Owner != 0 && _disabledOwners.Contains(t.Owner))) continue;
             bool placeable = t.Owner != 0 && _placeableOwners.Contains(t.Owner);
-            if (placeable && noPlaceables || ignoreClosedDoors && _closedDoorOwners.Contains(t.Owner)) continue;
+            if (placeable && (noPlaceables || _view == 2) || ignoreClosedDoors && _closedDoorOwners.Contains(t.Owner)) continue;
             // Flat footprints (placeables) block at ground level; door footprints are boxes,
             // so any face of theirs up to head height blocks.
             if (t.TryHeightAt(x, y, out float z) && z > best.Value - maxStep + HeightTolerance
