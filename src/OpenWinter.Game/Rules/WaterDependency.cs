@@ -1,0 +1,79 @@
+using OpenWinter.Game.Objects;
+
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// Water dependency (a fork addition, tabletop rules; the module local OW_RULES_CLASSIC turns it off). A player whose race has
+/// racialtypes.2da ForkWaterDays (the sea-kin: 7) must be in water, deep water the player can swim in, within that many
+/// game days. Past them, once a game day, a Constitution check against DC 10 + the days over: a failed one costs 1 point of
+/// Constitution (never the last one). Every game hour spent in the water gives 1d4 points back. The lost points are the
+/// creature local OW_CON_DMG, which the race_skin script puts on the creature as an ability decrease.
+/// A fork simplification: only deep water counts as immersion (shallow water the creature can walk in isn't told apart).
+/// </summary>
+public sealed class WaterDependency : IWorldSystem
+{
+    public const string LocalWetAt = "OW_WET_AT", LocalChecked = "OW_DRY_CHECK", LocalDamage = "OW_CON_DMG", LocalSoaked = "OW_SOAK_AT";
+    const float Interval = 1f;
+    readonly World _world;
+    float _wait;
+
+    public WaterDependency(World world) { _world = world; }
+
+    /// <summary>Game days a creature may stay out of the water (0: the race doesn't depend on it).</summary>
+    public static int DaysOf(World world, Creature c) => Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkWaterDays", 0));
+
+    /// <summary>Game hours since the calendar's first moment.</summary>
+    public static long Hours(World world) => world.Clock.DayNumber * 24 + world.Clock.Hour;
+
+    /// <summary>The check at the end of a dry day: roll is a d20, failure costs a point unless the creature has only one left.</summary>
+    public static bool LosesAPoint(int roll, int conModifier, int daysOver) => roll + conModifier < 10 + daysOver;
+
+    public void Step(float dt)
+    {
+        if ((_wait += dt) < Interval) return;
+        _wait = 0;
+        if (_world.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0) return;
+        long now = Hours(_world);
+        foreach (var c in _world.AllObjects.OfType<Creature>().Where(x => x.IsPC).ToList())
+        {
+            if (c.IsDestroyed || c.Area == null) continue;
+            int days = DaysOf(_world, c);
+            if (days <= 0) continue;
+            var ints = c.Locals.Ints;
+            if (!ints.ContainsKey(LocalWetAt)) { Set(c, LocalWetAt, (int)now); continue; }
+            int damage = ints.GetValueOrDefault(LocalDamage);
+            if (CreatureRules.IsSwimming(_world, c))
+            {
+                Set(c, LocalWetAt, (int)now);
+                if (damage > 0 && ints.GetValueOrDefault(LocalSoaked, -1) != (int)now)
+                {
+                    int back = Random.Shared.Next(1, 5);
+                    Set(c, LocalSoaked, (int)now);
+                    Change(c, Math.Max(0, damage - back), back > 0 ? "The water eases your thirst." : null);
+                }
+                continue;
+            }
+            long dryDays = (now - ints[LocalWetAt]) / 24;
+            if (dryDays < days) continue;
+            int today = (int)(now / 24);
+            if (ints.GetValueOrDefault(LocalChecked, -1) == today) continue;
+            Set(c, LocalChecked, today);
+            int over = (int)(dryDays - days);
+            if (LosesAPoint(Random.Shared.Next(1, 21), CreatureRules.Modifier(c.Abilities[NwRules.AbilityCon]), over) && damage < c.Abilities[NwRules.AbilityCon] - 1)
+                Change(c, damage + 1, "You have gone too long without water: Constitution -1.");
+        }
+    }
+
+    static void Set(Creature c, string name, int value)
+    {
+        c.Locals.Ints[name] = value;
+        c.Locals.Touch(name);
+    }
+
+    void Change(Creature c, int damage, string? message)
+    {
+        Set(c, LocalDamage, damage);
+        if (message != null) _world.Output?.SendMessage(c, message);
+        _world.Scripts?.Run("race_skin", c.Id);   // puts the ability decrease on (or takes it off)
+    }
+}

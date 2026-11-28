@@ -119,7 +119,7 @@ public sealed class ItemFactory
     /// <summary>itempropdef.2da row of the Light property (ITEM_PROPERTY_LIGHT).</summary>
     public const int PropertyLight = 44;
 
-    public static ItemVisual Visual(int slot, Item item)
+    public static ItemVisual Visual(int slot, Item item, int lightScale = 1)
     {
         var t = item.Template;
         // A Light property lights the creature that has the item equipped (the torch: yellow, 20 m).
@@ -127,7 +127,7 @@ public sealed class ItemFactory
         return new ItemVisual
         {
             LightColor = light != null ? (byte)light.Param1Value : ItemVisual.NoLight,
-            LightLevel = light != null ? (byte)Math.Clamp(light.CostTableValue, 0, 254) : (byte)0,
+            LightLevel = light != null ? (byte)(Math.Clamp(light.CostTableValue, 0, 126) | (lightScale >= 2 ? ItemVisual.DoubleLightFlag : 0)) : (byte)0,
             Slot = slot,
             BaseItem = item.BaseItem,
             ModelParts = new[] { (ushort)CreatureFactory.Wide(t, "ModelPart1"), (ushort)CreatureFactory.Wide(t, "ModelPart2"), (ushort)CreatureFactory.Wide(t, "ModelPart3") },

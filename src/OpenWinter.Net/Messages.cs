@@ -207,6 +207,12 @@ public sealed class ItemVisual
     /// <summary>The item's Light property: colour (iprp_color.2da row, 255 = no light) and brightness (iprp_lightcost.2da row).</summary>
     public byte LightColor = NoLight, LightLevel;
     public const byte NoLight = 255;
+    /// <summary>Bit 7 of <see cref="LightLevel"/>: the carrier's light reaches twice as far (a fork race's torchlight).</summary>
+    public const byte DoubleLightFlag = 0x80;
+    /// <summary>The iprp_lightcost.2da row without the flag.</summary>
+    public int LightRow => LightLevel & ~DoubleLightFlag;
+    /// <summary>How many times the light's usual radius it is drawn at.</summary>
+    public float LightScale => (LightLevel & DoubleLightFlag) != 0 ? 2f : 1f;
 
     public void Write(MessageWriter w) => w.I32(Slot).I32(BaseItem).U16s(ModelParts).Bytes(Colors).U16s(ArmorParts).U8(LightColor).U8(LightLevel);
     public static ItemVisual Read(MessageReader r) => new() { Slot = r.I32(), BaseItem = r.I32(), ModelParts = r.U16s(), Colors = r.Bytes(), ArmorParts = r.U16s(), LightColor = r.U8(), LightLevel = r.U8() };
