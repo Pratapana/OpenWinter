@@ -185,4 +185,27 @@ public class ExoticWeaponTests
         w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         Assert.False(ForkClassRules.CounterTrips(w, pc, target, new Fixed(20, 1)));   // classic: no counter-trip
     }
+
+    [DataFact]
+    public void CommonFeatsAreAddedToCreaturesWithClassLevelsAndShakenCostsTwoOnOpposedChecks()
+    {
+        var (f, pc, w, _) = Setup(); using var _ = f;
+        var source = new MemorySource("fork commonfeat");
+        source.Set(ResKey.Of("fork_commonfeat", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes("2DA V2.0\r\n\r\n   Feat\r\n0  27074\r\n"));
+        w.Resources.AddFirst(source);
+        var made = w.Creatures.FromTemplate(new GffStruct().SetString("Tag", "m").SetList("ClassList", [new GffStruct().SetInt("Class", 4).SetShort("ClassLevel", 1)]));
+        Assert.Contains(27074, made.Feats);
+        var plain = w.Creatures.FromTemplate(new GffStruct().SetString("Tag", "p"));
+        Assert.DoesNotContain(27074, plain.Feats);                          // no class levels, no feat
+        Assert.Equal(0, ForkClassRules.AbilityCheckPenalty(pc));
+        var shaken = new OpenWinter.Game.Scripting.Effect { Type = 1, Tag = ForkClassRules.ShakenTag };
+        pc.Effects.Add(shaken);
+        Assert.Equal(-2, ForkClassRules.AbilityCheckPenalty(pc));
+        Assert.False(ForkClassRules.DropsWeaponToAvoidFall(pc));            // nothing to drop and no choice made
+        pc.Locals.Ints[ForkClassRules.TripDropLocal] = 1;
+        Assert.False(ForkClassRules.DropsWeaponToAvoidFall(pc));            // chosen, but empty-handed
+        var sword = new Item { BaseItem = 1, StackSize = 1, ResRef = "t", Tag = "t" };
+        w.Register(sword); pc.Equipment[EquipSlot.RightHand] = sword; sword.Possessor = pc.Id;
+        Assert.True(ForkClassRules.DropsWeaponToAvoidFall(pc));
+    }
 }

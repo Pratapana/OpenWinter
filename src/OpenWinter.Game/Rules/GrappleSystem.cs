@@ -40,7 +40,8 @@ public sealed class GrappleSystem : IWorldSystem
 
     /// <summary>The grapple check's modifier: base attack bonus, Strength modifier and size.</summary>
     public static int Bonus(World w, Creature c) =>
-        CreatureRules.BaseAttackBonus(w, c) + CreatureRules.Modifier(c.Abilities[NwRules.AbilityStr]) + SizeModifier(CreatureRules.CreatureSize(w, c));
+        CreatureRules.BaseAttackBonus(w, c) + CreatureRules.Modifier(c.Abilities[NwRules.AbilityStr]) + SizeModifier(CreatureRules.CreatureSize(w, c))
+        + Combat.ForkClassRules.AbilityCheckPenalty(c);
 
     /// <summary>A holder who wins the opposed check holds the target; ties go to the creature that was attacked. Rolls of 0 are rolled here.</summary>
     public bool Begin(Creature holder, Creature target, int holderRoll = 0, int heldRoll = 0)

@@ -107,10 +107,18 @@ public sealed partial class CombatSystem
                     o.Feedback.Add("Discipline: resisted");
                     if (a.SpecialFeat == ForkClassRules.FeatExoticTrip && ForkClassRules.CounterTrips(_world, att, t, a.Dice))
                     {
-                        // Tabletop rules: a failed trip may be turned on the tripper. (The tabletop lets the tripper drop the weapon to
-                        // stay on his feet; with no way to ask, he always takes the fall.)
-                        ApplyEffect(MakeEffect("KNOCKDOWN", t), att, RF("KNOCKDOWN_EFFECT_DURATION", 6f));
-                        o.Feedback.Add("Counter-tripped");
+                        // Tabletop rules: a failed trip may be turned on the tripper, who may drop the weapon to stay on his feet
+                        // (a feat on the bar sets which he does: falling is the default).
+                        if (ForkClassRules.DropsWeaponToAvoidFall(att) && att.Equipment.GetValueOrDefault(EquipSlot.RightHand) is { } held)
+                        {
+                            Disarm(att, held);
+                            o.Feedback.Add("Counter-tripped: dropped the weapon");
+                        }
+                        else
+                        {
+                            ApplyEffect(MakeEffect("KNOCKDOWN", t), att, RF("KNOCKDOWN_EFFECT_DURATION", 6f));
+                            o.Feedback.Add("Counter-tripped");
+                        }
                     }
                     break;
                 }

@@ -337,9 +337,30 @@ public static class ForkClassRules
     public static bool CounterTrips(World w, Creature tripper, Creature target, IDice dice)
     {
         if (!Pnp(w) || tripper.IsDead || target.IsDead || tripper.Size > target.Size + 1) return false;
-        int theirs = dice.Roll(20) + GrappleSystem.Bonus(w, target), mine = dice.Roll(20) + GrappleSystem.Bonus(w, tripper);
+        int theirs = dice.Roll(20) + GrappleSystem.Bonus(w, target), mine = dice.Roll(20) + GrappleSystem.Bonus(w, tripper);   // Bonus counts Shaken
         return theirs >= mine;
     }
+
+    public const string TripDropLocal = "OW_TRIP_DROP", ShakenTag = "ZH_Shaken";
+
+    /// <summary>
+    /// fork_commonfeat.2da (Feat): feats every creature with a class level has (the tabletop's actions that need no feat, such as
+    /// sunder). Added when a creature is built, so they show up on its sheet and bar.
+    /// </summary>
+    public static void AddCommonFeats(World w, Creature c)
+    {
+        if (c.Classes.Count == 0) return;
+        var table = w.Resources.TwoDA("fork_commonfeat");
+        for (int i = 0; i < table.RowCount; i++)
+            if (table.GetInt(i, "Feat", -1) is >= 0 and var feat && !c.Feats.Contains(feat)) c.Feats.Add(feat);
+    }
+
+    /// <summary>Shaken (Show Off): -2 on ability checks, which here are the opposed Strength and grapple checks.</summary>
+    public static int AbilityCheckPenalty(Creature c) => c.Effects.Any(e => e.Tag == ShakenTag) ? -2 : 0;
+
+    /// <summary>The tripper's choice after a failed trip (a feat on the bar toggles it): drop the weapon, or fall.</summary>
+    public static bool DropsWeaponToAvoidFall(Creature tripper) =>
+        tripper.Locals.Ints.GetValueOrDefault(TripDropLocal) == 1 && tripper.Equipment.GetValueOrDefault(EquipSlot.RightHand) is { Plot: false };
 
     /// <summary>Close-Quarters Combat: shooting an exotic ranged weapon provokes no attack of opportunity.</summary>
     public static bool NoShotProvocation(World w, Creature shooter, Item? weapon) =>
