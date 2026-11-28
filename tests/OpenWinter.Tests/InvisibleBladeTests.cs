@@ -96,4 +96,46 @@ public class InvisibleBladeTests
         Assert.True(ForkClassRules.Feinted(pc, target));
         Assert.False(ForkClassRules.Feinted(other, target));
     }
+
+    [DataFact]
+    public void AHealCheckOfFifteenStopsBleedingUnderTheTabletopRules()
+    {
+        var (f, pc, w, _) = Setup(); using var _ = f;
+        var skills = w.System<OpenWinter.Game.Skills.SkillSystem>();
+        pc.Skills[OpenWinter.Game.Skills.SkillIds.Heal] = 100;           // no check can fail
+        var patient = w.Creatures.FromBlueprint("nw_goblina")!;
+        patient.CurrentHitPoints = 1;
+        ForkClassRules.StartBleeding(w, pc, patient);
+        ForkClassRules.StartBleeding(w, pc, patient);
+        Assert.Equal(2, patient.Effects.Count(e => e.Tag == ForkClassRules.BleedTag));
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;                    // the original's Heal knows nothing of wounds
+        skills.Heal(pc, patient, null);
+        Assert.Equal(2, patient.Effects.Count(e => e.Tag == ForkClassRules.BleedTag));
+        w.Module.Locals.Ints.Remove("OW_RULES_CLASSIC");
+        patient.CurrentHitPoints = 1;
+        skills.Heal(pc, patient, null);
+        Assert.Empty(patient.Effects.Where(e => e.Tag == ForkClassRules.BleedTag));
+    }
+
+    sealed class Rolls(params int[] values) : IDice
+    {
+        int _i;
+        public int Roll(int sides) => values[_i++ % values.Length];
+    }
+
+    [DataFact]
+    public void ABearsGrabHoldsASmallerCreatureOnceAndNeedsTheGrabFormToBeOn()
+    {
+        var (f, pc, w, _) = Setup(); using var _ = f;
+        var victim = w.Creatures.FromBlueprint("nw_goblina")!;
+        pc.Size = 4; victim.Size = 2;
+        Assert.False(ForkClassRules.TryGrab(w, pc, victim, new Rolls(20, 1)));    // not in a form that grabs
+        pc.Locals.Ints[ForkClassRules.GrabLocal] = 1;
+        Assert.False(ForkClassRules.TryGrab(w, pc, victim, new Rolls(1, 20)));    // the victim wins the opposed checks
+        Assert.True(ForkClassRules.TryGrab(w, pc, victim, new Rolls(20, 1)));
+        Assert.Equal(2, victim.Effects.Count(e => e.Tag == ForkClassRules.GrappleTag));   // held, and watched by zh_cl_grapple
+        Assert.False(ForkClassRules.TryGrab(w, pc, victim, new Rolls(20, 1)));   // already held
+        var big = w.Creatures.FromBlueprint("nw_goblina")!; big.Size = 5;
+        Assert.False(ForkClassRules.TryGrab(w, pc, big, new Rolls(20, 1)));       // not a smaller creature
+    }
 }

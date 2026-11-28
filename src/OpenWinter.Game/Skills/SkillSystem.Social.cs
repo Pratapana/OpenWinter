@@ -169,7 +169,9 @@ public sealed partial class SkillSystem
             if (kit != null) UseUp(kit);
             return true;
         }
-        var afflictions = target.Effects.Where(e => e.Type is SkillIds.EffectPoison or SkillIds.EffectDisease).ToList();
+        // A bleeding wound (Invisible Blade) is one more affliction here under the tabletop rules: a Heal check of 15 stops it.
+        var afflictions = target.Effects.Where(e => e.Type is SkillIds.EffectPoison or SkillIds.EffectDisease
+            || (e.Tag == Combat.ForkClassRules.BleedTag && PnpRules)).ToList();
         bool injured = HitPoints.Current(target) < HitPoints.Maximum(target);
         if (!injured && afflictions.Count == 0)
         {
@@ -187,7 +189,7 @@ public sealed partial class SkillSystem
         return true;
     }
 
-    int AfflictionDc(Effect e) => e.Type == SkillIds.EffectPoison
+    int AfflictionDc(Effect e) => e.Tag == Combat.ForkClassRules.BleedTag ? 15 : e.Type == SkillIds.EffectPoison
         ? _world.Resources.TwoDA("poison").GetInt(e.Ints[0], "Save_DC", 10)
         : _world.Resources.TwoDA("disease").GetInt(e.Ints[0], "First_Save", 10);
 
