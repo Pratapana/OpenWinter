@@ -630,6 +630,8 @@ public sealed partial class CombatSystem : IWorldSystem
         }
         var a = Rules.Context(c, target, weapon, planned.OffHand, Dice);
         a.Penalty = planned.Penalty;
+        if (!planned.OffHand && !planned.Extra && planned.OpportunityTarget == GameObject.InvalidId && s.Plan.Count > 0 && ReferenceEquals(s.Plan[0], planned) && target is Creature victim)
+            a.Insight = ForkClassRules.OpportunisticBonus(_world, c, victim, s.RoundStart - s.RoundLength);
         if (Nwnx.Plugins.DamagePlugin.HasAttackEvent(_world, c.Id)) (a.AttackNumber, a.ExtraAttack) = AttackNumber(s.Plan, planned, s.OpportunitySwings);
         if (planned.OpportunityTarget != GameObject.InvalidId) a.Kind = AttackKind.Opportunity;
         if (s.PendingFeat >= 0 && !planned.OffHand)

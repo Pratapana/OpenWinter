@@ -124,6 +124,21 @@ public static class ForkClassRules
     /// <summary>Ranged Disarm: a ranged exotic weapon can disarm, and counts as a light weapon for the attempt.</summary>
     public static bool CanDisarmFrom(World w, Item? weapon) => weapon != null && IsExotic(w, weapon);
 
+    // ------------------------------------------------------------------ Elocater
+    public const int FeatOpportunistic2 = 27029, FeatOpportunistic4 = 27030, FeatOpportunistic6 = 27031;
+
+    /// <summary>
+    /// Opportunistic Strike: +2 (+4, +6) insight to the first attack roll and its damage against a target another creature
+    /// has hurt in melee since the start of the attacker's previous round.
+    /// </summary>
+    public static int OpportunisticBonus(World w, Creature c, Creature target, double since)
+    {
+        if (target.LastMeleeHitBy == c.Id || target.LastMeleeHitAt < since) return 0;
+        if (Owns(w, c, FeatOpportunistic6)) return 6;
+        if (Owns(w, c, FeatOpportunistic4)) return 4;
+        return Owns(w, c, FeatOpportunistic2) ? 2 : 0;
+    }
+
     // ------------------------------------------------------------------ Bear Warrior
     public const int FeatRagePlus = 27028, FeatScent = 4795, FeatBarbarianRage = 293;
     const float ScentFeet = 30f;

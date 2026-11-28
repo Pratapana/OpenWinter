@@ -39,4 +39,25 @@ public class BearWarriorTests
         Assert.True(skills.ListenSucceeds(pc, hider, 5f));               // inside 30 feet (9.1 m)
         Assert.False(skills.ListenSucceeds(pc, hider, 15f));
     }
+
+    [DataFact]
+    public void OpportunisticStrikeNeedsAnotherCreaturesRecentMeleeHitOnTheTarget()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Elocater");
+        var w = f.Server.World; var pc = session.Creature!;
+        var target = w.Creatures.FromBlueprint("nw_goblina")!;
+        var ally = w.Creatures.FromBlueprint("nw_goblina")!;
+        Assert.Equal(0, ForkClassRules.OpportunisticBonus(w, pc, target, 0));
+        pc.Feats.Add(ForkClassRules.FeatOpportunistic2);
+        Assert.Equal(0, ForkClassRules.OpportunisticBonus(w, pc, target, 0));            // nobody has hurt it
+        target.LastMeleeHitAt = 10; target.LastMeleeHitBy = ally.Id;
+        Assert.Equal(2, ForkClassRules.OpportunisticBonus(w, pc, target, 5));
+        Assert.Equal(0, ForkClassRules.OpportunisticBonus(w, pc, target, 11));           // too long ago
+        target.LastMeleeHitBy = pc.Id;
+        Assert.Equal(0, ForkClassRules.OpportunisticBonus(w, pc, target, 5));            // its own hit doesn't count
+        target.LastMeleeHitBy = ally.Id;
+        pc.Feats.Add(ForkClassRules.FeatOpportunistic4); pc.Feats.Add(ForkClassRules.FeatOpportunistic6);
+        Assert.Equal(6, ForkClassRules.OpportunisticBonus(w, pc, target, 5));
+    }
 }
