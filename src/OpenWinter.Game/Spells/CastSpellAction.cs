@@ -84,7 +84,7 @@ public sealed partial class CastSpellAction : GameAction
                 // Native live-Haste controls move the absolute phase boundaries,
                 // even after release; a released impact is never repeated.
                 float previousConjure = _conjureSeconds;
-                _conjureSeconds = ConjureSeconds(world, owner, _info!.MetaMagic);
+                _conjureSeconds = ConjureSeconds(world, owner, _info!.MetaMagic | AutoMeta(world, owner));
                 _round = _conjureSeconds + _castSeconds + _recoverySeconds;
                 _timer = (_phase == Phase.Conjure ? _conjureSeconds
                     : _phase == Phase.Cast ? _conjureSeconds + _castSeconds : _round) - _sinceConjure;
@@ -293,7 +293,7 @@ public sealed partial class CastSpellAction : GameAction
         if (!Fake && owner is Creature cc && UsesSlot)
         {
             var k = EffectConstants.Of(world);
-            if (SpellTable.Verbal(world, Spell) && _slot!.Meta != NwRules.MetaSilent && EffectQueries.Has(cc, k["EFFECT_TYPE_SILENCE"]))
+            if (SpellTable.Verbal(world, Spell) && !Has(world, owner, NwRules.MetaSilent) && EffectQueries.Has(cc, k["EFFECT_TYPE_SILENCE"]))
                 return Feedback(world, owner, "You cannot cast spells while silenced.");
             // A polymorphed NPC still casts the spells it has, and doesn't use them up (parity suite
             // fx_poly_abilities: bear102); a player was refused above.
@@ -366,12 +366,25 @@ public sealed partial class CastSpellAction : GameAction
     bool UsesCadence(GameObject owner) => owner is Creature && !Instant && !Fake && !IsItem
         && (FeatId < 0 || FeatId == NwRules.FeatTurnUndead);
 
+    int _autoMeta = -1;
+
+    /// <summary>The metamagic this cast gets for free from the caster's Automatic Quicken/Silent/Still Spell feats (a slot-cast spell of a low enough level).</summary>
+    int AutoMeta(World world, GameObject owner)
+    {
+        if (_autoMeta >= 0) return _autoMeta;
+        return _autoMeta = _slot is { Kind: not SlotKind.Ability } s && owner is Creature c && FeatId < 0 && !IsItem && s.SpellLevel >= 0
+            ? Rules.ForkMetaMagic.AutoMeta(world, c, s.SpellLevel) : 0;
+    }
+
+    /// <summary>Whether the cast has this metamagic, from its slot or for free.</summary>
+    bool Has(World world, GameObject owner, int meta) => (_slot?.Meta ?? NwRules.MetaNone) == meta || (AutoMeta(world, owner) & meta) != 0;
+
     float ConjureSeconds(World world, GameObject owner, int meta)
     {
         float authored = SpellTable.ConjureSeconds(world, Spell);
         // The stock rule's "minimum" name is misleading: measured 0/200/1500/4000ms
         // controls cap Quicken at 500ms and preserve authored times below the cap.
-        if (meta == NwRules.MetaQuicken)
+        if ((meta & NwRules.MetaQuicken) != 0)
             return Math.Min(authored, Ruleset.Float(world, "QUICKENED_SPELL_MINIMUM_CONJURE_TIME", 500) / 1000f);
         return owner is Creature c && CreatureRules.IsHasted(c)
             ? authored * Ruleset.Float(world, "HASTED_SPELL_CONJURE_TIME_MODIFIER", 0.5f) : authored;
@@ -395,6 +408,8 @@ public sealed partial class CastSpellAction : GameAction
         var spells = world.Resources;
         // A cast without a slot (bCheat, feats, items) has no metamagic, whatever the script asked for.
         int meta = _slot?.Meta ?? NwRules.MetaNone;
+        int slotMeta = meta;
+        meta |= AutoMeta(world, owner);   // free metamagic from the Automatic ... Spell feats; scripts still see the slot's own
         int cls = _slot?.Class ?? (Class >= 0 && !Cheat ? Class : NwRules.ClassInvalid);
         int level = _slot?.SpellLevel ?? -1;
         if (level < 0 && DomainLevel > 0 && FeatId < 0 && !IsItem) level = DomainLevel;
@@ -408,7 +423,7 @@ public sealed partial class CastSpellAction : GameAction
         {
             SpellId = Spell,
             CasterLevel = Math.Max(1, casterLevel),
-            MetaMagic = meta,
+            MetaMagic = slotMeta,
             SaveDC = cheat ? 13 + SpellTable.Innate(world, Spell) : -1,
             FeatId = FeatId,
             ClassType = cls,
@@ -424,7 +439,7 @@ public sealed partial class CastSpellAction : GameAction
         _timedSpell = UsesCadence(owner);
         // Correlate release with its preparation even if a later action starts first.
         if (_timedSpell) _presentationId = world.NextEventSequence(0);
-        bool quick = Instant || (!_timedSpell && meta == NwRules.MetaQuicken);
+        bool quick = Instant || (!_timedSpell && (meta & NwRules.MetaQuicken) != 0);
         // Native potion_times/potionpc: drinking ignores spell-table times. The first
         // second is cancellable; release is at 1.75s and the action ends at 2.5s, even in combat.
         float conjure = _timedSpell ? ConjureSeconds(world, owner, meta) : _potion ? 1f : _scroll ? 2f : quick || IsItem ? 0f : SpellTable.ConjureSeconds(world, Spell);
@@ -439,7 +454,7 @@ public sealed partial class CastSpellAction : GameAction
         if (_timedSpell)
         {
             var c = (Creature)owner;
-            bool fast = meta == NwRules.MetaQuicken || CreatureRules.IsHasted(c);
+            bool fast = (meta & NwRules.MetaQuicken) != 0 || CreatureRules.IsHasted(c);
             float length = fast ? Ruleset.Float(world, "FAST_SPELLCAST_ROUND", 3000) / 1000f : Combat.CombatSystem.RoundSeconds;
             // A cast longer than its round stretches the round to its end (nwserver queue_cadence: ConjTime 1500 +
             // CastTime 5000 ends its rounds 7 s apart, and the next cast starts then).
@@ -467,7 +482,7 @@ public sealed partial class CastSpellAction : GameAction
             if (owner is Creature caster && (UsesSlot || _slot == null && Cheat) && FeatId < 0 && !FormAbility
                 && SpellTable.Table(world).GetInt(Spell, "UserType", 1) == 1 && !caster.ActionModes.Contains(ActionModeDefensiveCast)
                 && !CreatureRules.HasFeat(world, caster, FeatEpicImprovedCombatCasting, ignoreUses: true)
-                && (meta != NwRules.MetaQuicken || CreatureRules.IsHasted(caster)))
+                && ((meta & NwRules.MetaQuicken) == 0 || CreatureRules.IsHasted(caster)))
             {
                 _startingConjure = true;
                 try { world.System<Combat.CombatSystem>().ProvokeAttacksOfOpportunity(caster, "spell"); }
@@ -478,7 +493,7 @@ public sealed partial class CastSpellAction : GameAction
         var row = SpellTable.Table(world);
         _selfConjureLifetime = _timedSpell && Target == owner.Id && conjure > 0 && row.Get(Spell, "CastAnim").Equals("self", StringComparison.OrdinalIgnoreCase);
         _initialConjureLifetime = _round;
-        bool silent = meta == NwRules.MetaSilent;
+        bool silent = (meta & NwRules.MetaSilent) != 0;
         string voice = silent ? "" : row.Get(Spell, owner is Creature { Gender: 1 } ? "ConjSoundFemale" : "ConjSoundMale");
         int anim = SpellTable.ConjureAnimation(row.Get(Spell, "ConjAnim"));
         // Native scrollphase: the two-second read clip is preparation, followed
@@ -779,7 +794,7 @@ public sealed partial class CastSpellAction : GameAction
     /// </summary>
     bool DeafFailure(World world, Creature c)
     {
-        if (IsItem || FeatId >= 0 || !SpellTable.Verbal(world, Spell) || _slot?.Meta == NwRules.MetaSilent) return false;
+        if (IsItem || FeatId >= 0 || !SpellTable.Verbal(world, Spell) || Has(world, c, NwRules.MetaSilent)) return false;
         if (!EffectQueries.Has(c, EffectConstants.Of(world)["EFFECT_TYPE_DEAF"])) return false;
         return Dice(100) < 20;
     }
@@ -790,7 +805,7 @@ public sealed partial class CastSpellAction : GameAction
         int chance = 0;
         var classes = world.Resources.TwoDA("classes");
         bool arcane = _slot != null && _slot.Class != NwRules.ClassInvalid && classes.GetInt(_slot.Class, "Arcane") != 0;
-        if (arcane && classes.GetInt(_slot!.Class, "ASF", 1) != 0 && SpellTable.Somatic(world, Spell) && _slot.Meta != NwRules.MetaStill)
+        if (arcane && classes.GetInt(_slot!.Class, "ASF", 1) != 0 && SpellTable.Somatic(world, Spell) && !Has(world, c, NwRules.MetaStill))
             chance += CreatureRules.ArcaneSpellFailure(world, c);
         var k = EffectConstants.Of(world);
         int school = SpellTable.School(world, Spell);

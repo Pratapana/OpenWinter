@@ -29,6 +29,22 @@ public static class ForkMetaMagic
 
     public static int Cost(World w, int meta) => Extra(w).FirstOrDefault(m => m.Meta == meta) is { Meta: > 0 } e ? e.Cost : 0;
 
+    /// <summary>
+    /// The metamagic a spell of this level gets for free (the Automatic Quicken, Silent and Still Spell feats): fork_autometa.2da
+    /// (Feat, Meta, MaxLevel: spells up to this level get it without a higher slot; a better feat of the same metamagic replaces a lesser one).
+    /// Off with OW_RULES_CLASSIC. Returns METAMAGIC bits.
+    /// </summary>
+    public static int AutoMeta(World w, Creature c, int spellLevel)
+    {
+        if (w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0) return 0;
+        var t = w.Resources.TwoDA("fork_autometa");
+        int bits = 0;
+        for (int r = 0; r < t.RowCount; r++)
+            if (t.GetInt(r, "MaxLevel", -1) >= spellLevel && t.GetInt(r, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, c, feat, ignoreUses: true))
+                bits |= t.GetInt(r, "Meta", 0);
+        return bits;
+    }
+
     /// <summary>Spell levels the creature's feats take off a metamagic's cost.</summary>
     public static int Cut(World w, Creature c, int meta)
     {
