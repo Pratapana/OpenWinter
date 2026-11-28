@@ -482,6 +482,7 @@ public partial class CharGenWindow : UiTheme.Window
         column.SizeFlagsVertical = SizeFlags.ExpandFill;
         column.AddChild(_raceCards.Header(canHide: false, "Search races: Chinese name, pinyin initials, English", filters: true, kindChips: false, races: true));
         column.AddChild(scroll);
+        _raceCards.KeepScroll(scroll);
         _f.Content.AddChild(column);
         var raceTable = Session.Content?.Resources.TwoDA("racialtypes");
         foreach (var r in m.Races.Values.OrderBy(r => r.Id))
@@ -598,13 +599,14 @@ public partial class CharGenWindow : UiTheme.Window
         foreach (var (text, prestige) in new[] { ("Base classes", false), ("Prestige classes", true) })
         {
             var tab = new Button { Text = text, ToggleMode = true, ButtonGroup = group, ButtonPressed = _prestigeTab == prestige, FocusMode = FocusModeEnum.None, Name = prestige ? "PrestigeTab" : "BaseTab" };
-            tab.Pressed += () => { if (_prestigeTab != prestige) { _prestigeTab = prestige; Render(); } };
+            tab.Pressed += () => { if (_prestigeTab != prestige) { _prestigeTab = prestige; _classCards.ScrollToTop(); Render(); } };
             tabs.AddChild(tab);
         }
         column.AddChild(tabs);
         if (_prestigeTab) column.AddChild(Ui.Text("Prestige classes can't be taken at level 1. Browse them here; you pick one when levelling up, once you meet its requirements.", Ui.TextStyle.Caption, Palette.TextMuted));
         column.AddChild(_classCards.Header(canHide: false, filters: true, kindChips: false));
         column.AddChild(scroll);
+        _classCards.KeepScroll(scroll);
         _f.Content.AddChild(column);
         foreach (var c in m.Classes.Values.Where(c => c.Bool("player") && c.Bool("prestige") == _prestigeTab).OrderBy(c => c.Name))
         {

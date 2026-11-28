@@ -17,6 +17,7 @@ public class ClassCards
     readonly List<(Control Card, string[] Keys, bool Available, string Origin, bool Prestige, bool Caster, string[] Books)> _cards = new();
     readonly HashSet<string> _origins = new(), _kinds = new(), _books = new();
     bool _casterOnly, _showBooks;
+    int _scrollAt;
     // The source book chips: which books there are is only known once the cards are in, so Apply builds them.
     HFlowContainer? _bookRow;
     Button? _bookToggle;
@@ -63,6 +64,25 @@ public class ClassCards
         box.AddChild(_bookRow);
         return box;
     }
+
+    /// <summary>Picking a card redraws the step with a new list: put it back where the old one was scrolled to.</summary>
+    public void KeepScroll(ScrollContainer scroll)
+    {
+        int pending = _scrollAt;
+        var bar = scroll.GetVScrollBar();
+        bar.ValueChanged += v => _scrollAt = (int)v;
+        if (pending <= 0) return;
+        // The new list has no height until it is laid out: wait for the bar's range to reach the old place.
+        bar.Changed += () =>
+        {
+            if (pending <= 0 || bar.MaxValue - bar.Page < pending) return;
+            bar.Value = pending;
+            pending = 0;
+        };
+    }
+
+    /// <summary>The next list is a different one: start at its top.</summary>
+    public void ScrollToTop() => _scrollAt = 0;
 
     static HFlowContainer ChipRow()
     {

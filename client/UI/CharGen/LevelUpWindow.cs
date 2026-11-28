@@ -317,6 +317,7 @@ public partial class LevelUpWindow : UiTheme.Window
         column.SizeFlagsVertical = SizeFlags.ExpandFill;
         column.AddChild(_classCards.Header(canHide: true, filters: true));
         column.AddChild(scroll);
+        _classCards.KeepScroll(scroll);
         _f.Content.AddChild(column);
         bool newHeader = false;
         foreach (var c in rows)
