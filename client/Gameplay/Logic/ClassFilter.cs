@@ -15,6 +15,9 @@ public static class ClassFilter
     /// <summary>The books of a 2DA ForkBook cell; several are separated by "|".</summary>
     public static string[] Books(string cell) => cell.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
+    /// <summary>A book chip: a picked one stays in sight; the others only while the list is open and they still lead to a card.</summary>
+    public static bool BookChipShown(bool open, bool picked, bool reachable) => picked || (open && reachable);
+
     public static bool Matches(ISet<string> origins, ISet<string> kinds, bool casterOnly, string origin, bool prestige, bool caster,
         ISet<string>? books = null, string[]? itemBooks = null) =>
         (origins.Count == 0 || origins.Contains(origin))

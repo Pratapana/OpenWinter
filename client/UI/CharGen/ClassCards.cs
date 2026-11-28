@@ -106,7 +106,7 @@ public class ClassCards
             if (others) reachable.UnionWith(books);
             card.Visible = others && ClassFilter.Matches(_origins, _kinds, _casterOnly, origin, prestige, caster, _books, books);
         }
-        foreach (var (book, chip) in _bookChips) chip.Visible = _books.Contains(book) || reachable.Contains(book);
+        foreach (var (book, chip) in _bookChips) chip.Visible = ClassFilter.BookChipShown(_showBooks, _books.Contains(book), reachable.Contains(book));
         if (_bookRow != null) _bookRow.Visible = _showBooks || _books.Count > 0;
     }
 

@@ -35,6 +35,15 @@ public class ClassFilterTests
     }
 
     [Theory]
+    [InlineData(true, false, true, true)]
+    [InlineData(true, false, false, false)]
+    [InlineData(false, false, true, false)] // closing the list folds it, even with another book picked
+    [InlineData(false, true, true, true)]   // what still filters stays in sight
+    [InlineData(true, true, false, true)]
+    public void BookChips(bool open, bool picked, bool reachable, bool shown) =>
+        Assert.Equal(shown, ClassFilter.BookChipShown(open, picked, reachable));
+
+    [Theory]
     [InlineData("", 0)]
     [InlineData("完美战力", 1)]
     [InlineData("完美战力|崇善之书|", 2)]
