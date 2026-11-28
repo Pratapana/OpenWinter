@@ -145,6 +145,60 @@ public class SkillTests
         return Setup(world, area);
     }
 
+    /// <summary>A 10 m square: land for x in 0..4 and 6..10, deep water between.</summary>
+    Fixture PoolArea()
+    {
+        var rm = new ResMan(TestData.Paths);
+        rm.Add(new DirectorySource(ScriptsDir()));
+        rm.AddBaseGame();
+        var world = new World(rm);
+        world.EnableScripts();
+        world.Register(world.Module);
+        world.Factions.Load(rm);
+        var area = new Area { ResRef = "pool_test", Tag = "pool_test", Width = 1, Height = 1 };
+        world.Register(area);
+        world.Areas.Add(area);
+        void Strip(float x0, float x1, bool walkable)
+        {
+            area.Walkmesh.Add(new(x0, 0, 0), new(x1, 0, 0), new(x1, 10, 0), walkable ? 1 : 17, walkable, 0, !walkable);
+            area.Walkmesh.Add(new(x0, 0, 0), new(x1, 10, 0), new(x0, 10, 0), walkable ? 1 : 17, walkable, 0, !walkable);
+        }
+        Strip(0, 4, true); Strip(4, 6, false); Strip(6, 10, true);
+        return Setup(world, area);
+    }
+
+    [DataFact]
+    public void AnyPlayerMaySwimUnderTabletopRulesAtHalfSpeedOnAPassedCheckAndNotAtAllUnderClassicRules()
+    {
+        var f = PoolArea();
+        var player = f.Spawn("player", 5, 5, Commoner, pc: true);
+        player.Position = new Vector3(5, 5, 0);
+        var npc = f.Spawn("npc", 2, 5, Commoner);
+        Assert.True(CreatureRules.CanSwim(f.World, player));
+        Assert.False(CreatureRules.CanSwim(f.World, npc));          // only players
+        Assert.True(CreatureRules.IsSwimming(f.World, player));
+        Assert.Equal(1f, CreatureRules.SwimSpeedFactor(f.World, npc));
+        // This round's check is already made (a pass, then a fail).
+        int round = (int)(f.World.Time / 6.0);
+        player.Locals.Ints[CreatureRules.LocalSwimRound] = round;
+        player.Locals.Ints[CreatureRules.LocalSwimPass] = 1;
+        Assert.Equal(0.5f, CreatureRules.SwimSpeedFactor(f.World, player));
+        player.Locals.Ints[CreatureRules.LocalSwimPass] = 0;
+        Assert.Equal(0f, CreatureRules.SwimSpeedFactor(f.World, player));
+        // Classic rules: no race but the aquatic ones may swim.
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.False(CreatureRules.CanSwim(f.World, player));
+        Assert.False(CreatureRules.IsSwimming(f.World, player));
+    }
+
+    [Theory]
+    [InlineData(9, 1, true)]
+    [InlineData(9, 0, false)]
+    [InlineData(10, 0, true)]
+    [InlineData(1, 8, false)]
+    [InlineData(2, 8, true)]
+    public void TheSwimCheckIsAgainstTen(int roll, int bonus, bool passes) => Assert.Equal(passes, CreatureRules.SwimPasses(roll, bonus));
+
     void AssertNoScriptErrors(Fixture f) =>
         Assert.DoesNotContain(f.Log, l => l.Contains("not implemented") || l.Contains("[script") || l.Contains("error", StringComparison.OrdinalIgnoreCase));
 
