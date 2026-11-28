@@ -13,9 +13,21 @@ public static partial class CreatureRules
     {
         var raw = w.Resources.TwoDA("classes").Get(cls, "MemorizesSpells");
         if (raw.Length > 0) return raw != "0";
+        // PRC 部分职业没填这一列：有 PRC 法术表且没有已知表 → 准备型（卷宗）；有已知表 → 自发型。
+        if (PrcSpellLists.Exists(w, cls)) return !Progression.ProgressionRules.HasKnownTable(w, cls);
         return cls is NwRules.ClassCleric or NwRules.ClassDruid or NwRules.ClassPaladin or NwRules.ClassRanger or NwRules.ClassWizard;
     }
-    public static bool IsSpellCaster(World w, int cls) => w.Resources.TwoDA("classes").GetInt(cls, "SpellCaster") != 0;
+
+    /// <summary>
+    /// A class casts spells when classes.2da says so — but PRC classes often leave SpellCaster at 0 and
+    /// carry only the spell tables, so a non-empty SpellGainTable / SpellKnownTable also counts.
+    /// </summary>
+    public static bool IsSpellCaster(World w, int cls)
+    {
+        var t = w.Resources.TwoDA("classes");
+        if (t.GetInt(cls, "SpellCaster") != 0) return true;
+        return t.Get(cls, "SpellGainTable").Length > 0 || t.Get(cls, "SpellKnownTable").Length > 0;
+    }
 
     /// <summary>spells.2da column holding a class's spell levels (classes.2da SpellTableColumn, or the classic names).</summary>
     public static string SpellColumn(World w, int cls)
@@ -38,9 +50,14 @@ public static partial class CreatureRules
     public static int SpellLevelForClass(World w, int cls, int spell)
     {
         var col = SpellColumn(w, cls);
-        if (col.Length == 0) return -1;
-        var v = w.Resources.TwoDA("spells").Get(spell, col);
-        return int.TryParse(v, out int lvl) ? lvl : -1;
+        // PRC classes often have no spells.2da column at all (or one that doesn't list the spell);
+        // either way the class's own table is the authority.
+        if (col.Length > 0)
+        {
+            var v = w.Resources.TwoDA("spells").Get(spell, col);
+            if (int.TryParse(v, out int lvl)) return lvl;
+        }
+        return PrcSpellLists.BaseLevel(w, cls, spell);
     }
 
     /// <summary>
@@ -287,20 +304,11 @@ public static partial class CreatureRules
     }
 
     /// <summary>Spell level adjustment of a metamagic feat (ruleset.2da SPELL_METAMAGIC_*_COST).</summary>
-    public static int MetaMagicCost(World w, int meta) => meta switch
-    {
-        NwRules.MetaEmpower => Ruleset.Int(w, "SPELL_METAMAGIC_EMPOWER_COST", 2),
-        NwRules.MetaExtend => Ruleset.Int(w, "SPELL_METAMAGIC_EXTEND_COST", 1),
-        NwRules.MetaMaximize => Ruleset.Int(w, "SPELL_METAMAGIC_MAXIMIZE_COST", 3),
-        NwRules.MetaQuicken => Ruleset.Int(w, "SPELL_METAMAGIC_QUICKEN_COST", 4),
-        NwRules.MetaSilent => Ruleset.Int(w, "SPELL_METAMAGIC_SILENT_COST", 1),
-        NwRules.MetaStill => Ruleset.Int(w, "SPELL_METAMAGIC_STILL_COST", 1),
-        _ => ForkMetaMagic.Cost(w, meta),
-    };
+    public static int MetaMagicCost(World w, int meta) => ForkMetaMagic.TotalCost(w, null, meta);
 
     /// <summary>The cost for this caster: what its feats take off (Improved Maximize Spell of the Arcane Scholar).</summary>
     public static int MetaMagicCost(World w, Creature c, int meta) =>
-        meta == 0 ? 0 : Math.Max(1, MetaMagicCost(w, meta) - ForkMetaMagic.Cut(w, c, meta));
+        ForkMetaMagic.TotalCost(w, c, meta);
 
     /// <summary>Uses left of a spell for one class (GetSpellUsesLeft).</summary>
     public static int SpellUsesLeft(World w, Creature c, int cls, int spell, int meta = NwRules.MetaNone, int domainLevel = 0)
@@ -326,7 +334,7 @@ public static partial class CreatureRules
             // Actual casting remains stricter in SpellSlots.FindMemorized.
             int requestedMeta = meta == CastSlots.MetaAny ? NwRules.MetaNone : meta;
             if (requestedMeta != NwRules.MetaNone
-                && !HasFeat(w, c, CastSlots.MetaFeat(w, requestedMeta), ignoreUses: true)) return 0;
+                && !ForkMetaMagic.HasFeats(w, c, requestedMeta)) return 0;
             int preparedLevel = baseLevel + MetaMagicCost(w, c, requestedMeta);
             if (preparedLevel > 9) return 0;
             return cc.Memorized[preparedLevel].Count(m => m.Spell == spell && m.Ready);

@@ -11,6 +11,8 @@ public class ChatPhrasesTests
         ["{0} damages {1}: {2} ({3})"] = "{0} 对 {1} 造成 {2} 点伤害（{3}）", ["Fire"] = "火焰", ["Cold"] = "寒冷",
         ["{0} killed {1}"] = "{0} 击杀了 {1}", ["Loaded: {0}"] = "已读取：{0}", ["Quick Save"] = "快速存档",
         ["You resisted the spell."] = "你抵抗了该法术。",
+        ["{0} has been scribed into the {1} spellbook."] = "{0} 已抄录进{1}的法术书。",
+        ["Lore check failed (DC {0}); you cannot learn this spell yet."] = "知识检定失败（DC {0}），这个法术暂时学不会。",
     };
 
     static string Zh(string s) => Table.GetValueOrDefault(s, s);
@@ -21,6 +23,8 @@ public class ChatPhrasesTests
     [InlineData("Loaded: Quick Save", "已读取：快速存档")]
     [InlineData("Loaded: My Fire Run", "已读取：My Fire Run")]
     [InlineData("You resisted the spell.", "你抵抗了该法术。")]
+    [InlineData("Fireball has been scribed into the Archivist spellbook.", "Fireball 已抄录进Archivist的法术书。")]
+    [InlineData("Lore check failed (DC 17); you cannot learn this spell yet.", "知识检定失败（DC 17），这个法术暂时学不会。")]
     [InlineData("The Fire Temple is closed.", "The Fire Temple is closed.")]
     public void TranslatesTheLineAndKeepsNames(string line, string shown) => Assert.Equal(shown, ChatPhrases.Line(line, Zh));
 

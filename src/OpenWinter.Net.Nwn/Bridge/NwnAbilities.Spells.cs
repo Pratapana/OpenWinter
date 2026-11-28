@@ -19,9 +19,11 @@ public sealed partial class NwnAbilities
         for (int i = 0, n = data.TwoDARowCount("fork_metamagic"); i < n; i++)
             if (int.TryParse(data.TwoDA("fork_metamagic", i, "Meta"), out int meta) && meta > 32 && int.TryParse(data.TwoDA("fork_metamagic", i, "Feat"), out int feat))
             {
-                string name = data.TwoDA("fork_metamagic", i, "Name");
+                string name = Tlk("feat", feat, "FEAT", data.TwoDA("fork_metamagic", i, "Name"));
                 if (meta == 512)    // Heighten Spell: one entry for each number of levels (the metamagic value carries it above bit 10)
                     for (int by = 1; by <= 9; by++) yield return (512 | (by << 10), feat, $"{name} +{by}");
+                else if (meta == 262144)    // Delay Spell: 1–5 rounds
+                    for (int by = 1; by <= 5; by++) yield return (262144 | (by << 19), feat, $"{name} {by}轮");
                 else yield return (meta, feat, name);
             }
     }
@@ -29,7 +31,7 @@ public sealed partial class NwnAbilities
     /// <summary>Spell levels a metamagic adds (METAMAGIC_* bit), less what the creature's feats take off (fork_metacut.2da; never below one).</summary>
     int MetaCost(int meta)
     {
-        int cost = meta switch { 1 => 2, 2 => 1, 4 => 3, 8 => 4, 16 => 1, 32 => 1, _ => (meta & 1023) == 512 ? (meta >> 10) & 15 : ExtraCost(meta) };
+        int cost = meta switch { 1 => 2, 2 => 1, 4 => 3, 8 => 4, 16 => 1, 32 => 1, _ => (meta & 1023) == 512 ? (meta >> 10) & 15 : ExtraCost(meta & ~((0xF << 10) | (7 << 19) | (7 << 23)), meta) };
         int cut = 0;
         for (int i = 0, n = data.TwoDARowCount("fork_metacut"); i < n; i++)
             if (int.TryParse(data.TwoDA("fork_metacut", i, "Meta"), out int m) && m == (meta & 1023) && int.TryParse(data.TwoDA("fork_metacut", i, "Feat"), out int f)
@@ -38,10 +40,10 @@ public sealed partial class NwnAbilities
         return cost == 0 ? 0 : Math.Max(1, cost - cut);
     }
 
-    int ExtraCost(int meta)
+    int ExtraCost(int meta, int exact)
     {
         for (int i = 0, n = data.TwoDARowCount("fork_metamagic"); i < n; i++)
-            if (int.TryParse(data.TwoDA("fork_metamagic", i, "Meta"), out int m) && m == meta && int.TryParse(data.TwoDA("fork_metamagic", i, "Cost"), out int c)) return c;
+            if (int.TryParse(data.TwoDA("fork_metamagic", i, "Meta"), out int m) && (m == meta || m == exact) && int.TryParse(data.TwoDA("fork_metamagic", i, "Cost"), out int c)) return c;
         return 0;
     }
 

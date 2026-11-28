@@ -134,7 +134,7 @@ public static class SpellSlots
             if (!SpellTable.SpontaneouslyCast(w, spell) || !CanSpontaneouslyConvert(w, cc.Class) || level < 0) return null;
             int m = meta == MetaAny ? NwRules.MetaNone : meta;
             if (!AllowsMeta(w, spell, m)) return null;
-            if (m != NwRules.MetaNone && !CreatureRules.HasFeat(w, c, MetaFeat(w, m), ignoreUses: true)) return null;
+            if (m != NwRules.MetaNone && !ForkMetaMagic.HasFeats(w, c, m)) return null;
             int slotLevel = level + CreatureRules.MetaMagicCost(w, c, m);
             if (slotLevel > 9) return null;
             var list = cc.Memorized[slotLevel];
@@ -184,7 +184,7 @@ public static class SpellSlots
         if (level < 0 || level > 9 || !cc.KnownSpells[level].Contains(spell)) return null;
         int m = meta == MetaAny ? NwRules.MetaNone : meta;
         if (!AllowsMeta(w, spell, m)) return null;
-        if (m != NwRules.MetaNone && !CreatureRules.HasFeat(w, c, MetaFeat(w, m), ignoreUses: true)) return null;
+        if (m != NwRules.MetaNone && !ForkMetaMagic.HasFeats(w, c, m)) return null;
         int slotLevel = level + CreatureRules.MetaMagicCost(w, c, m);
         if (slotLevel > 9 || CreatureRules.SlotsLeft(w, c, ci, slotLevel) <= 0) return null;
         return new SpellSlot { Kind = SlotKind.Known, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SpellLevel = level + ForkMetaMagic.HeightenBy(m), Meta = m };

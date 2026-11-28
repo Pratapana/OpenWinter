@@ -27,14 +27,19 @@ public partial class SpellbookPanel : UiTheme.Window
     readonly Dictionary<string, Texture2D?> _icons = new();
     JsonDocument? _doc;
     string _lastJson = "";
-    int _classIndex, _levelFilter = -1, _meta;
+    int _classIndex, _levelFilter = -1, _meta, _metaFlags;
+    /// <summary>The metamagic ticked for preparing (several can go on one spell; the choices that exclude each other share a group).</summary>
+    readonly List<(int Meta, string Group, int Flags, int Levels)> _picks = new();
+    /// <summary>What the server called each metamagic value it sent (a value can be several metamagic together).</summary>
+    readonly Dictionary<int, string> _metaNames = new();
     bool _prepare;
     List<int> _levelIds = new();
     bool _modeChosen;
     (int Spell, int Class, int Meta) _selected = (-1, -1, 0);
 
     PillTabs _classTabs = null!, _levelTabs = null!, _modeTabs = null!;
-    HBoxContainer _classInfo = null!, _metaRow = null!;
+    HBoxContainer _classInfo = null!;
+    HFlowContainer _metaRow = null!;   // wraps: Heighten +1…+9 and the rest are many buttons
     VBoxContainer _list = null!, _detail = null!;
     ScrollContainer _scroll = null!;
     Label _hint = null!;
@@ -83,7 +88,9 @@ public partial class SpellbookPanel : UiTheme.Window
         _levelTabs = new PillTabs();
         _levelTabs.Changed += i => { _levelFilter = i <= 0 || i > _levelIds.Count ? -1 : _levelIds[i - 1]; Render(); };
         left.AddChild(_levelTabs);
-        _metaRow = Ui.HBox(6);
+        _metaRow = new HFlowContainer();
+        _metaRow.AddThemeConstantOverride("h_separation", 6);
+        _metaRow.AddThemeConstantOverride("v_separation", 4);
         left.AddChild(_metaRow);
         var well = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         well.AddThemeStyleboxOverride("panel", Styles.Inset(12));
@@ -178,7 +185,9 @@ public partial class SpellbookPanel : UiTheme.Window
         return _icons[resref] = ChargenModel.Icon(Session.Content, resref);
     }
 
-    static string MetaList(int bits) => string.Join(", ", MetaNames.Where(x => (bits & x.Bit) != 0).Select(x => UiLanguage.T(x.Name)));
+    string MetaList(int bits) => _metaNames.TryGetValue(bits, out var named) && named.Length > 0
+        ? string.Join(", ", named.Split('、').Select(UiLanguage.T))
+        : string.Join(", ", MetaNames.Where(x => (bits & x.Bit) != 0).Select(x => UiLanguage.T(x.Name)));
 
     static string LevelName(int level) => level == 0 ? UiLanguage.T("Cantrips") : UiLanguage.F("Level {0}", level);
 
@@ -259,6 +268,7 @@ public partial class SpellbookPanel : UiTheme.Window
             foreach (var s in spells.OrderBy(s => _info.GetValueOrDefault(I(s, "spell"))?.Name))
             {
                 int spell = I(s, "spell"), ready = I(s, "ready"), total = I(s, "total"), meta = I(s, "meta");
+                if (meta != 0 && s.TryGetProperty("metaName", out var entryName) && entryName.GetString() is { Length: > 0 } en) _metaNames[meta] = en;
                 string badge = memorizes ? (total > 1 || ready != total ? $"{ready}/{total}" : "") : "";
                 var tile = SpellTile(spell, classId, meta, ready > 0, badge, castable: true);
                 flow.AddChild(tile);
@@ -378,16 +388,17 @@ public partial class SpellbookPanel : UiTheme.Window
         if (known.Count > 0)
         {
             _metaRow.AddChild(Ui.Text("Metamagic", Ui.TextStyle.Caption));
-            var none = MetaToggle("None", 0, "Prepare spells normally");
+            var none = MetaToggle("None", 0, "", "Prepare spells normally");
             _metaRow.AddChild(none);
             foreach (var m in known)
                 {
                 // The button says "Still" for the metamagic, which elsewhere is another word: ask for it as "Stilled".
                 string metaName = S(m, "name") == "Still" ? "Stilled" : S(m, "name");
-                _metaRow.AddChild(MetaToggle(metaName, I(m, "meta"), UiLanguage.F("Prepare with {0}: uses a slot {1} level(s) higher", UiLanguage.T(metaName), I(m, "levels")), GameIcon(S(m, "icon"))));
+                _metaRow.AddChild(MetaToggle(metaName, I(m, "meta"), S(m, "group"), UiLanguage.F("Prepare with {0}: uses a slot {1} level(s) higher", UiLanguage.T(metaName), I(m, "levels")), GameIcon(S(m, "icon")), I(m, "flags", I(m, "meta")), I(m, "levels")));
             }
         }
-        int cost = _meta == 0 ? 0 : known.Where(m => I(m, "meta") == _meta).Select(m => I(m, "levels")).FirstOrDefault();
+        // Several can be ticked together: their levels add up and the slot is that much higher.
+        int cost = _picks.Sum(p => p.Levels);
         _hint.Text = "Click a spell to prepare it in the first free slot of its level  ·  click a prepared slot to empty it  ·  prepared spells are ready after resting";
         bool spellbook = cls.TryGetProperty("spellbook", out var sb) && sb.ValueKind == JsonValueKind.True;
         foreach (var l in levels.Where(LevelShown))
@@ -404,6 +415,7 @@ public partial class SpellbookPanel : UiTheme.Window
             foreach (var s in slots)
             {
                 int index = I(s, "index"), spell = I(s, "spell"), meta = I(s, "meta");
+                if (meta != 0 && s.TryGetProperty("metaName", out var slotName) && slotName.GetString() is { Length: > 0 } sn) _metaNames[meta] = sn;
                 bool ready = s.TryGetProperty("ready", out var r) && r.ValueKind == JsonValueKind.True;
                 bool domain = s.TryGetProperty("domain", out var dm) && dm.ValueKind == JsonValueKind.True;
                 slotRow.AddChild(SlotTile(classId, level, index, spell, meta, ready, domain));
@@ -412,7 +424,7 @@ public partial class SpellbookPanel : UiTheme.Window
             int baseLevel = level - cost;
             var source = levels.FirstOrDefault(x => I(x, "level") == baseLevel);
             var available = source.ValueKind == JsonValueKind.Object ? source.GetProperty("available").EnumerateArray().Select(x => x.GetInt32()).ToList() : new List<int>();
-            if (_meta != 0) available = available.Where(sp => (_info.GetValueOrDefault(sp)?.Metamagic & _meta) != 0).ToList();
+            if (_meta != 0) available = available.Where(sp => ((_info.GetValueOrDefault(sp)?.Metamagic ?? 0) & _metaFlags) == _metaFlags).ToList();
             var cap = Ui.Text(available.Count == 0 ? (baseLevel < 0 ? "Too low a level for this metamagic." : spellbook ? "No spells of this level in your spellbook." : "Nothing to prepare at this level.")
                 : UiLanguage.T(spellbook ? "From your spellbook" : "Available") + (_meta != 0 ? UiLanguage.F(" · level {0} spells, {1}", baseLevel, MetaList(_meta).ToLowerInvariant()) : ""), Ui.TextStyle.Caption);
             _list.AddChild(cap);
@@ -431,9 +443,9 @@ public partial class SpellbookPanel : UiTheme.Window
         }
     }
 
-    Control MetaToggle(string name, int meta, string tooltip, Texture2D? icon = null)
+    Control MetaToggle(string name, int meta, string group, string tooltip, Texture2D? icon = null, int flags = 0, int levels = 0)
     {
-        var b = new Button { Text = name, ToggleMode = true, ButtonPressed = _meta == meta, FocusMode = FocusModeEnum.None, TooltipText = tooltip, Icon = icon, ExpandIcon = true };
+        var b = new Button { Text = name, ToggleMode = true, ButtonPressed = meta == 0 ? _picks.Count == 0 : _picks.Any(p => p.Meta == meta), FocusMode = FocusModeEnum.None, TooltipText = tooltip, Icon = icon, ExpandIcon = true };
         b.AddThemeConstantOverride("icon_max_width", 18);
         b.AddThemeFontSizeOverride("font_size", Palette.FontSmall);
         var on = Styles.Box(Palette.Magic with { A = 0.18f }, 12, Palette.Magic, 1, 10, 4);
@@ -441,7 +453,15 @@ public partial class SpellbookPanel : UiTheme.Window
         b.AddThemeStyleboxOverride("hover", Styles.Box(Palette.Bg3, 12, Palette.AccentDim, 1, 10, 4));
         b.AddThemeStyleboxOverride("pressed", on);
         b.AddThemeStyleboxOverride("hover_pressed", on);
-        b.Pressed += () => { _meta = meta; Render(); };
+        b.Pressed += () =>
+        {
+            if (meta == 0) _picks.Clear();
+            else if (_picks.Any(p => p.Meta == meta)) _picks.RemoveAll(p => p.Meta == meta);
+            else { _picks.RemoveAll(p => p.Group == group); _picks.Add((meta, group, flags, levels)); }
+            _meta = _picks.Aggregate(0, (all, p) => all | p.Meta);
+            _metaFlags = _picks.Aggregate(0, (all, p) => all | p.Flags);
+            Render();
+        };
         return b;
     }
 

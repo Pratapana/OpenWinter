@@ -28,16 +28,107 @@ public static class ForkMetaMagic
     /// Heighten Spell raises a spell by a number of levels the caster picks (1–9), so its metamagic value carries that number above bit 10:
     /// <see cref="HeightenMeta"/>(3) is Heighten Spell +3. Everything that works out a slot level from the metamagic then needs no special case.
     /// </summary>
-    public const int HeightenShift = 10, BaseMask = (1 << HeightenShift) - 1;
+    public const int HeightenShift = 10;
 
-    public static int Base(int meta) => meta & BaseMask;
+    /// <summary>
+    /// Complete Arcane metamagic (bits above the 3.5 core ones). Chain: the spell arcs to more targets. Twin: it takes effect twice. Repeat: it goes off
+    /// again next round. Split Ray: a ray spell fires one more ray. Delay: it takes effect 1–5 rounds later (the number sits above bit 18, see
+    /// <see cref="DelayBy"/>). EnergySub: a damage spell deals another kind of energy (acid, cold, electricity, fire or sonic: the type sits above bit 22,
+    /// see <see cref="EnergyOf"/>).
+    /// </summary>
+    public const int Chain = 1 << 14, Twin = 1 << 15, Repeat = 1 << 16, SplitRay = 1 << 17, Delay = 1 << 18, EnergySub = 1 << 22;
+    public const int DelayShift = 19, EnergyShift = 23;
+    /// <summary>The bits that carry a number or a choice instead of saying which metamagic it is.</summary>
+    const int ArgMask = (0xF << HeightenShift) | (7 << DelayShift) | (7 << EnergyShift);
+
+    public static int Base(int meta) => meta & ~ArgMask;
+    public static int DelayMeta(int rounds) => Delay | (rounds << DelayShift);
+    public static int DelayBy(int meta) => Base(meta) == Delay ? (meta >> DelayShift) & 7 : 0;
+    public static int EnergyMeta(int type) => EnergySub | (type << EnergyShift);
+    /// <summary>1 acid, 2 cold, 3 electricity, 4 fire, 5 sonic (0 when it isn't Energy Substitution).</summary>
+    public static int EnergyOf(int meta) => Base(meta) == EnergySub ? (meta >> EnergyShift) & 7 : 0;
+    static readonly int[] EnergyDamage = { 0, 32, 64, 128, 256, 512 };   // DAMAGE_TYPE_ACID, COLD, ELECTRICAL, FIRE, SONIC
+    public static int EnergyDamageType(int energy) => EnergyDamage[energy];
+    public static bool IsEnergyDamage(int damageType) => Array.IndexOf(EnergyDamage, damageType, 1) >= 1;
+    /// <summary>The metamagic that changes what a cast does beyond a slot level (the engine runs the impact in its own way).</summary>
+    public static bool IsStaged(int meta) => (Base(meta) & (Chain | Twin | Repeat | SplitRay | Delay | EnergySub)) != 0;
+
+    // ---- several metamagic on one spell: the value is all their bits together (and each one's number or choice), as in the tabletop rules ----
+
+    static readonly int[] Original = { 1, 2, 4, 8, 16, 32 };
+    static readonly int[] OriginalFeat = { 11, 12, 25, 29, 33, 37 };
+    static readonly int[] OriginalCost = { 2, 1, 3, 4, 1, 1 };
+
+    /// <summary>The metamagic that make up a value, each with its own number or choice (Heighten +2, Delay 3 rounds, Energy Substitution (fire)).</summary>
+    public static IEnumerable<int> Components(int meta)
+    {
+        int flags = Base(meta);
+        for (int bit = 1; bit != 0 && bit <= flags; bit <<= 1)
+        {
+            if ((flags & bit) == 0) continue;
+            yield return bit switch
+            {
+                Heighten => Heighten | (meta & (0xF << HeightenShift)),
+                Delay => Delay | (meta & (7 << DelayShift)),
+                EnergySub => EnergySub | (meta & (7 << EnergyShift)),
+                _ => bit,
+            };
+        }
+    }
+
+    /// <summary>The slot levels a value adds: its metamagic's costs together; a metamagic never costs less than one level more after a caster's cuts (unless it is free).</summary>
+    public static int TotalCost(World w, Creature? c, int meta)
+    {
+        int total = 0;
+        foreach (int comp in Components(meta))
+        {
+            int i = Array.IndexOf(Original, comp);
+            int cost = i >= 0 ? Ruleset.Int(w, i switch { 0 => "SPELL_METAMAGIC_EMPOWER_COST", 1 => "SPELL_METAMAGIC_EXTEND_COST", 2 => "SPELL_METAMAGIC_MAXIMIZE_COST", 3 => "SPELL_METAMAGIC_QUICKEN_COST", 4 => "SPELL_METAMAGIC_SILENT_COST", _ => "SPELL_METAMAGIC_STILL_COST" }, OriginalCost[i])
+                : Cost(w, comp);
+            if (cost > 0 && c != null) cost = Math.Max(1, cost - Cut(w, c, Base(comp)));
+            total += cost;
+        }
+        return total;
+    }
+
+    /// <summary>The feat each of a value's metamagic needs (-1 where a module's metamagic has none in the table).</summary>
+    public static IEnumerable<int> FeatsOf(World w, int meta)
+    {
+        foreach (int comp in Components(meta))
+        {
+            int i = Array.IndexOf(Original, comp);
+            yield return i >= 0 ? OriginalFeat[i] : Feat(w, comp);
+        }
+    }
+
+    /// <summary>Whether a prepared spell's value includes an original metamagic whose feat the creature lacks (a module's own metamagic can't be told without the tables, so they are left alone).</summary>
+    public static bool OriginalFeatsMissing(int meta, IReadOnlyCollection<int> feats)
+    {
+        for (int i = 0; i < Original.Length; i++)
+            if ((meta & Original[i]) != 0 && !feats.Contains(OriginalFeat[i])) return true;
+        return false;
+    }
+
+    /// <summary>The creature has the feat of every metamagic in the value.</summary>
+    public static bool HasFeats(World w, Creature c, int meta) => FeatsOf(w, meta).All(f => f >= 0 && CreatureRules.HasFeat(w, c, f, ignoreUses: true));
+
+    /// <summary>The metamagic the spell's own script is shown (GetMetaMagicFeat): scripts compare it for equality with one of the original three that change numbers, so a value with several of them shows the strongest and the engine does the rest (<see cref="EngineExtends"/>, <see cref="EngineEmpowers"/>).</summary>
+    public static int ScriptMeta(int meta)
+    {
+        int numbers = meta & 7;                                  // Empower, Extend, Maximize
+        if (numbers == 0) return meta & (8 | 16 | 32);          // only Quicken, Silent or Still (or none): shown as it always was
+        if ((numbers & (numbers - 1)) == 0) return numbers;     // just one of the three: the script handles it as it always did, whatever else is on the spell
+        return (numbers & 4) != 0 ? 4 : 1;                      // several: the script sees Maximize (else Empower)
+    }
+    public static bool EngineExtends(int meta) => (meta & 2) != 0 && (ScriptMeta(meta) & 2) == 0;
+    public static bool EngineEmpowers(int meta) => (meta & 1) != 0 && (ScriptMeta(meta) & 1) == 0;
     public static bool IsHeighten(int meta) => Base(meta) == Heighten;
     public static int HeightenBy(int meta) => IsHeighten(meta) ? (meta >> HeightenShift) & 15 : 0;
     public static int HeightenMeta(int levels) => Heighten | (levels << HeightenShift);
 
     /// <summary>The size of a visual effect put on the ground while a Widen Spell's impact script runs: twice as big (0 stands for the default size).</summary>
     public static float VisualScale(World w, float scale) =>
-        w.System<Spells.SpellSystem>().ImpactMeta == Widen ? (scale > 0 ? scale : 1f) * 2f : scale;
+        (w.System<Spells.SpellSystem>().ImpactMeta & Widen) != 0 ? (scale > 0 ? scale : 1f) * 2f : scale;
 
     /// <summary>The module local OW_RULES_CLASSIC (1): the original game's metamagic only.</summary>
     public static bool Classic(World w) => w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0;
@@ -51,18 +142,21 @@ public static class ForkMetaMagic
                 yield return (meta, feat, t.GetInt(r, "Cost", 1), t.Get(r, "Name"));
     }
 
-    public static int Feat(World w, int meta) => Extra(w).FirstOrDefault(m => m.Meta == Base(meta)) is { Meta: > 0 } e ? e.Feat : -1;
+    public static int Feat(World w, int meta) =>
+        (Extra(w).FirstOrDefault(m => m.Meta == meta) is { Meta: > 0 } x ? x : Extra(w).FirstOrDefault(m => m.Meta == Base(meta))) is { Meta: > 0 } e ? e.Feat : -1;
 
     public static int Cost(World w, int meta) => IsHeighten(meta) ? (Classic(w) ? 0 : HeightenBy(meta))
-        : Extra(w).FirstOrDefault(m => m.Meta == meta) is { Meta: > 0 } e ? e.Cost : 0;
+        : (Extra(w).FirstOrDefault(m => m.Meta == meta) is { Meta: > 0 } x ? x : Extra(w).FirstOrDefault(m => m.Meta == Base(meta))) is { Meta: > 0 } e ? e.Cost : 0;
 
-    /// <summary>The metamagic a feat lets a caster prepare, as the spellbook lists it (Heighten Spell once for each number of levels).</summary>
+    /// <summary>The metamagic a feat lets a caster prepare, as the spellbook lists it (Heighten Spell once for each number of levels, Delay Spell for each number of rounds); the name is what follows the feat's own name.</summary>
     public static IEnumerable<(int Meta, int Feat, string Name)> Listed(World w)
     {
         foreach (var m in Extra(w))
             if (m.Meta == Heighten)
-                for (int n = 1; n <= 9; n++) yield return (HeightenMeta(n), m.Feat, $"{m.Name} +{n}");
-            else yield return (m.Meta, m.Feat, m.Name);
+                for (int n = 1; n <= 9; n++) yield return (HeightenMeta(n), m.Feat, $" +{n}");
+            else if (m.Meta == Delay)
+                for (int n = 1; n <= 5; n++) yield return (DelayMeta(n), m.Feat, $" {n}轮");
+            else yield return (m.Meta, m.Feat, "");
     }
 
     /// <summary>
@@ -79,6 +173,21 @@ public static class ForkMetaMagic
             if (t.GetInt(r, "MaxLevel", -1) >= spellLevel && t.GetInt(r, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, c, feat, ignoreUses: true))
                 bits |= t.GetInt(r, "Meta", 0);
         return bits;
+    }
+
+    /// <summary>The creature local the Sudden Empower and Sudden Maximize abilities set: the metamagic the next spell cast from a slot gets for free.</summary>
+    public const string SuddenLocal = "OW_SUDDEN_META";
+
+    /// <summary>
+    /// Takes the pending Sudden metamagic (Empower or Maximize) for this cast: only when the slot's spell has no metamagic of its own and the spell
+    /// can take it. The pending choice is used up either way.
+    /// </summary>
+    public static int TakeSudden(World w, Creature c, int spell, int slotMeta)
+    {
+        if (!c.Locals.Ints.TryGetValue(SuddenLocal, out int meta) || meta == 0) return 0;
+        c.Locals.Ints.Remove(SuddenLocal);
+        if (Classic(w) || slotMeta != 0 || (Spells.SpellTable.MetaMagicMask(w, spell) & meta) != meta) return 0;
+        return meta;
     }
 
     /// <summary>Spell levels the creature's feats take off a metamagic's cost.</summary>

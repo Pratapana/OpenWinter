@@ -106,7 +106,7 @@ public sealed partial class Creature
         foreach (var cc in Classes)
             foreach (var list in cc.Memorized)
                 for (int i = 0; i < list.Count; i++)
-                    if (list[i].Meta != 0 && list[i].Spell >= 0 && Spells.SpellSlots.MetaFeat(list[i].Meta) is int mf && (mf < 0 ? list[i].Meta < Rules.ForkMetaMagic.Persistent : !Feats.Contains(mf)))
+                    if (list[i].Meta != 0 && list[i].Spell >= 0 && Rules.ForkMetaMagic.OriginalFeatsMissing(list[i].Meta, Feats))
                         list[i] = (-1, 0, false);
         LawfulChaotic = (int)s.GetInt("LawfulChaotic", 50);
         GoodEvil = (int)s.GetInt("GoodEvil", 50);

@@ -39,6 +39,21 @@ public sealed partial class EffectSystem
 
     readonly List<(uint Creator, int Spell, double Until, float Seconds)> _persistWindows = new();
 
+    /// <summary>Lasts <paramref name="factor"/> times as long: the temporary effects (and area-effect objects) a spell cast has put on since <paramref name="afterId"/> (Extend Spell done by the engine).</summary>
+    public void Stretch(long afterId, uint creator, int spell, float factor, ISet<uint>? knownAreas)
+    {
+        foreach (var target in _tracked.ToList())
+            foreach (var e in target.Effects)
+                if (e.UniqueId > afterId && e.Creator == creator && e.SpellId == spell && e.DurationType == K.Temporary)
+                {
+                    e.Duration *= factor;
+                    e.ExpiresAt = e.AppliedAt + e.Duration;
+                }
+        foreach (var aoe in _world.AllObjects.OfType<AreaOfEffect>().ToList())
+            if ((knownAreas != null ? !knownAreas.Contains(aoe.Id) : aoe.EffectId > afterId) && aoe.Creator == creator && aoe.SpellId == spell && aoe.ExpiresAt > 0)
+                aoe.ExpiresAt = _world.Time + (aoe.ExpiresAt - _world.Time) * factor;
+    }
+
     /// <summary>A plain cast of the same spell by the same caster ends the earlier Persistent one's window.</summary>
     public void EndPersistWindow(uint creator, int spell) => _persistWindows.RemoveAll(x => x.Creator == creator && x.Spell == spell);
 

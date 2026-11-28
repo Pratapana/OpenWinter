@@ -526,7 +526,7 @@ public partial class InventoryPanel : UiTheme.Window
     {
         if (item.Info?.Plot == true) return;
         if (item.Info?.Value >= 1000)
-            ConfirmOverlay.Show(this, "Drop item?", $"Drop {item.Name} on the ground?", "Drop", () => Session.Request("drop", request));
+            ConfirmOverlay.Show(this, UiLanguage.T("Drop item?"), UiLanguage.F("Drop {0} on the ground?", item.Name), UiLanguage.T("Drop"), () => Session.Request("drop", request));
         else Session.Request("drop", request);
     }
 
@@ -595,7 +595,7 @@ public partial class InventoryPanel : UiTheme.Window
         ClickSound();
         if (Gold <= 0) return;
         var count = new SpinBox { MinValue = 1, MaxValue = Gold, Value = Gold, Step = 1 };
-        var dialog = ConfirmOverlay.Show(this, "Drop gold", "How many gold pieces do you want to put on the ground?", "Drop",
+        var dialog = ConfirmOverlay.Show(this, UiLanguage.T("Drop gold"), UiLanguage.T("How many gold pieces do you want to put on the ground?"), UiLanguage.T("Drop"),
             () => GoldCarry.Start(this, Session, (int)count.Value, PickGround), count);
         foreach (var button in dialog.FindChildren("*", "Button", true, false).OfType<Button>())
             button.Pressed += ClickSound;
@@ -612,7 +612,7 @@ public partial class InventoryPanel : UiTheme.Window
         Show();
         box.AddChild(value);
         box.AddChild(slider);
-        ConfirmOverlay.Show(this, "Split stack", $"How many {item.Name} go into the new stack?", "Split",
+        ConfirmOverlay.Show(this, UiLanguage.T("Split stack"), UiLanguage.F("How many {0} go into the new stack?", item.Name), UiLanguage.T("Split"),
             () => Session.Request("item-split", new { item = item.Id, count = (int)slider.Value }), box);
     }
 

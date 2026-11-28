@@ -59,19 +59,35 @@ public partial class GameMenu : Control
         AddChild(new ColorRect { AnchorRight = 1, AnchorBottom = 1, Material = _blur, MouseFilter = MouseFilterEnum.Ignore });
         AddChild(new Atmosphere { Smoke = 0, LeftShade = 0.3f, Vignette = 0.7f, Embers = 0.45f });
 
-        var column = new VBoxContainer { AnchorBottom = 1, OffsetLeft = 92, OffsetRight = 92 + 460 };
+        var column = new VBoxContainer
+        {
+            AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorBottom = 1,
+            OffsetLeft = -320, OffsetRight = 320,
+        };
         column.AddThemeConstantOverride("separation", 0);
         AddChild(column);
-        column.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 0.6f });
+        // 顶上留出视口 20% 的空白，让菜单垂直居中偏上（原版的位置）
+        var topGap = new Control { CustomMinimumSize = new Vector2(0, 0) };
+        column.AddChild(topGap);
+        void FitGap() => topGap.CustomMinimumSize = new Vector2(0, GetViewportRect().Size.Y * 0.2f);
+        Resized += FitGap;
+        Callable.From(FitGap).CallDeferred();
+        column.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1f });
         _module = Ui.Text("", Ui.TextStyle.Caption, Palette.Accent, 13);
         _module.AddThemeFontOverride("font", new FontVariation { BaseFont = Fonts.UiBold, SpacingGlyph = 3 });
         _module.ClipText = true;
+        _module.HorizontalAlignment = HorizontalAlignment.Center;
         column.AddChild(_module);
-        column.AddChild(new GlowTitle { Text = "Game Menu", FontSize = 50, Spacing = 0.02f, Font = Fonts.Display });
+        column.AddChild(new GlowTitle
+        {
+            Text = UiLanguage.T("Game Menu"), FontSize = 50, Spacing = 0.02f, Font = Fonts.Display,
+            Align = HorizontalAlignment.Center,
+        });
         var sub = Ui.HBox(Palette.Space2);
+        sub.Alignment = BoxContainer.AlignmentMode.Center;
         _area = Ui.Text("", Ui.TextStyle.Secondary);
         sub.AddChild(_area);
-        _paused = Ui.Text("PAUSED", Ui.TextStyle.Caption, Palette.Warning);
+        _paused = Ui.Text(UiLanguage.T("PAUSED"), Ui.TextStyle.Caption, Palette.Warning);
         _paused.AddThemeFontOverride("font", new FontVariation { BaseFont = Fonts.UiBold, SpacingGlyph = 2 });
         var pausedChip = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
         pausedChip.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Warning with { A = 0.1f }, 9, Palette.Warning with { A = 0.4f }, 1, 8, 1));
@@ -79,21 +95,21 @@ public partial class GameMenu : Control
         sub.AddChild(pausedChip);
         column.AddChild(sub);
         column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 20) });
-        column.AddChild(new Divider { Color = Palette.Accent with { A = 0.7f }, Fade = Divider.FadeMode.End, CustomMinimumSize = new Vector2(360, 1), SizeFlagsHorizontal = SizeFlags.ShrinkBegin });
+        column.AddChild(new Divider { Color = Palette.Accent with { A = 0.7f }, Fade = Divider.FadeMode.None, CustomMinimumSize = new Vector2(360, 1), SizeFlagsHorizontal = SizeFlags.ShrinkCenter });
         column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 20) });
         _rows = Ui.VBox(2);
-        _rows.CustomMinimumSize = new Vector2(380, 0);
-        _rows.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        _rows.CustomMinimumSize = new Vector2(0, 0);
+        _rows.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         column.AddChild(_rows);
-        _rows.AddChild(MenuEntry.Create("Resume", null, Close, 22));
-        _save = MenuEntry.Create("Save Game", null, () => Then(SaveGame), 22);
+        _rows.AddChild(MenuEntry.Create("Resume", null, Close, 22, HorizontalAlignment.Center));
+        _save = MenuEntry.Create("Save Game", null, () => Then(SaveGame), 22, HorizontalAlignment.Center);
         _rows.AddChild(_save);
-        _load = MenuEntry.Create("Load Game", null, () => Then(LoadGame), 22);
+        _load = MenuEntry.Create("Load Game", null, () => Then(LoadGame), 22, HorizontalAlignment.Center);
         _rows.AddChild(_load);
-        _rows.AddChild(MenuEntry.Create("Options", null, () => Options?.Invoke(), 22));
-        _rows.AddChild(MenuEntry.Create("Arrange interface", null, () => Then(() => UiLayout.Arrange?.Invoke()), 22));
-        _rows.AddChild(MenuEntry.Create("Exit to Main Menu", null, ConfirmExit, 22));
-        _rows.AddChild(MenuEntry.Create("Quit to Desktop", null, ConfirmQuit, 22));
+        _rows.AddChild(MenuEntry.Create("Options", null, () => Options?.Invoke(), 22, HorizontalAlignment.Center));
+        _rows.AddChild(MenuEntry.Create("Arrange interface", null, () => Then(() => UiLayout.Arrange?.Invoke()), 22, HorizontalAlignment.Center));
+        _rows.AddChild(MenuEntry.Create("Exit to Main Menu", null, ConfirmExit, 22, HorizontalAlignment.Center));
+        _rows.AddChild(MenuEntry.Create("Quit to Desktop", null, ConfirmQuit, 22, HorizontalAlignment.Center));
         column.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
 
         var hints = FrontEndUi.KeyHints(("↑ ↓", "Navigate"), ("Enter", "Select"), ("Esc", "Resume"));

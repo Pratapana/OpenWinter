@@ -1,0 +1,181 @@
+using System.Numerics;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
+
+namespace OpenWinter.Game.Spells;
+
+/// <summary>
+/// The metamagic that changes what a cast does rather than what slot it takes (Complete Arcane, a fork addition; off under the classic rules):
+/// Chain, Twin, Repeat, Split Ray, Delay and Energy Substitution. The spell's own script is run once for each time the spell takes effect;
+/// what is different each time is who it is aimed at, when it runs and how the damage it deals is changed (<see cref="AdjustDamage"/>).
+/// </summary>
+public sealed partial class SpellSystem
+{
+    const float ThirtyFeet = 9.144f, RoundSeconds = 6f;
+
+    // What the next impact script is run with (set by the orchestration just before RunImpactOnce, which turns it into an <see cref="ImpactCtx"/>).
+    /// <summary>The damage type Energy Substitution puts in place of an energy type (0: none).</summary>
+    public int EnergyOverride;
+    /// <summary>A chained spell's secondary target is being hit (<see cref="ChainTarget"/>): damage is halved, and halved again if it saves. <see cref="ChainDc"/> is the save DC.</summary>
+    public bool ChainSecondary;
+    public int ChainDc;
+    public uint ChainTarget;
+    /// <summary>A script just dealt damage (a chained spell's secondaries save against the same DC then, four less otherwise).</summary>
+    public bool DamageSeen;
+
+    /// <summary>
+    /// How a spell cast changes the damage and healing its script applies: scripts apply them after a delay (a missile's flight), so this stays
+    /// in force, for the caster and the spell, for <see cref="ContextSeconds"/> after the script returns.
+    /// </summary>
+    sealed class ImpactCtx
+    {
+        public uint Creator, Target;       // Target: only this creature (a chained secondary); 0 for anyone
+        public int Spell, Energy, ChainDc;
+        public bool Empower, Chain;
+        public bool? Saved;
+        public double Until;
+    }
+    public const double ContextSeconds = 12;
+    readonly List<ImpactCtx> _ctx = new();
+
+    public void PushContext(uint creator, int spell, bool empower)
+    {
+        if (!empower && EnergyOverride == 0 && !ChainSecondary) return;
+        _ctx.RemoveAll(c => c.Until <= _world.Time || (c.Creator == creator && c.Spell == spell && c.Target == (ChainSecondary ? ChainTarget : 0)));
+        _ctx.Add(new ImpactCtx { Creator = creator, Spell = spell, Empower = empower, Energy = EnergyOverride, Chain = ChainSecondary, ChainDc = ChainDc, Target = ChainSecondary ? ChainTarget : 0, Until = _world.Time + ContextSeconds });
+    }
+
+    ImpactCtx? ContextFor(uint creator, int spell, uint target) =>
+        _ctx.LastOrDefault(c => c.Until > _world.Time && c.Creator == creator && c.Spell == spell && c.Target == target)
+        ?? _ctx.LastOrDefault(c => c.Until > _world.Time && c.Creator == creator && c.Spell == spell && c.Target == 0);
+
+    /// <summary>Called for each damage effect a script applies: Energy Substitution changes the energy type, a chained secondary takes half, Empower done by the engine adds half again.</summary>
+    public Effect AdjustDamage(Effect e, GameObject target)
+    {
+        DamageSeen = true;
+        var ctx = ContextFor(e.Creator, e.SpellId, target.Id);
+        if (ctx == null) return e;
+        bool swap = ctx.Energy != 0 && ForkMetaMagic.IsEnergyDamage(e.Ints[1]) && e.Ints[1] != ctx.Energy;
+        if (!swap && !ctx.Chain && !ctx.Empower) return e;
+        var copy = e.Clone();
+        if (swap) copy.Ints[1] = ctx.Energy;
+        if (ctx.Empower) copy.Ints[0] += copy.Ints[0] / 2;
+        if (ctx.Chain)
+        {
+            copy.Ints[0] /= 2;
+            // One Reflex save for the whole spell on each secondary target: a success halves it again.
+            if (ctx.Saved == null)
+            {
+                var caster = _world.Get(e.Creator);
+                int result = CreatureRules.RollSpellSave(_world, target, NwRules.SaveReflex, ctx.ChainDc, NwRules.SaveTypeAll, caster, e.SpellId);
+                ctx.Saved = result != CreatureRules.SaveFailed;
+            }
+            if (ctx.Saved == true) copy.Ints[0] /= 2;
+        }
+        return copy;
+    }
+
+    /// <summary>
+    /// Runs the spell, once for each time its metamagic makes it take effect (see the class summary). Several can be on one spell: a Delay waits before
+    /// everything, a Repeat does it all again next round; each time, Twin runs the script twice, Split Ray aims one more at another target and Chain arcs
+    /// from the first target; Energy Substitution changes the damage throughout.
+    /// </summary>
+    public void RunImpact(GameObject caster, SpellCastInfo info, Item? item = null, string? impactScript = null)
+    {
+        int meta = info.MetaMagic;
+        if (item != null || impactScript != null || info.FeatId >= 0 || caster is not Creature || !ForkMetaMagic.IsStaged(meta) || ForkMetaMagic.Classic(_world))
+        {
+            RunImpactOnce(caster, info, item, impactScript);
+            return;
+        }
+        int flags = ForkMetaMagic.Base(meta);
+        var origin = _world.Get(info.Target)?.Position ?? info.TargetLocation.Position;
+        void Cast()
+        {
+            if (_world.Get(caster.Id) is not Creature { IsDestroyed: false } c) return;
+            int outerEnergy = EnergyOverride;
+            if ((flags & ForkMetaMagic.EnergySub) != 0) EnergyOverride = ForkMetaMagic.EnergyDamageType(ForkMetaMagic.EnergyOf(meta));
+            try
+            {
+                DamageSeen = false;
+                RunImpactOnce(c, info.Copy(), null, null);
+                bool damaging = DamageSeen;
+                if ((flags & ForkMetaMagic.Twin) != 0) RunImpactOnce(c, info.Copy(), null, null);
+                if ((flags & ForkMetaMagic.SplitRay) != 0) RunImpactOnce(c, Retarget(c, info, OtherTarget(c, info)), null, null);
+                if ((flags & ForkMetaMagic.Chain) != 0) Chain(c, info, damaging);
+            }
+            finally { EnergyOverride = outerEnergy; }
+        }
+        void CastAndRepeat()
+        {
+            Cast();
+            if ((flags & ForkMetaMagic.Repeat) == 0) return;
+            _world.After(RoundSeconds, () =>
+            {
+                // Aimed at the same spot, and at the same target only if it is still within 30 feet of where it was.
+                var t = _world.Get(info.Target);
+                if (info.Target != GameObject.InvalidId && (t == null || t.IsDestroyed || Vector3.Distance(t.Position, origin) > ThirtyFeet)) return;
+                Cast();
+            });
+        }
+        if ((flags & ForkMetaMagic.Delay) != 0) _world.After(ForkMetaMagic.DelayBy(meta) * RoundSeconds, CastAndRepeat);
+        else CastAndRepeat();
+    }
+
+    /// <summary>The creatures a chained spell arcs to: within 30 feet of the first target, up to the caster's level (20 at most), enemies for a harmful spell and the rest for a helpful one. The arcs follow a moment later, once the first target's damage has landed (a missile takes time), so it is known whether the spell does damage.</summary>
+    void Chain(Creature caster, SpellCastInfo info, bool damagingNow)
+    {
+        if (_world.Get(info.Target) is not Creature primary || primary.Area == null) return;
+        bool hostile = SpellTable.Hostile(_world, info.SpellId);
+        var next = primary.Area.Objects.OfType<Creature>()
+            .Where(o => o != caster && o != primary && !o.IsDead && Vector3.Distance(o.Position, primary.Position) <= ThirtyFeet && _world.Factions.IsEnemyOf(o, caster) == hostile)
+            .OrderBy(o => Vector3.Distance(o.Position, primary.Position)).Take(Math.Clamp(info.CasterLevel, 1, 20)).Select(o => o.Id).ToList();
+        if (next.Count == 0) return;
+        _world.After(ChainDelaySeconds, () =>
+        {
+            if (_world.Get(caster.Id) is not Creature { IsDestroyed: false } c) return;
+            bool damaging = damagingNow || DamageSeen;
+            c.LastSpell = info;
+            int dc = CreatureRules.SpellSaveDC(_world, c);
+            foreach (uint id in next)
+            {
+                if (_world.Get(id) is not Creature { IsDead: false } target) continue;
+                var copy = Retarget(c, info, target);
+                copy.SaveDC = damaging ? dc : dc - 4;        // without damage the arcs are harder to resist by four less
+                ChainSecondary = true; ChainDc = copy.SaveDC; ChainTarget = target.Id;
+                try { RunImpactOnce(c, copy, null, null); }
+                finally { ChainSecondary = false; ChainDc = 0; ChainTarget = 0; }
+            }
+        });
+    }
+
+    public const float ChainDelaySeconds = 1.5f;
+
+    /// <summary>Called for each heal effect a script applies: the engine's share of Empower.</summary>
+    public Effect AdjustHeal(Effect e, GameObject target)
+    {
+        var ctx = ContextFor(e.Creator, e.SpellId, target.Id);
+        if (ctx is not { Empower: true }) return e;
+        var copy = e.Clone();
+        copy.Ints[0] += copy.Ints[0] / 2;
+        return copy;
+    }
+
+    SpellCastInfo Retarget(GameObject caster, SpellCastInfo info, GameObject? target)
+    {
+        var copy = info.Copy();
+        if (target != null) { copy.Target = target.Id; copy.TargetLocation = TargetLocationOf(target); }
+        return copy;
+    }
+
+    /// <summary>The other ray of Split Ray: someone else within 30 feet of the first target (an enemy if the spell is harmful), else the same one.</summary>
+    GameObject? OtherTarget(Creature caster, SpellCastInfo info)
+    {
+        if (_world.Get(info.Target) is not Creature first || first.Area == null) return _world.Get(info.Target);
+        bool hostile = SpellTable.Hostile(_world, info.SpellId);
+        return first.Area.Objects.OfType<Creature>()
+            .Where(o => o != caster && o != first && !o.IsDead && Vector3.Distance(o.Position, first.Position) <= ThirtyFeet && _world.Factions.IsEnemyOf(o, caster) == hostile)
+            .OrderBy(o => Vector3.Distance(o.Position, first.Position)).FirstOrDefault() ?? first;
+    }
+}

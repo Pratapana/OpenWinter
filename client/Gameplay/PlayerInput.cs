@@ -13,7 +13,7 @@ public partial class PlayerInput : Node
     public ClientSession Session = null!;
     public OrbitCamera Camera = null!;
     /// <summary>The window keys (I, C, J, M, B): toggles set by Main for whichever interface is in use.</summary>
-    public Action? ToggleInventory, ToggleCharacter, ToggleJournal, ToggleMap, ToggleSpellbook;
+    public Action? ToggleInventory, ToggleCharacter, ToggleJournal, ToggleMap, ToggleSpellbook, ToggleQuickCast;
     /// <summary>Current stealth / detect state of the player's creature (from "action-mode" notifies).</summary>
     public bool Stealth, Detect;
     /// <summary>When set, replaces keyboard movement (scripted demos): (x right, y forward), walk.</summary>
@@ -78,6 +78,7 @@ public partial class PlayerInput : Node
         else if (P(ActionCatalog.Journal)) ToggleJournal?.Invoke();
         else if (P(ActionCatalog.Map)) ToggleMap?.Invoke();
         else if (P(ActionCatalog.Spellbook)) ToggleSpellbook?.Invoke();
+        else if (P(ActionCatalog.QuickCast)) ToggleQuickCast?.Invoke();
         else if (P(ActionCatalog.Rest)) Session.Request("rest");
         else if (P(ActionCatalog.Stealth)) Session.Request("action-mode", new { mode = 1, on = !Stealth });
         else if (P(ActionCatalog.Detect)) Session.Request("action-mode", new { mode = 0, on = !Detect });

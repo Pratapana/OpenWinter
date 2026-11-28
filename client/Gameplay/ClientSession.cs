@@ -245,7 +245,10 @@ public partial class ClientSession : Node3D
                 var chat = ChatMessage.Read(r);
                 ChatReceived?.Invoke(chat);
                 if (chat.Channel is not (ChatChannel.Server or ChatChannel.Dm or ChatChannel.Tell or ChatChannel.Dialog) && Objects.ContainsKey(chat.Speaker)) SpeechReceived?.Invoke(chat.Speaker, chat.Text);
-                else if (chat.Channel == ChatChannel.Server && chat.SpeakerName.Length == 0 && Objects.ContainsKey(chat.Speaker)) SpeechReceived?.Invoke(chat.Speaker, chat.Text);
+                // 引擎/PRC 脚本的飘字（FloatingTextStringOnCreature）：没有发言人名的 server 行，过翻译表；
+                // 生物自己说的话（上面那一支）保持原样，不改。
+                else if (chat.Channel == ChatChannel.Server && chat.SpeakerName.Length == 0 && Objects.ContainsKey(chat.Speaker))
+                    SpeechReceived?.Invoke(chat.Speaker, ChatPhrases.Line(chat.Text, OpenWinter.Client.UI.Kit.UiLanguage.T));
                 break;
             }
             case MessageType.Dialog:
@@ -285,7 +288,9 @@ public partial class ClientSession : Node3D
                 if (notice.Kind == "float-text" && Objects.ContainsKey(notice.Subject))
                 {
                     using var floated = System.Text.Json.JsonDocument.Parse(notice.Json);
-                    SpeechReceived?.Invoke(notice.Subject, floated.RootElement.GetProperty("text").GetString() ?? "");
+                    string floatedText = floated.RootElement.GetProperty("text").GetString() ?? "";
+                    // 引擎自带的飘字同样过翻译表（生物台词不走这条）
+                    SpeechReceived?.Invoke(notice.Subject, ChatPhrases.Line(floatedText, OpenWinter.Client.UI.Kit.UiLanguage.T));
                 }
                 if (notice.Kind == "creature-bump" && Objects.GetValueOrDefault(notice.Subject) is CreatureView bumped)
                     bumped.Bump(notice.Json, id => Objects.GetValueOrDefault(id));

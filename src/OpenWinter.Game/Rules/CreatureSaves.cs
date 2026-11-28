@@ -152,9 +152,11 @@ public static partial class CreatureRules
     {
         if (save < 1 || save > 3) return SaveFailed;
         string label = SaveNames[save] + " Save" + (saveType > 0 && saveType < SaveTypeNames.Length ? " vs. " + SaveTypeNames[saveType] : "");
+        // 没有生命值/静态装饰物不做豁免播报（它们本来就不该被打扰）
+        bool silent = Rules.HitPoints.Indestructible(target);
         if (target is Creature c && ImmunityForSaveType(saveType) is int imm && imm != 0 && IsImmune(w, c, imm, versus))
         {
-            Feedback(w, target, versus, $"{Name(w, target)} : {label} : *immune*");
+            if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} : *immune*");
             return SaveImmune;
         }
         if (target is Creature brave && IgnoresDragonFear(w, brave, saveType, versus))
@@ -166,12 +168,12 @@ public static partial class CreatureRules
         int bonus = SavingThrow(w, target, save, saveType, versus) + extra + Combat.ForkClassRules.ConsecratedPenalty(w, target);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll == 20 || (roll != 1 && roll + bonus >= dc);
-        Feedback(w, target, versus, $"{Name(w, target)} : {label} : *{(ok ? "success" : "failure")}* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
+        if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} : *{(ok ? "success" : "failure")}* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
         if (!ok && target is Creature unlucky && TakeReroll(w, unlucky))
         {
             roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
             ok = roll == 20 || (roll != 1 && roll + bonus >= dc);
-            Feedback(w, target, versus, $"{Name(w, target)} : {label} 重掷 : *{(ok ? "success" : "failure")}* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
+            if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} 重掷 : *{(ok ? "success" : "failure")}* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
         }
         if (!ok && saveType == NwRules.SaveTypeFear && target is Creature shaken) ok = w.System<Skills.SkillSystem>().ResistFear(shaken, dc);
         return ok ? SaveSucceeded : SaveFailed;

@@ -12,7 +12,7 @@ namespace OpenWinter.Game.Spells;
 /// keeps per-player spell targeting overrides (SetSpellTargetingData), and resolves counterspells.
 /// Casting itself (range, animations, slots, interruption) is <see cref="CastSpellAction"/>.
 /// </summary>
-public sealed class SpellSystem : IWorldSystem
+public sealed partial class SpellSystem : IWorldSystem
 {
     readonly World _world;
     readonly Dictionary<(uint Player, int Spell), TargetingData> _targeting = new();
@@ -39,7 +39,22 @@ public sealed class SpellSystem : IWorldSystem
     /// <summary>The metamagic of the spell whose impact script is running now (0 outside one): Widen doubles the shapes it asks for.</summary>
     public int ImpactMeta;
 
-    public void RunImpact(GameObject caster, SpellCastInfo info, Item? item = null, string? impactScript = null)
+    /// <summary>How many times an impact script has been run (a count the metamagic checks read).</summary>
+    public int ImpactRuns;
+    readonly Dictionary<int, int> _runsBySpell = new();
+    public int ImpactRunsOf(int spell) => _runsBySpell.GetValueOrDefault(spell);
+
+    void RunImpactOnce(GameObject caster, SpellCastInfo info, Item? item = null, string? impactScript = null)
+    {
+        ImpactRuns++;
+        _runsBySpell[info.SpellId] = _runsBySpell.GetValueOrDefault(info.SpellId) + 1;
+        int full = info.MetaMagic;                               // what the caster chose; the script is shown ForkMetaMagic.ScriptMeta of it
+        info.MetaMagic = Rules.ForkMetaMagic.ScriptMeta(full);
+        try { RunImpactScript(caster, info, item, impactScript, full); }
+        finally { info.MetaMagic = full; }
+    }
+
+    void RunImpactScript(GameObject caster, SpellCastInfo info, Item? item, string? impactScript, int full)
     {
         caster.LastSpell = info;
         if (item != null) info.CastItem = item.Id;
@@ -52,18 +67,21 @@ public sealed class SpellSystem : IWorldSystem
         using var prc = info.CastItem == GameObject.InvalidId ? Rules.CreatureRules.PrcCasterLevelAdjustment(_world, caster, info.ClassType) : null;
         var fx = _world.System<Rules.EffectSystem>();
         long mark = fx.LastId;
-        if (info.MetaMagic != Rules.ForkMetaMagic.Persistent) fx.EndPersistWindow(caster.Id, info.SpellId);
-        var knownAreas = info.MetaMagic is Rules.ForkMetaMagic.Persistent or Rules.ForkMetaMagic.Widen ? _world.AllObjects.OfType<AreaOfEffect>().Select(a => a.Id).ToHashSet() : null;
+        if ((full & Rules.ForkMetaMagic.Persistent) == 0) fx.EndPersistWindow(caster.Id, info.SpellId);
+        bool persistent = (full & Rules.ForkMetaMagic.Persistent) != 0, widen = (full & Rules.ForkMetaMagic.Widen) != 0, stretch = Rules.ForkMetaMagic.EngineExtends(full);
+        var knownAreas = persistent || widen || stretch ? _world.AllObjects.OfType<AreaOfEffect>().Select(a => a.Id).ToHashSet() : null;
         int outer = ImpactMeta;
-        ImpactMeta = info.MetaMagic;
+        ImpactMeta = full;
+        PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full));
         try { _world.Scripts.Run(script, caster.Id, ctx); }
         finally { ImpactMeta = outer; }
+        if (stretch) fx.Stretch(mark, caster.Id, info.SpellId, 2f, knownAreas);   // Extend Spell together with Empower or Maximize
         // Widen Spell: the area-effect objects it made are twice as big.
-        if (info.MetaMagic == Rules.ForkMetaMagic.Widen && knownAreas != null)
+        if (widen && knownAreas != null)
             foreach (var aoe in _world.AllObjects.OfType<AreaOfEffect>().Where(a => !knownAreas.Contains(a.Id) && a.Creator == caster.Id && a.SpellId == info.SpellId))
             { aoe.Radius *= 2; aoe.Width *= 2; aoe.Length *= 2; _world.MarkChanged(aoe); }
         // Persistent Spell: what the spell put on its targets lasts a day (fork_metamagic.2da).
-        if (info.MetaMagic == Rules.ForkMetaMagic.Persistent) fx.Persist(mark, caster.Id, info.SpellId, Rules.ForkMetaMagic.PersistentSeconds, knownAreas);
+        if (persistent) fx.Persist(mark, caster.Id, info.SpellId, Rules.ForkMetaMagic.PersistentSeconds, knownAreas);
         // The module's own abilities (zh_ scripts) are not spells a smite can ride on.
         if (info.CastItem == GameObject.InvalidId && !script.StartsWith("zh_", StringComparison.OrdinalIgnoreCase)) Smite(caster, info);
     }

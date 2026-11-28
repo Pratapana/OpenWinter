@@ -22,7 +22,31 @@ public static class SpellbookRequests
 
     /// <summary><see cref="MetaFeats"/> plus the metamagic the module adds (fork_metamagic.2da).</summary>
     public static IEnumerable<(int Meta, int Feat, string Name)> MetaFeatsOf(World w) =>
-        MetaFeats.Concat(ForkMetaMagic.Listed(w));
+        MetaFeats.Concat(ForkMetaMagic.Listed(w).Select(m => (m.Meta, m.Feat, FeatName(w, m.Feat) + m.Name)));
+
+    /// <summary>The choices that exclude each other (Heighten +1…+9, Delay 1…5 rounds, the five energies) share a group; the rest are each their own, so they can be ticked together.</summary>
+    static string MetaGroup(int meta) => ForkMetaMagic.Base(meta) switch
+    {
+        ForkMetaMagic.Heighten => "heighten",
+        ForkMetaMagic.Delay => "delay",
+        ForkMetaMagic.EnergySub => "energy",
+        var b => "m" + b,
+    };
+
+    /// <summary>The names of all the metamagic on a spell, joined (the six original ones are named as the client always did).</summary>
+    public static string MetaName(World w, int meta)
+    {
+        var names = new List<string>();
+        foreach (int comp in ForkMetaMagic.Components(meta))
+        {
+            var listed = MetaFeatsOf(w).FirstOrDefault(m => m.Meta == comp);
+            names.Add(listed.Name ?? comp.ToString());
+        }
+        return string.Join("、", names);
+    }
+
+    static string FeatName(World w, int feat) =>
+        uint.TryParse(w.Resources.TwoDA("feat").Get(feat, "FEAT"), out uint strref) ? w.Resources.TlkString(strref) : w.Resources.TwoDA("feat").Get(feat, "LABEL");
 
     [ClientRequest("spellbook")]
     static void Spellbook(Request r) => SendBook(r);
@@ -73,9 +97,8 @@ public static class SpellbookRequests
             return null;
         }
         if (!SpellTable.Exists(w, spell)) return "Unknown spell.";
-        if (meta != 0 && !MetaFeatsOf(w).Any(m => m.Meta == meta && CreatureRules.HasFeat(w, c, m.Feat, ignoreUses: true)))
-            return "You don't have that metamagic feat.";
-        if (meta != 0 && (MetaMagicAllowed(w, spell) & ForkMetaMagic.Base(meta)) == 0) return "That metamagic can't be applied to this spell.";
+        if (meta != 0 && !ForkMetaMagic.HasFeats(w, c, meta)) return "You don't have that metamagic feat.";
+        if (meta != 0 && (MetaMagicAllowed(w, spell) & ForkMetaMagic.Base(meta)) != ForkMetaMagic.Base(meta)) return "That metamagic can't be applied to this spell.";
         bool domain = c.DomainSlots.Contains((ci, level, slot));
         int baseLevel = level - CreatureRules.MetaMagicCost(w, c, meta);
         if (baseLevel < 0 || !Preparable(w, c, ci, baseLevel, domain).Contains(spell)) return "You can't prepare that spell in this slot.";
@@ -138,7 +161,7 @@ public static class SpellbookRequests
                     foreach (var g in mem.Where(m => SpellTable.Exists(w, m.Spell)).GroupBy(m => (m.Spell, m.Meta)))
                     {
                         used.Add(g.Key.Spell);
-                        entries.Add(new { spell = g.Key.Spell, meta = g.Key.Meta, ready = g.Count(m => m.Ready), total = g.Count() });
+                        entries.Add(new { spell = g.Key.Spell, meta = g.Key.Meta, metaName = g.Key.Meta != 0 ? MetaName(w, g.Key.Meta) : "", ready = g.Count(m => m.Ready), total = g.Count() });
                     }
                     // Every slot in order, empty ones included, for preparing spells.
                     left = 0;
@@ -147,7 +170,7 @@ public static class SpellbookRequests
                         var m = i < mem.Count ? mem[i] : (Spell: -1, Meta: 0, Ready: false);
                         bool exists = SpellTable.Exists(w, m.Spell);
                         if (exists && m.Ready) left++;
-                        slots.Add(new { index = i, spell = exists ? m.Spell : -1, meta = exists ? m.Meta : 0, ready = exists && m.Ready, domain = c.DomainSlots.Contains((ci, level, i)) });
+                        slots.Add(new { index = i, spell = exists ? m.Spell : -1, meta = exists ? m.Meta : 0, metaName = exists && m.Meta != 0 ? MetaName(w, m.Meta) : "", ready = exists && m.Ready, domain = c.DomainSlots.Contains((ci, level, i)) });
                     }
                     if (max > 0)
                     {
@@ -207,7 +230,7 @@ public static class SpellbookRequests
             formAbilities,
             // Metamagic feats the character has, for preparing spells with them.
             metamagic = MetaFeatsOf(w).Where(m => CreatureRules.HasFeat(w, c, m.Feat, ignoreUses: true))
-                .Select(m => new { meta = m.Meta, name = m.Name, levels = CreatureRules.MetaMagicCost(w, c, m.Meta), icon = featTable.Get(m.Feat, "ICON").ToLowerInvariant() }).ToArray(),
+                .Select(m => new { meta = m.Meta, name = m.Name, levels = CreatureRules.MetaMagicCost(w, c, m.Meta), group = MetaGroup(m.Meta), flags = ForkMetaMagic.Base(m.Meta), icon = featTable.Get(m.Feat, "ICON").ToLowerInvariant() }).ToArray(),
             info = used.Select(spell => new
             {
                 spell,
