@@ -69,4 +69,18 @@ public class ExorcistTests
         Assert.True(OpenWinter.Game.Combat.ForkClassRules.DomainFeatAllowed(w, pc, 27144));
         Assert.True(OpenWinter.Game.Combat.ForkClassRules.DomainFeatAllowed(w, pc, 1));       // other feats are untouched
     }
+
+    [DataFact]
+    public void ALevelUsesFeatHasAsManyUsesAsClassLevels()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Wings");
+        var w = f.Server.World; var pc = session.Creature!;
+        var source = new MemorySource("fork levelUses");
+        source.Set(ResKey.Of("fork_levelUses", ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\r\n" + "\r\n   Feat Class Mult\r\n0  27053 300 1\r\n"));
+        w.Resources.AddFirst(source);
+        pc.Classes.Clear(); pc.Classes.Add(new CreatureClass { Class = 300, Level = 4 });
+        Assert.Equal(4, OpenWinter.Game.Combat.ForkClassRules.LevelUses(w, pc, 27053, 1));
+        Assert.Equal(1, OpenWinter.Game.Combat.ForkClassRules.LevelUses(w, pc, 27054, 1));
+    }
 }

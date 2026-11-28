@@ -176,6 +176,20 @@ public static class ForkClassRules
     /// <summary>Uncanny Feint: the target is denied its Dexterity bonus against this attacker's next attack.</summary>
     public static bool Feinted(Creature attacker, Creature target) => target.Locals.Objects.GetValueOrDefault(FeintByLocal) == attacker.Id;
 
+    // ------------------------------------------------------------------ Uses per class level
+    /// <summary>
+    /// fork_levelUses.2da (Feat, Class, Mult): a feat whose uses a day are a class level times Mult (the Rainbow Servant's wings:
+    /// one minute of flight a day per level). Returns the feat.2da uses unchanged for any other feat.
+    /// </summary>
+    public static int LevelUses(World w, Creature c, int feat, int uses)
+    {
+        var table = w.Resources.TwoDA("fork_levelUses");
+        for (int i = 0; i < table.RowCount; i++)
+            if (table.GetInt(i, "Feat", -1) == feat)
+                return CreatureRules.ClassLevel(c, table.GetInt(i, "Class", -1)) * Math.Max(1, table.GetInt(i, "Mult", 1));
+        return uses;
+    }
+
     // ------------------------------------------------------------------ Extra domains
     /// <summary>
     /// fork_domfeat.2da (Feat, Level): the feats that stand for a bonus domain's spell of one spell level (one use a day, cast as an
