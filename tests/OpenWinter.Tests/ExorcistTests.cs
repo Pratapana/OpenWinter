@@ -34,4 +34,21 @@ public class ExorcistTests
         w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         Assert.Equal(0, CreatureRules.SpellSaveBonus(w, pc, Charm, undead));
     }
+
+    [DataFact]
+    public void AnUndeadCreatureNearAConsecratedPresenceTakesMinusOneOnSavesAndNoOneElseDoes()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Exorcist");
+        var w = f.Server.World; var pc = session.Creature!;
+        pc.Feats.Add(27050);
+        var undead = w.Creatures.FromBlueprint("nw_goblina")!; undead.Race = 24;
+        var living = w.Creatures.FromBlueprint("nw_goblina")!; living.Race = 8;
+        var near = pc.Position + new System.Numerics.Vector3(5, 0, 0);               // 5 m: inside 20 feet (6.1 m)
+        w.AddToArea(undead, pc.Area!, near, 0); w.AddToArea(living, pc.Area!, near, 0);
+        Assert.Equal(-1, OpenWinter.Game.Combat.ForkClassRules.ConsecratedPenalty(w, undead));
+        Assert.Equal(0, OpenWinter.Game.Combat.ForkClassRules.ConsecratedPenalty(w, living));
+        undead.Position = pc.Position + new System.Numerics.Vector3(8, 0, 0);       // outside
+        Assert.Equal(0, OpenWinter.Game.Combat.ForkClassRules.ConsecratedPenalty(w, undead));
+    }
 }

@@ -146,7 +146,7 @@ public static partial class CreatureRules
             return SaveImmune;
         }
         dc = Math.Clamp(dc, 1, 255);
-        int bonus = SavingThrow(w, target, save, saveType, versus) + extra;
+        int bonus = SavingThrow(w, target, save, saveType, versus) + extra + Combat.ForkClassRules.ConsecratedPenalty(w, target);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll == 20 || (roll != 1 && roll + bonus >= dc);
         Feedback(w, target, versus, $"{Name(w, target)} : {label} : *{(ok ? "success" : "failure")}* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");

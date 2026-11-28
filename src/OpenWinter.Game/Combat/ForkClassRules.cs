@@ -176,6 +176,23 @@ public static class ForkClassRules
     /// <summary>Uncanny Feint: the target is denied its Dexterity bonus against this attacker's next attack.</summary>
     public static bool Feinted(Creature attacker, Creature target) => target.Locals.Objects.GetValueOrDefault(FeintByLocal) == attacker.Id;
 
+    // ------------------------------------------------------------------ Sacred Exorcist
+    public const int FeatConsecratedPresence = 27050;
+
+    /// <summary>
+    /// Consecrated Presence: an undead creature within 20 feet of a Sacred Exorcist of level 5+ is under the consecrate
+    /// spell's curse: -1 on attack rolls, damage and saving throws. (The tabletop effect is cancelled in a desecrated
+    /// area; the game has no such areas, so that is not modelled.)
+    /// </summary>
+    public static int ConsecratedPenalty(World w, GameObject? subject)
+    {
+        if (subject is not Creature c || c.Race != NwRules.RacialTypeUndead || c.Area == null) return 0;
+        foreach (var other in c.Area.Objects.OfType<Creature>())
+            if (!other.IsDead && other != c && Owns(w, other, FeatConsecratedPresence)
+                && System.Numerics.Vector3.Distance(other.Position, c.Position) <= 20 * MetresPerFoot) return -1;
+        return 0;
+    }
+
     // ------------------------------------------------------------------ Grapple (Improved Grab)
     public const string GrabLocal = "OW_GRAB", GrappleTag = "ZH_Grapple";
 
