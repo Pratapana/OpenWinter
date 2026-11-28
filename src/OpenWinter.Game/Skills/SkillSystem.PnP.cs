@@ -23,7 +23,7 @@ public sealed partial class SkillSystem
     const int WeekDays = 7;
 
     public const string SkillSurvival = "Survival", SkillGatherInformation = "GatherInformation", SkillEscapeArtist = "EscapeArtist",
-        SkillAutohypnosis = "Autohypnosis", SkillProfession = "Profession", SkillUseRope = "UseRope";
+        SkillAutohypnosis = "Autohypnosis", SkillProfession = "Profession", SkillUseRope = "UseRope", SkillDisguise = "Disguise";
 
     /// <summary>The row of an added skill, or -1 when the module doesn't have it or classic rules are on.</summary>
     public int Added(string label)
@@ -40,7 +40,7 @@ public sealed partial class SkillSystem
     /// <summary>The added skills a player uses on purpose, as radial menu entries: (row, on itself, label).</summary>
     public IEnumerable<(int Skill, bool Self, string Label)> AddedActiveSkills()
     {
-        foreach (var (label, self) in new[] { (SkillSurvival, true), (SkillEscapeArtist, true), (SkillGatherInformation, false), (SkillUseRope, false) })
+        foreach (var (label, self) in new[] { (SkillSurvival, true), (SkillEscapeArtist, true), (SkillGatherInformation, false), (SkillUseRope, false), (SkillDisguise, false) })
             if (Added(label) is var row and >= 0) yield return (row, self, label);
     }
 
@@ -54,6 +54,7 @@ public sealed partial class SkillSystem
             SkillSurvival => Track(c, skill),
             SkillEscapeArtist => EscapeBonds(c, skill),
             SkillUseRope => target is Creature bound && BindWithRope(c, bound, skill),
+            SkillDisguise => target is Creature model && DisguiseAs(c, model, skill),
             _ => target is Creature who && GatherInformation(c, who, skill),
         };
     }
@@ -167,6 +168,26 @@ public sealed partial class SkillSystem
         if (!Check(c, skill, dc).Success) return false;
         _world.System<EffectSystem>().RemoveWhere(c, e => e.Type == NwRules.EffectEntangle);
         Tell(c, "你挣脱了束缚。");
+        return true;
+    }
+
+    /// <summary>
+    /// Takes the look of another humanoid of about the same size, or takes the disguise off (the skill used on oneself, or on the one
+    /// being copied). The Disguise check is kept (OW_DISG_CHECK) as the number others' Spot checks have to beat.
+    /// </summary>
+    bool DisguiseAs(Creature c, Creature model, int skill)
+    {
+        if (model == c || (Disguise.IsDisguised(c) && c.Locals.Ints.GetValueOrDefault(Disguise.ModelLocal) == (int)model.Id))
+        {
+            if (!Disguise.IsDisguised(c)) { Tell(c, "你没有易容。"); return false; }
+            Disguise.Remove(_world, c);
+            Tell(c, "你卸下了易容。");
+            return true;
+        }
+        if (!Disguise.CanImitate(_world, c, model, out var why)) { Tell(c, why); return false; }
+        var roll = Check(c, skill, 0, feedback: false);
+        Disguise.Put(_world, c, model, roll.Total);
+        Tell(c, $"你扮成了 {Name(model)} 的样子（易容检定 {roll.Total}）。");
         return true;
     }
 

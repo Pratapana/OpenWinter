@@ -191,6 +191,47 @@ public class SkillTests
         Assert.False(CreatureRules.IsSwimming(f.World, player));
     }
 
+    [DataFact]
+    public void ADisguiseTakesAnotherHumanoidsLooksAndTheOwnComeBackWhenItIsTakenOff()
+    {
+        var f = FlatArea();
+        var me = f.Spawn("me", 10, 10, Commoner);
+        var model = f.Spawn("model", 11, 10, Commoner);
+        me.AppearanceType = 6; me.Gender = 0; me.Tail = 0; me.Wings = 0; me.BodyParts[0] = 11; me.Colors[0] = 3;
+        model.AppearanceType = 1; model.Gender = 1; model.Tail = 2; model.Wings = 3; model.BodyParts[0] = 22; model.Colors[0] = 9;
+        Assert.True(Disguise.CanImitate(f.World, me, model, out _));
+        Disguise.Put(f.World, me, model, check: 17);
+        Assert.True(Disguise.IsDisguised(me));
+        Assert.Equal((1, 1, 2, 3, (ushort)22, (byte)9), (me.AppearanceType, (int)me.Gender, me.Tail, me.Wings, me.BodyParts[0], me.Colors[0]));
+        Assert.Equal(17, me.Locals.Ints[Disguise.CheckLocal]);
+        // Taking another look on top keeps the first, real one to go back to.
+        var other = f.Spawn("other", 12, 10, Commoner);
+        other.AppearanceType = 0; other.Gender = 0; other.BodyParts[0] = 33;
+        Disguise.Put(f.World, me, other, check: 12);
+        Assert.Equal((0, 33), (me.AppearanceType, (int)me.BodyParts[0]));
+        Disguise.Remove(f.World, me);
+        Assert.False(Disguise.IsDisguised(me));
+        Assert.Equal((6, 0, 0, 0, (ushort)11, (byte)3), (me.AppearanceType, (int)me.Gender, me.Tail, me.Wings, me.BodyParts[0], me.Colors[0]));
+        Assert.DoesNotContain(me.Locals.Ints.Keys, k => k.StartsWith("OW_DISG_"));
+    }
+
+    [DataFact]
+    public void ADisguiseNeedsAHumanoidModelOfAboutTheSameSize()
+    {
+        var f = FlatArea();
+        var me = f.Spawn("me", 10, 10, Commoner);
+        var model = f.Spawn("model", 11, 10, Commoner);
+        me.AppearanceType = 6;
+        var appearances = f.World.Resources.TwoDA("appearance");
+        int animal = Enumerable.Range(0, appearances.RowCount).First(i => !appearances.Get(i, "MODELTYPE").Equals("P", StringComparison.OrdinalIgnoreCase) && appearances.Get(i, "MODELTYPE").Length > 0);
+        model.AppearanceType = animal; model.Race = 8;   // an animal
+        Assert.False(Disguise.CanImitate(f.World, me, model, out var why));
+        Assert.Contains("人形", why);
+        Assert.False(Disguise.CanImitate(f.World, me, me, out _));
+        model.AppearanceType = 1;
+        Assert.True(Disguise.CanImitate(f.World, me, model, out _));
+    }
+
     [Theory]
     [InlineData(1, -8)]
     [InlineData(2, -4)]
