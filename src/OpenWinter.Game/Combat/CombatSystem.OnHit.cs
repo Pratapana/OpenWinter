@@ -14,6 +14,7 @@ public sealed partial class CombatSystem
     {
         var a = o.Context;
         if (Creature is not { } r) return;
+        if (a.Weapon != null && a.Thrown && a.Target is Creature nt && NetWeapon.IsNet(_world, a.Weapon.BaseItem)) NetWeapon.Entangle(_world, a.Attacker, nt);
         var source = r.DamageSource(a);
         if (source != null)
             foreach (var p in source.Properties.ToList())

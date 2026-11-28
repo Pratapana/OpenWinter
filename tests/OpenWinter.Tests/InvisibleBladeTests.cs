@@ -129,13 +129,15 @@ public class InvisibleBladeTests
         var (f, pc, w, _) = Setup(); using var _ = f;
         var victim = w.Creatures.FromBlueprint("nw_goblina")!;
         pc.Size = 4; victim.Size = 2;
+        w.AddToArea(victim, pc.Area!, pc.Position + new System.Numerics.Vector3(1, 0, 0), 0);
         Assert.False(ForkClassRules.TryGrab(w, pc, victim, new Rolls(20, 1)));    // not in a form that grabs
         pc.Locals.Ints[ForkClassRules.GrabLocal] = 1;
         Assert.False(ForkClassRules.TryGrab(w, pc, victim, new Rolls(1, 20)));    // the victim wins the opposed checks
         Assert.True(ForkClassRules.TryGrab(w, pc, victim, new Rolls(20, 1)));
-        Assert.Equal(2, victim.Effects.Count(e => e.Tag == ForkClassRules.GrappleTag));   // held, and watched by zh_cl_grapple
+        Assert.Same(pc, w.System<OpenWinter.Game.Rules.GrappleSystem>().HolderOf(victim));   // held in the shared grapple system
         Assert.False(ForkClassRules.TryGrab(w, pc, victim, new Rolls(20, 1)));   // already held
         var big = w.Creatures.FromBlueprint("nw_goblina")!; big.Size = 5;
+        w.AddToArea(big, pc.Area!, pc.Position + new System.Numerics.Vector3(-1, 0, 0), 0);
         Assert.False(ForkClassRules.TryGrab(w, pc, big, new Rolls(20, 1)));       // not a smaller creature
     }
 }

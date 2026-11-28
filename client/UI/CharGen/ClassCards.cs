@@ -14,15 +14,22 @@ public class ClassCards
 {
     string _query = "";
     bool _availableOnly;
-    readonly List<(Control Card, string[] Keys, bool Available, string Origin, bool Prestige, bool Caster)> _cards = new();
-    readonly HashSet<string> _origins = new(), _kinds = new();
-    bool _casterOnly;
+    readonly List<(Control Card, string[] Keys, bool Available, string Origin, bool Prestige, bool Caster, string[] Books)> _cards = new();
+    readonly HashSet<string> _origins = new(), _kinds = new(), _books = new();
+    bool _casterOnly, _showBooks;
+    int _scrollAt;
+    // The source book chips: which books there are is only known once the cards are in, so Apply builds them.
+    HFlowContainer? _bookRow;
+    Button? _bookToggle;
+    readonly Dictionary<string, Button> _bookChips = new();
 
     /// <summary>The search box (and, where some classes can't be taken, the "available only" switch).</summary>
     public Control Header(bool canHide, string hint = "Search classes: Chinese name, pinyin initials, English, PRC8 / ZH", bool filters = false, bool kindChips = true,
         bool races = false)
     {
         _cards.Clear();
+        _bookChips.Clear();
+        _bookRow = null;
         var row = Ui.HBox(10);
         var edit = new LineEdit { Text = _query, PlaceholderText = hint, ClearButtonEnabled = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Name = "ClassSearch" };
         edit.TextChanged += q => { _query = q; Apply(); };
@@ -34,18 +41,11 @@ public class ClassCards
             row.AddChild(only);
         }
         else _availableOnly = false;
-        if (!filters) { _origins.Clear(); _kinds.Clear(); _casterOnly = false; return row; }
+        if (!filters) { _origins.Clear(); _kinds.Clear(); _books.Clear(); _casterOnly = false; return row; }
         var box = Ui.VBox(6);
         box.AddChild(row);
-        var chips = new HFlowContainer();
-        chips.AddThemeConstantOverride("h_separation", 6);
-        chips.AddThemeConstantOverride("v_separation", 6);
-        void Chip(string text, bool on, Action<bool> set)
-        {
-            var b = new Button { Text = text, ToggleMode = true, ButtonPressed = on, FocusMode = Control.FocusModeEnum.None };
-            b.Toggled += v => { set(v); Apply(); };
-            chips.AddChild(b);
-        }
+        var chips = ChipRow();
+        void Chip(string text, bool on, Action<bool> set) => chips.AddChild(Toggle(text, on, set));
         // Races only come from the game, PRC8 or this fork.
         string[] sources = races
             ? new[] { ClassFilter.Original, ProgressionRules.PrcClassTag, ProgressionRules.ForkClassTag }
@@ -56,8 +56,47 @@ public class ClassCards
         if (kindChips) foreach (var k in new[] { ClassFilter.Base, ClassFilter.Prestige })
             Chip(k, _kinds.Contains(k), v => { if (v) _kinds.Add(k); else _kinds.Remove(k); });
         if (!races) Chip("Spellcasting", _casterOnly, v => _casterOnly = v);
+        _bookToggle = Toggle("Source books", _showBooks, v => _showBooks = v);
+        _bookToggle.Name = "ClassBooks";
+        chips.AddChild(_bookToggle);
         box.AddChild(chips);
+        _bookRow = ChipRow();
+        box.AddChild(_bookRow);
         return box;
+    }
+
+    /// <summary>Picking a card redraws the step with a new list: put it back where the old one was scrolled to.</summary>
+    public void KeepScroll(ScrollContainer scroll)
+    {
+        int pending = _scrollAt;
+        var bar = scroll.GetVScrollBar();
+        bar.ValueChanged += v => _scrollAt = (int)v;
+        if (pending <= 0) return;
+        // The new list has no height until it is laid out: wait for the bar's range to reach the old place.
+        bar.Changed += () =>
+        {
+            if (pending <= 0 || bar.MaxValue - bar.Page < pending) return;
+            bar.Value = pending;
+            pending = 0;
+        };
+    }
+
+    /// <summary>The next list is a different one: start at its top.</summary>
+    public void ScrollToTop() => _scrollAt = 0;
+
+    static HFlowContainer ChipRow()
+    {
+        var row = new HFlowContainer();
+        row.AddThemeConstantOverride("h_separation", 6);
+        row.AddThemeConstantOverride("v_separation", 6);
+        return row;
+    }
+
+    Button Toggle(string text, bool on, Action<bool> set)
+    {
+        var b = new Button { Text = text, ToggleMode = true, ButtonPressed = on, FocusMode = Control.FocusModeEnum.None };
+        b.Toggled += v => { set(v); Apply(); };
+        return b;
     }
 
     /// <summary>Tags a card with its class's source and puts it under the search. Call <see cref="Apply"/> after the last one.</summary>
@@ -66,15 +105,43 @@ public class ClassCards
         string source = entry?.Str("source") ?? "";
         var colour = source == ProgressionRules.ForkClassTag ? Palette.Magic : source == ProgressionRules.ClassicClassTag ? Palette.Info
             : source == ProgressionRules.MonsterClassTag ? Palette.Warning : Palette.Accent;
-        if (source.Length > 0) card.CornerTag(source, colour);
+        var books = ClassFilter.Books(entry?.Str("book") ?? "");
+        var tags = books.Select(b => (b, Palette.TextSecondary)).ToList();
+        if (source.Length > 0) tags.Insert(0, (source, colour));
+        if (tags.Count > 0) card.CornerTags(tags);
         string origin = ClassFilter.Origin(entry?.Bool("stock") == true, source, ProgressionRules.MonsterClassTag);
-        _cards.Add((card, new[] { name, label ?? entry?.Str("label") ?? "", source }, available, origin, entry?.Bool("prestige") == true, entry?.Bool("casting") == true));
+        var keys = new[] { name, label ?? entry?.Str("label") ?? "", source }.Concat(books).ToArray();
+        _cards.Add((card, keys, available, origin, entry?.Bool("prestige") == true, entry?.Bool("casting") == true, books));
     }
 
     public void Apply()
     {
-        foreach (var (card, keys, available, origin, prestige, caster) in _cards)
-            card.Visible = (!_availableOnly || available) && ListSearch.Matches(_query, keys)
+        BuildBookChips();
+        // The books still reachable under the search and the other chips: each layer shortens the next one's choices.
+        var reachable = new HashSet<string>();
+        foreach (var (card, keys, available, origin, prestige, caster, books) in _cards)
+        {
+            bool others = (!_availableOnly || available) && ListSearch.Matches(_query, keys)
                 && ClassFilter.Matches(_origins, _kinds, _casterOnly, origin, prestige, caster);
+            if (others) reachable.UnionWith(books);
+            card.Visible = others && ClassFilter.Matches(_origins, _kinds, _casterOnly, origin, prestige, caster, _books, books);
+        }
+        foreach (var (book, chip) in _bookChips) chip.Visible = ClassFilter.BookChipShown(_showBooks, _books.Contains(book), reachable.Contains(book));
+        if (_bookRow != null) _bookRow.Visible = _showBooks || _books.Count > 0;
+    }
+
+    void BuildBookChips()
+    {
+        if (_bookRow == null || _bookChips.Count > 0) return;
+        var present = _cards.SelectMany(c => c.Books).GroupBy(b => b).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => g.Key).ToList();
+        _books.IntersectWith(present); // a pick from the other tab must not hide everything
+        foreach (var book in present)
+        {
+            var chip = Toggle(book, _books.Contains(book), v => { if (v) _books.Add(book); else _books.Remove(book); });
+            _bookRow.AddChild(chip);
+            _bookChips[book] = chip;
+        }
+        _bookToggle!.Visible = present.Count > 0; // a module without ForkBook has no such layer
     }
 }

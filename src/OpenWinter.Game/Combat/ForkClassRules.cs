@@ -280,31 +280,20 @@ public static class ForkClassRules
     }
 
     // ------------------------------------------------------------------ Grapple (Improved Grab)
-    public const string GrabLocal = "OW_GRAB", GrappleTag = "ZH_Grapple";
-
-    static int GrappleSizeModifier(int size) => (size - 3) * 4;
+    public const string GrabLocal = "OW_GRAB";
 
     /// <summary>
     /// Improved Grab: a creature whose local OW_GRAB is 1 (the brown and dire bear forms) that hits with a natural weapon
-    /// starts a grapple against a smaller creature. Opposed grapple checks (d20 + base attack bonus + Strength modifier + size);
-    /// if the attacker wins, the target is held (an entangle effect) until zh_cl_grapple, which runs every round, lets it go.
+    /// starts a grapple against a smaller creature, with the grapple system's own rules (opposed checks, crushing every round,
+    /// escape; tabletop rules only). The two dice are the holder's and the held creature's d20 rolls.
     /// </summary>
     public static bool TryGrab(World w, Creature attacker, Creature target, IDice dice)
     {
-        if (attacker.Locals.Ints.GetValueOrDefault(GrabLocal) != 1 || target.IsDead || target == attacker) return false;
-        if (target.Size >= attacker.Size || target.Effects.Any(e => e.Tag == GrappleTag)) return false;
-        int mine = dice.Roll(20) + CreatureRules.BaseAttackBonus(w, attacker) + CreatureRules.AbilityModifier(w, attacker, NwRules.AbilityStr) + GrappleSizeModifier(attacker.Size);
-        int theirs = dice.Roll(20) + CreatureRules.BaseAttackBonus(w, target) + CreatureRules.AbilityModifier(w, target, NwRules.AbilityStr) + GrappleSizeModifier(target.Size);
-        if (mine <= theirs) return false;
-        var k = EffectConstants.Of(w);
-        var effects = w.System<EffectSystem>();
-        var hold = new Effect { Type = k["EFFECT_TYPE_ENTANGLE"], SubType = k.Extraordinary, Creator = attacker.Id, Tag = GrappleTag };
-        effects.Apply(hold, k.Permanent, target, 0);
-        var watch = new Effect { Type = k.RunScript, SubType = k.Extraordinary, Creator = attacker.Id, Tag = GrappleTag };
-        watch.Strings[3] = "zh_cl_grapple";
-        watch.Floats[0] = 6f;
-        effects.Apply(watch, k.Permanent, target, 0);
-        return true;
+        if (attacker.Locals.Ints.GetValueOrDefault(GrabLocal) != 1 || target.IsDead || target == attacker || target.Size >= attacker.Size) return false;
+        var grapples = w.System<GrappleSystem>();
+        if (grapples.HolderOf(target) != null) return false;
+        int mine = dice.Roll(20), theirs = dice.Roll(20);
+        return grapples.Begin(attacker, target, mine, theirs);
     }
 
     // ------------------------------------------------------------------ Elocater

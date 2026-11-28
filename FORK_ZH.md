@@ -30,6 +30,7 @@
 | UI: swap the content of a NUI window's root group | `NuiSetGroupLayout` 找不到窗口最外层的元件，指向它时没有任何反应；PRC8 法术书换内容的群组正是最外层（无界面探针修改前后已确认；尚未实机看法术书） |
 | Effects: gravity particles follow the creature | 暗杀架势的黑烟（`psi_shadbody`）在角色移动或传送后被拉成横跨画面的长条：重力型点对点粒子留在出生处，又被角色身上的吸引点拉过去。现在标了 `inherit_local` 的这类粒子跟着发射器一起模拟（测试场景截图确认；原版画面未比对） |
 | Races: rows past 255 and source tags | 种族编号原本只存 1 个位元组（第 281 列会变成 25）；现在超过 255 时存 WORD。现代介面建角的种族卡片加来源标签与「原版／PRC8／ZH」筛选（`racialtypes.2da` 的 `ForkSource` 栏标 ZH；画面尚未实机确认） |
+| Class and race lists: source book tags | 职业与种族卡片在来源标签旁再加书名标签；过滤按钮列的「来源书籍」展开书名按钮。层与层之间逐层缩小（来源、书籍、基础／进阶、施法、搜索须同时符合），同一层多选是任一符合；书名按钮只列其他条件下还点得到结果的书。书名读 `classes.2da`／`racialtypes.2da` 的 `ForkBook` 栏（多本用 `\|` 分隔），由模组提供，仓库不带书目资料；没有这一栏时不显示这一层（画面尚未实机确认） |
 | Effects: no white squares; animated chunk models | 没有贴图也没有模型的发射器原本画成白色方块（一百多个特效模型有这种发射器），现在不画；以带动画的小模型当粒子的特效（冰风暴的冰锥、流星雨的流星等）原本不显示，现在逐个生成并播放（不套用发射器的速度与重力；原版画面未对照） |
 | Spells: area indicator | 现代界面瞄准范围法术时在地面画出作用范围（圆、环、锥、直线、墙），颜色按 `spells.2da` 的 `TargetFlags`；`spells.2da` 与脚本实际范围不一致的法术用 `AoeScriptShapes.g.cs` 的数值（按行号对应原版与 PRC8，改过法术表行号的模组可能对错）。来自 OpenDragonUI（拳白）补丁 |
 | Spells: prestige casting follows the chosen class | 进阶职业让玩家选过 `…_SPELLCASTING_<职业>` 专长时，施法等级加给所选职业；没有这种专长时照旧加给第一个同类施法职业。来自 OpenDragonUI（拳白）补丁 |

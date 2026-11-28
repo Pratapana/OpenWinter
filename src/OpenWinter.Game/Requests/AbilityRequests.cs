@@ -71,8 +71,8 @@ public static class AbilityRequests
     static Dictionary<int, (int Targets, bool Hostile)> ActiveSkillsOf(World w)
     {
         var all = new Dictionary<int, (int Targets, bool Hostile)>(ActiveSkills);
-        foreach (var (skill, self, _) in w.System<SkillSystem>().AddedActiveSkills())
-            all[skill] = (self ? TargetSelf : TargetCreature, false);
+        foreach (var (skill, self, label) in w.System<SkillSystem>().AddedActiveSkills())
+            all[skill] = (self ? TargetSelf : label is SkillSystem.SkillDecipher or SkillSystem.SkillForgery ? TargetItem : TargetCreature, false);
         return all;
     }
 

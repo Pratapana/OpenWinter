@@ -19,7 +19,7 @@ public static class Movement
 
     /// <summary>
     /// The speed a creature moves at now (m/s): its creaturespeed.2da rate times the effects' factor
-    /// (CreatureRules.MovementSpeedFactor). Slowed creatures can't run (measured: a slowed runner moves at a
+    /// (CreatureRules.MovementSpeedFactor), times swimming's and the race's own (CreatureRules.RaceSpeedFactor). Slowed creatures can't run (measured: a slowed runner moves at a
     /// quarter of its run speed); nor can EffectForceWalk or dazed ones, nor ones that asked to walk.
     /// <para>Movement stages (ruleset MOVEMENT_STAGE_PENALTY_*): stealth mode costs one, detect mode one more (not with
     /// Keen Sense), a player's load one (encumbered) or two (overloaded), and they add up. Stage 0 runs, stage 1 walks
@@ -30,7 +30,7 @@ public static class Movement
     /// </summary>
     public static float MaxSpeed(World world, Creature c, out bool walking)
     {
-        float factor = Rules.CreatureRules.MovementSpeedFactor(world, c) * Rules.CreatureRules.SwimSpeedFactor(world, c);
+        float factor = Rules.CreatureRules.MovementSpeedFactor(world, c) * Rules.CreatureRules.SwimSpeedFactor(world, c) * Rules.CreatureRules.RaceSpeedFactor(world, c);
         bool walk = c.WalkRequested || c.AlwaysWalk || Rules.CreatureRules.IsSlowed(c) || c.Effects.Any(e => e.Type is EffectForceWalk or Combat.CombatK.EffectDazed);
         int stage = Math.Max(walk ? 1 : 0, Skills.SkillSystem.ModeStages(world, c) + (c.IsPC ? c.LoadStage : 0));
         walking = stage > 0;

@@ -145,6 +145,218 @@ public class SkillTests
         return Setup(world, area);
     }
 
+    /// <summary>A 10 m square: land for x in 0..4 and 6..10, deep water between.</summary>
+    Fixture PoolArea()
+    {
+        var rm = new ResMan(TestData.Paths);
+        rm.Add(new DirectorySource(ScriptsDir()));
+        rm.AddBaseGame();
+        var world = new World(rm);
+        world.EnableScripts();
+        world.Register(world.Module);
+        world.Factions.Load(rm);
+        var area = new Area { ResRef = "pool_test", Tag = "pool_test", Width = 1, Height = 1 };
+        world.Register(area);
+        world.Areas.Add(area);
+        void Strip(float x0, float x1, bool walkable)
+        {
+            area.Walkmesh.Add(new(x0, 0, 0), new(x1, 0, 0), new(x1, 10, 0), walkable ? 1 : 17, walkable, 0, !walkable);
+            area.Walkmesh.Add(new(x0, 0, 0), new(x1, 10, 0), new(x0, 10, 0), walkable ? 1 : 17, walkable, 0, !walkable);
+        }
+        Strip(0, 4, true); Strip(4, 6, false); Strip(6, 10, true);
+        return Setup(world, area);
+    }
+
+    [DataFact]
+    public void AnyPlayerMaySwimUnderTabletopRulesAtHalfSpeedOnAPassedCheckAndNotAtAllUnderClassicRules()
+    {
+        var f = PoolArea();
+        var player = f.Spawn("player", 5, 5, Commoner, pc: true);
+        player.Position = new Vector3(5, 5, 0);
+        var npc = f.Spawn("npc", 2, 5, Commoner);
+        Assert.True(CreatureRules.CanSwim(f.World, player));
+        Assert.False(CreatureRules.CanSwim(f.World, npc));          // only players
+        Assert.True(CreatureRules.IsSwimming(f.World, player));
+        Assert.Equal(1f, CreatureRules.SwimSpeedFactor(f.World, npc));
+        // This round's check is already made (a pass, then a fail).
+        int round = (int)(f.World.Time / 6.0);
+        player.Locals.Ints[CreatureRules.LocalSwimRound] = round;
+        player.Locals.Ints[CreatureRules.LocalSwimPass] = 1;
+        Assert.Equal(0.5f, CreatureRules.SwimSpeedFactor(f.World, player));
+        player.Locals.Ints[CreatureRules.LocalSwimPass] = 0;
+        Assert.Equal(0f, CreatureRules.SwimSpeedFactor(f.World, player));
+        // Classic rules: no race but the aquatic ones may swim.
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.False(CreatureRules.CanSwim(f.World, player));
+        Assert.False(CreatureRules.IsSwimming(f.World, player));
+    }
+
+    [DataFact]
+    public void ADisguiseTakesAnotherHumanoidsLooksAndTheOwnComeBackWhenItIsTakenOff()
+    {
+        var f = FlatArea();
+        var me = f.Spawn("me", 10, 10, Commoner);
+        var model = f.Spawn("model", 11, 10, Commoner);
+        me.AppearanceType = 6; me.Gender = 0; me.Tail = 0; me.Wings = 0; me.BodyParts[0] = 11; me.Colors[0] = 3;
+        model.AppearanceType = 1; model.Gender = 1; model.Tail = 2; model.Wings = 3; model.BodyParts[0] = 22; model.Colors[0] = 9;
+        Assert.True(Disguise.CanImitate(f.World, me, model, out _));
+        Disguise.Put(f.World, me, model, check: 17);
+        Assert.True(Disguise.IsDisguised(me));
+        Assert.Equal((1, 1, 2, 3, (ushort)22, (byte)9), (me.AppearanceType, (int)me.Gender, me.Tail, me.Wings, me.BodyParts[0], me.Colors[0]));
+        Assert.Equal(17, me.Locals.Ints[Disguise.CheckLocal]);
+        // Taking another look on top keeps the first, real one to go back to.
+        var other = f.Spawn("other", 12, 10, Commoner);
+        other.AppearanceType = 0; other.Gender = 0; other.BodyParts[0] = 33;
+        Disguise.Put(f.World, me, other, check: 12);
+        Assert.Equal((0, 33), (me.AppearanceType, (int)me.BodyParts[0]));
+        Disguise.Remove(f.World, me);
+        Assert.False(Disguise.IsDisguised(me));
+        Assert.Equal((6, 0, 0, 0, (ushort)11, (byte)3), (me.AppearanceType, (int)me.Gender, me.Tail, me.Wings, me.BodyParts[0], me.Colors[0]));
+        Assert.DoesNotContain(me.Locals.Ints.Keys, k => k.StartsWith("OW_DISG_"));
+    }
+
+    [DataFact]
+    public void ADisguiseNeedsAHumanoidModelOfAboutTheSameSize()
+    {
+        var f = FlatArea();
+        var me = f.Spawn("me", 10, 10, Commoner);
+        var model = f.Spawn("model", 11, 10, Commoner);
+        me.AppearanceType = 6;
+        var appearances = f.World.Resources.TwoDA("appearance");
+        int animal = Enumerable.Range(0, appearances.RowCount).First(i => !appearances.Get(i, "MODELTYPE").Equals("P", StringComparison.OrdinalIgnoreCase) && appearances.Get(i, "MODELTYPE").Length > 0);
+        model.AppearanceType = animal; model.Race = 8;   // an animal
+        Assert.False(Disguise.CanImitate(f.World, me, model, out var why));
+        Assert.Contains("人形", why);
+        Assert.False(Disguise.CanImitate(f.World, me, me, out _));
+        model.AppearanceType = 1;
+        Assert.True(Disguise.CanImitate(f.World, me, model, out _));
+    }
+
+    [Theory]
+    [InlineData(1, -8)]
+    [InlineData(2, -4)]
+    [InlineData(3, 0)]
+    [InlineData(4, 4)]
+    [InlineData(5, 8)]
+    public void AGrappleCheckAddsTheSizeModifier(int size, int modifier) => Assert.Equal(modifier, GrappleSystem.SizeModifier(size));
+
+    [DataFact]
+    public void AGrappleHoldsBothSidesTheHeldBreaksFreeOrIsCrushedAndClassicRulesHaveNone()
+    {
+        var f = FlatArea();
+        var holder = f.Spawn("holder", 10, 10, Hostile);
+        var held = f.Spawn("held", 11, 10, Commoner);
+        var grapple = f.World.System<GrappleSystem>();
+        bool Entangled(Creature c) => c.Effects.Any(e => e.Type == NwRules.EffectEntangle && e.Tag == GrappleSystem.HoldTag);
+
+        Assert.False(grapple.Begin(holder, held, holderRoll: 1, heldRoll: 20));    // the attacked side wins: nothing
+        Assert.Null(grapple.HolderOf(held));
+        Assert.True(grapple.Begin(holder, held, holderRoll: 20, heldRoll: 1));
+        Assert.Same(holder, grapple.HolderOf(held));
+        Assert.True(grapple.IsHolding(holder));
+        Assert.True(Entangled(holder) && Entangled(held));
+        Assert.False(grapple.Begin(holder, f.Spawn("third", 12, 10, Commoner), holderRoll: 20, heldRoll: 1));   // already holding
+
+        int hp = HitPoints.Current(held);
+        grapple.Round(held, heldRoll: 1, holderRoll: 20, damageRoll: 3);          // the holder wins the round: it crushes
+        Assert.True(HitPoints.Current(held) < hp);
+        Assert.Same(holder, grapple.HolderOf(held));
+        grapple.Round(held, heldRoll: 20, holderRoll: 1);                         // the held creature wins: free
+        Assert.Null(grapple.HolderOf(held));
+        Assert.False(Entangled(holder) || Entangled(held));
+
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.False(grapple.Begin(holder, held, holderRoll: 20, heldRoll: 1));
+    }
+
+    [DataFact]
+    public void ARequestFromAScriptStartsAGrappleAndWalkingAwayEndsIt()
+    {
+        var f = FlatArea();
+        var holder = f.Spawn("holder", 10, 10, Hostile);
+        var held = f.Spawn("held", 11, 10, Commoner);
+        holder.Locals.Objects[GrappleSystem.RequestLocal] = held.Id;
+        f.World.System<GrappleSystem>().Step(1f);
+        var grapple = f.World.System<GrappleSystem>();
+        Assert.False(holder.Locals.Objects.ContainsKey(GrappleSystem.RequestLocal));   // taken up
+        if (grapple.HolderOf(held) != null)                                          // a random opposed check: held or not, the hold ends when they are apart
+        {
+            held.Position = new Vector3(20, 10, 0);
+            grapple.Step(1f);
+            Assert.Null(grapple.HolderOf(held));
+        }
+    }
+
+    [Theory]
+    [InlineData(10, 0, 0)]
+    [InlineData(9, 0, 1)]
+    [InlineData(6, 0, 1)]     // short by 4: no headway
+    [InlineData(5, 0, 2)]     // short by 5: under the water
+    [InlineData(1, 4, 2)]
+    [InlineData(2, 8, 0)]
+    public void ASwimCheckPassesStrugglesOrGoesUnder(int roll, int bonus, int outcome) => Assert.Equal(outcome, CreatureRules.SwimOutcome(roll, bonus));
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 3)]
+    [InlineData(2, 6)]
+    public void AHeavyLoadCostsThreeOrSixOffTheSwimCheck(int stage, int penalty) => Assert.Equal(penalty, CreatureRules.LoadCheckPenalty(new Creature { LoadStage = stage }));
+
+    [DataFact]
+    public void GoingUnderHoldsTheBreathForTwiceConstitutionRoundsThenDrownsInThreeStepsAndAPassBringsTheSwimmerUp()
+    {
+        var f = PoolArea();
+        var player = f.Spawn("player", 5, 5, Commoner, pc: true);
+        player.Position = new Vector3(5, 5, 0);
+        player.Abilities[NwRules.AbilityCon] = 10;
+        player.MaxHitPoints = player.CurrentHitPoints = 30;
+        var swimming = f.World.System<SwimmingSystem>();
+        var ints = player.Locals.Ints;
+        swimming.Round(player, 1, 20);                                   // short by 9: under the water
+        Assert.Equal(1, ints[CreatureRules.LocalUnderwater]);
+        for (int i = 2; i <= 20; i++) swimming.Round(player, 1, 1);      // the breath holds for 20 rounds
+        Assert.Equal(30, HitPoints.Current(player));
+        Assert.Equal(0, ints.GetValueOrDefault(CreatureRules.LocalDrowning));
+        swimming.Round(player, 1, 20);                                   // round 21: a Constitution check, DC 10, passed by a 20
+        Assert.Equal(0, ints.GetValueOrDefault(CreatureRules.LocalDrowning));
+        swimming.Round(player, 1, 1);                                    // round 22: DC 11, failed
+        Assert.Equal(1, ints[CreatureRules.LocalDrowning]);
+        Assert.Equal(0, HitPoints.Current(player));
+        swimming.Round(player, 1, 1);
+        Assert.Equal(-1, HitPoints.Current(player));
+        swimming.Round(player, 1, 1);
+        Assert.True(player.IsDead);
+
+        // A pass brings a swimmer up and clears the count.
+        var other = f.Spawn("other", 5, 6, Commoner, pc: true);
+        other.Position = new Vector3(5, 6, 0);
+        swimming.Round(other, 1, 20);
+        Assert.Equal(1, other.Locals.Ints[CreatureRules.LocalUnderwater]);
+        swimming.Round(other, 20, 20);
+        Assert.Equal(0, other.Locals.Ints[CreatureRules.LocalUnderwater]);
+        Assert.Equal(0, other.Locals.Ints[CreatureRules.LocalBreath]);
+    }
+
+    [DataFact]
+    public void AWaterBreatherNeverGoesUnder()
+    {
+        var f = PoolArea();
+        var player = f.Spawn("gill", 5, 5, Commoner, pc: true);
+        player.Position = new Vector3(5, 5, 0);
+        player.Feats.Add(CreatureRules.WaterBreathingFeat);
+        f.World.System<SwimmingSystem>().Round(player, 1, 1);
+        Assert.Equal(0, player.Locals.Ints.GetValueOrDefault(CreatureRules.LocalUnderwater));
+        Assert.Equal(0, player.Locals.Ints.GetValueOrDefault(CreatureRules.LocalDrowning));
+    }
+
+    [Theory]
+    [InlineData(9, 1, true)]
+    [InlineData(9, 0, false)]
+    [InlineData(10, 0, true)]
+    [InlineData(1, 8, false)]
+    [InlineData(2, 8, true)]
+    public void TheSwimCheckIsAgainstTen(int roll, int bonus, bool passes) => Assert.Equal(passes, CreatureRules.SwimPasses(roll, bonus));
+
     void AssertNoScriptErrors(Fixture f) =>
         Assert.DoesNotContain(f.Log, l => l.Contains("not implemented") || l.Contains("[script") || l.Contains("error", StringComparison.OrdinalIgnoreCase));
 
@@ -875,6 +1087,24 @@ public class SkillTests
         Assert.Equal(10, f.Skills.NightModifier(watcher, sneak));
         f.World.Clock.Hour = 18; // the dusk hour itself isn't night
         Assert.Equal(0, f.Skills.NightModifier(watcher, sneak));
+    }
+
+    [DataFact]
+    public void DarkvisionSeesOnlyAsFarAsItsRangeAtNightAndClassicRulesHaveNoLimit()
+    {
+        var f = FlatArea();
+        var watcher = f.Spawn("watcher", 5, 10, Commoner);
+        var near = f.Spawn("near", 15, 10, Hostile);   // 10 m
+        var far = f.Spawn("far", 30, 10, Hostile);     // 25 m: past the usual 60 feet (18.3 m)
+        f.World.Clock.Hour = 22;
+        Assert.Equal(-5, f.Skills.NightModifier(watcher, near));      // no night sight at all
+        watcher.Feats.Add(OpenWinter.Game.Rules.CreatureRules.FeatLowLightVision);
+        Assert.Equal(0, f.Skills.NightModifier(watcher, far));        // low-light isn't limited by distance
+        watcher.Feats.Add(OpenWinter.Game.Rules.CreatureRules.FeatDarkvision);
+        Assert.Equal(0, f.Skills.NightModifier(watcher, near));
+        Assert.Equal(-5, f.Skills.NightModifier(watcher, far));       // darkvision stops at its range
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Equal(0, f.Skills.NightModifier(watcher, far));        // classic rules: no limit
     }
 
     [DataFact]
