@@ -35,6 +35,10 @@ public static class ForkMetaMagic
     public static int HeightenBy(int meta) => IsHeighten(meta) ? (meta >> HeightenShift) & 15 : 0;
     public static int HeightenMeta(int levels) => Heighten | (levels << HeightenShift);
 
+    /// <summary>The size of a visual effect put on the ground while a Widen Spell's impact script runs: twice as big (0 stands for the default size).</summary>
+    public static float VisualScale(World w, float scale) =>
+        w.System<Spells.SpellSystem>().ImpactMeta == Widen ? (scale > 0 ? scale : 1f) * 2f : scale;
+
     /// <summary>The module local OW_RULES_CLASSIC (1): the original game's metamagic only.</summary>
     public static bool Classic(World w) => w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0;
 

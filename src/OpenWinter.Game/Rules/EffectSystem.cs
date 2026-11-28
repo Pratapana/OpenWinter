@@ -275,7 +275,7 @@ public sealed partial class EffectSystem : IWorldSystem
             if (leaf.Type == k.VisualEffect)
                 Notify("vfx", area, new
                 {
-                    vfx = leaf.Ints[0], creator = leaf.Creator, miss = leaf.Ints[1] != 0, scale = leaf.Floats[0],
+                    vfx = leaf.Ints[0], creator = leaf.Creator, miss = leaf.Ints[1] != 0, scale = ForkMetaMagic.VisualScale(_world, leaf.Floats[0]),   // Widen Spell: area visuals twice as big
                     pos = Vec(location.Position), facing = location.FacingDegrees,
                     translate = Vec(leaf.Vectors[0]), rotate = Vec(leaf.Vectors[1]),
                     duration = durationType == k.Temporary ? duration : durationType == k.Permanent ? -1f : 0f, id = 0L,

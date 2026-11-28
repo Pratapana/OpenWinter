@@ -143,7 +143,7 @@ public static class SpellSlots
                     return new SpellSlot
                     {
                         Kind = SlotKind.Memorized, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SlotIndex = i,
-                        SpellLevel = level, Meta = m, Spontaneous = true,
+                        SpellLevel = level + ForkMetaMagic.HeightenBy(m), Meta = m, Spontaneous = true,
                     };
             return null;
         }
