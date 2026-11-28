@@ -176,6 +176,46 @@ public static class ForkClassRules
     /// <summary>Uncanny Feint: the target is denied its Dexterity bonus against this attacker's next attack.</summary>
     public static bool Feinted(Creature attacker, Creature target) => target.Locals.Objects.GetValueOrDefault(FeintByLocal) == attacker.Id;
 
+    // ------------------------------------------------------------------ Dragonkith
+    public const string MightyLocal = "OW_MIGHTY";
+
+    /// <summary>
+    /// fork_natac.2da (Feat, Bonus): natural armour a feat gives (the Dragonkith's scales; a series replaces itself, the best
+    /// counts). It adds to the creature's own natural armour, as the tabletop rules say.
+    /// </summary>
+    public static int ScaleArmor(World w, Creature c)
+    {
+        var table = w.Resources.TwoDA("fork_natac");
+        int best = 0;
+        for (int i = 0; i < table.RowCount; i++)
+            if (table.GetInt(i, "Bonus", 0) > best && CreatureRules.HasFeat(w, c, table.GetInt(i, "Feat", -1), ignoreUses: true)) best = table.GetInt(i, "Bonus", 0);
+        return best;
+    }
+
+    /// <summary>
+    /// fork_resist.2da (Feat, Class, Type, MinLevel, Amount): energy resistance a feat gives from a class level on (the
+    /// Dragonkith's, chosen by element); like an item's, it counts against every source of that damage type.
+    /// </summary>
+    public static int FeatResistance(World w, GameObject? o, int damageType)
+    {
+        if (o is not Creature c) return 0;
+        var table = w.Resources.TwoDA("fork_resist");
+        int best = 0;
+        for (int i = 0; i < table.RowCount; i++)
+            if ((table.GetInt(i, "Type", 0) & damageType) != 0 && table.GetInt(i, "Amount", 0) > best
+                && CreatureRules.ClassLevel(c, table.GetInt(i, "Class", -1)) >= table.GetInt(i, "MinLevel", 1)
+                && CreatureRules.HasFeat(w, c, table.GetInt(i, "Feat", -1), ignoreUses: true)) best = table.GetInt(i, "Amount", 0);
+        return best;
+    }
+
+    /// <summary>Mighty Attack: the dice a prepared one adds to this attack, spent whether it hits or not (0 when none is prepared).</summary>
+    public static int TakeMighty(Creature c)
+    {
+        int dice = c.Locals.Ints.GetValueOrDefault(MightyLocal);
+        if (dice > 0) c.Locals.Ints.Remove(MightyLocal);
+        return Math.Max(0, dice);
+    }
+
     // ------------------------------------------------------------------ Flight in combat
     /// <summary>
     /// How far apart two objects are in height (m), for reach: a flier above a walker's weapon cannot be hit in melee and

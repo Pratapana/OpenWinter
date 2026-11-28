@@ -130,7 +130,7 @@ public static class ItemPropertyRules
         foreach (var ip in Equipped(o))
             if (ip.Type == prop && (DamageTypeBits(ip.SubType) & damageType) != 0)
                 best = Math.Max(best, Cost(w, "iprp_resistcost", "Amount", ip.CostTableValue));
-        return best;
+        return Math.Max(best, Combat.ForkClassRules.FeatResistance(w, o, damageType));
     }
 
     /// <summary>Best damage reduction (soak) from equipped items that a hit of <paramref name="power"/> doesn't overcome.</summary>

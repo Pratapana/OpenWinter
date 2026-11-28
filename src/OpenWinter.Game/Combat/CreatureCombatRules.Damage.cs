@@ -48,6 +48,7 @@ public sealed partial class CreatureCombatRules
             d.Add(baseType, a.Dice.Roll(RI("EPIC_BANE_OF_ENEMIES_DAMAGE_DICE", 2), RI("EPIC_BANE_OF_ENEMIES_DAMAGE_DIE", 6)));
         if (DirtyFightingActive(c)) d.Add(baseType, a.Dice.Roll(1, RI("DIRTY_FIGHTING_BONUS_DICE", 4)));
         SneakAttack(a, d, baseType);
+        if (a.Mighty > 0) d.Add(baseType, a.Dice.Roll(a.Mighty, 6));
 
         // Penalties.
         int penalty = 0;

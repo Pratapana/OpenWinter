@@ -641,6 +641,8 @@ public sealed partial class CombatSystem : IWorldSystem
         if (target is Creature feinted && ForkClassRules.Feinted(c, feinted)) feinted.Locals.Objects.Remove(ForkClassRules.FeintByLocal);
         if (!planned.OffHand && !planned.Extra && planned.OpportunityTarget == GameObject.InvalidId && s.Plan.Count > 0 && ReferenceEquals(s.Plan[0], planned) && target is Creature victim)
             a.Insight = ForkClassRules.OpportunisticBonus(_world, c, victim, s.RoundStart - s.RoundLength);
+        if (!planned.OffHand && !planned.Extra && planned.OpportunityTarget == GameObject.InvalidId && s.Plan.Count > 0 && ReferenceEquals(s.Plan[0], planned))
+            a.Mighty = ForkClassRules.TakeMighty(c);
         if (Nwnx.Plugins.DamagePlugin.HasAttackEvent(_world, c.Id)) (a.AttackNumber, a.ExtraAttack) = AttackNumber(s.Plan, planned, s.OpportunitySwings);
         if (planned.OpportunityTarget != GameObject.InvalidId) a.Kind = AttackKind.Opportunity;
         if (s.PendingFeat >= 0 && !planned.OffHand)
