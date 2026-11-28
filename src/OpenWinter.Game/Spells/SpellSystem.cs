@@ -36,6 +36,9 @@ public sealed class SpellSystem : IWorldSystem
     /// current spell (<see cref="GameObject.LastSpell"/>); hostile spells end the caster's invisibility and sanctuary.
     /// </summary>
     /// <param name="impactScript">A script to run instead of the spell's own ("****": none).</param>
+    /// <summary>The metamagic of the spell whose impact script is running now (0 outside one): Widen doubles the shapes it asks for.</summary>
+    public int ImpactMeta;
+
     public void RunImpact(GameObject caster, SpellCastInfo info, Item? item = null, string? impactScript = null)
     {
         caster.LastSpell = info;
@@ -49,8 +52,15 @@ public sealed class SpellSystem : IWorldSystem
         using var prc = info.CastItem == GameObject.InvalidId ? Rules.CreatureRules.PrcCasterLevelAdjustment(_world, caster, info.ClassType) : null;
         var fx = _world.System<Rules.EffectSystem>();
         long mark = fx.LastId;
-        var knownAreas = info.MetaMagic == Rules.ForkMetaMagic.Persistent ? _world.AllObjects.OfType<AreaOfEffect>().Select(a => a.Id).ToHashSet() : null;
-        _world.Scripts.Run(script, caster.Id, ctx);
+        var knownAreas = info.MetaMagic is Rules.ForkMetaMagic.Persistent or Rules.ForkMetaMagic.Widen ? _world.AllObjects.OfType<AreaOfEffect>().Select(a => a.Id).ToHashSet() : null;
+        int outer = ImpactMeta;
+        ImpactMeta = info.MetaMagic;
+        try { _world.Scripts.Run(script, caster.Id, ctx); }
+        finally { ImpactMeta = outer; }
+        // Widen Spell: the area-effect objects it made are twice as big.
+        if (info.MetaMagic == Rules.ForkMetaMagic.Widen && knownAreas != null)
+            foreach (var aoe in _world.AllObjects.OfType<AreaOfEffect>().Where(a => !knownAreas.Contains(a.Id) && a.Creator == caster.Id && a.SpellId == info.SpellId))
+            { aoe.Radius *= 2; aoe.Width *= 2; aoe.Length *= 2; _world.MarkChanged(aoe); }
         // Persistent Spell: what the spell put on its targets lasts a day (fork_metamagic.2da).
         if (info.MetaMagic == Rules.ForkMetaMagic.Persistent) fx.Persist(mark, caster.Id, info.SpellId, Rules.ForkMetaMagic.PersistentSeconds, knownAreas);
         // The module's own abilities (zh_ scripts) are not spells a smite can ride on.

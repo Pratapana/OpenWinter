@@ -17,6 +17,16 @@ public static class ForkMetaMagic
     public const int Persistent = 64;
     public const float PersistentSeconds = 24 * 3600f;
 
+    /// <summary>
+    /// 3.5 rules metamagic. Enlarge: range doubled. Widen: area doubled. Heighten: the spell counts as a higher level (its slot level, up to 9),
+    /// so its save DC is higher; its slot cost isn't fixed. These bits don't fit the byte a creature file stores a prepared spell's metamagic in,
+    /// so the file keeps them as a word.
+    /// </summary>
+    public const int Enlarge = 128, Widen = 256, Heighten = 512;
+
+    /// <summary>Metamagic whose slot level the caster picks (Heighten).</summary>
+    public static bool Variable(int meta) => meta == Heighten;
+
     public static IEnumerable<(int Meta, int Feat, int Cost, string Name)> Extra(World w)
     {
         var t = w.Resources.TwoDA("fork_metamagic");

@@ -165,11 +165,12 @@ public static class SpellSlots
             {
                 var m = list[i];
                 if (m.Spell != spell || !m.Ready || !MetaMatches(meta, m.Meta) || !AllowsMeta(w, spell, m.Meta)) continue;
-                if (lvl != level + CreatureRules.MetaMagicCost(w, c, m.Meta)) continue;
+                bool heighten = ForkMetaMagic.Variable(m.Meta);   // a heightened spell sits in any higher slot and counts as that level
+                if (heighten ? lvl <= level : lvl != level + CreatureRules.MetaMagicCost(w, c, m.Meta)) continue;
                 return new SpellSlot
                 {
                     Kind = SlotKind.Memorized, ClassIndex = ci, Class = cc.Class, SlotLevel = lvl, SlotIndex = i,
-                    SpellLevel = level, Meta = m.Meta, Domain = domain,
+                    SpellLevel = heighten ? lvl : level, Meta = m.Meta, Domain = domain,
                 };
             }
         }
@@ -184,9 +185,12 @@ public static class SpellSlots
         int m = meta == MetaAny ? NwRules.MetaNone : meta;
         if (!AllowsMeta(w, spell, m)) return null;
         if (m != NwRules.MetaNone && !CreatureRules.HasFeat(w, c, MetaFeat(w, m), ignoreUses: true)) return null;
-        int slotLevel = level + CreatureRules.MetaMagicCost(w, c, m);
-        if (slotLevel > 9 || CreatureRules.SlotsLeft(w, c, ci, slotLevel) <= 0) return null;
-        return new SpellSlot { Kind = SlotKind.Known, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SpellLevel = level, Meta = m };
+        // A heightened spell goes in the lowest higher slot there is a free one of.
+        int slotLevel = ForkMetaMagic.Variable(m)
+            ? Enumerable.Range(level + 1, Math.Max(0, 9 - level)).FirstOrDefault(l => CreatureRules.SlotsLeft(w, c, ci, l) > 0)
+            : level + CreatureRules.MetaMagicCost(w, c, m);
+        if (slotLevel <= 0 || slotLevel > 9 || CreatureRules.SlotsLeft(w, c, ci, slotLevel) <= 0) return null;
+        return new SpellSlot { Kind = SlotKind.Known, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SpellLevel = ForkMetaMagic.Variable(m) ? slotLevel : level, Meta = m };
     }
 
     /// <summary>Uses up a slot found by <see cref="Find"/>.</summary>

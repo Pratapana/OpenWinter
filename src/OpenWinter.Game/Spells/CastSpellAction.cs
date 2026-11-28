@@ -322,7 +322,7 @@ public sealed partial class CastSpellAction : GameAction
     {
         if (owner is not Creature || Instant || Target == owner.Id) return ActionStatus.Done;
         var point = AimPoint(world);
-        float range = SpellTable.Range(world, Spell);
+        float range = SpellTable.Range(world, Spell) * (Has(world, owner, Rules.ForkMetaMagic.Enlarge) ? 2f : 1f);   // Enlarge Spell
         float dist = Vector2.Distance(new(owner.Position.X, owner.Position.Y), new(point.X, point.Y));
         var t = TargetObject(world);
         // A creature is cast at from the spell's range plus both creatures' CREPERSPACE, less 0.2 m (parity suite

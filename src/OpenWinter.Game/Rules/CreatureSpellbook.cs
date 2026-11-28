@@ -327,12 +327,16 @@ public static partial class CreatureRules
             int requestedMeta = meta == CastSlots.MetaAny ? NwRules.MetaNone : meta;
             if (requestedMeta != NwRules.MetaNone
                 && !HasFeat(w, c, CastSlots.MetaFeat(w, requestedMeta), ignoreUses: true)) return 0;
+            if (ForkMetaMagic.Variable(requestedMeta))   // heightened: whichever higher slots hold it
+                return Enumerable.Range(baseLevel + 1, Math.Max(0, 9 - baseLevel)).Sum(l => cc.Memorized[l].Count(m => m.Spell == spell && m.Ready && ForkMetaMagic.Variable(m.Meta)));
             int preparedLevel = baseLevel + MetaMagicCost(w, c, requestedMeta);
             if (preparedLevel > 9) return 0;
             return cc.Memorized[preparedLevel].Count(m => m.Spell == spell && m.Ready);
         }
         int level = SpellLevelForClass(w, cls, spell);
         if (level < 0 || level > 9 || !cc.KnownSpells[level].Contains(spell)) return 0;
+        if (ForkMetaMagic.Variable(meta))
+            return Enumerable.Range(level + 1, Math.Max(0, 9 - level)).Select(l => SlotsLeft(w, c, ci, l)).FirstOrDefault(n => n > 0);
         int slotLevel = level + MetaMagicCost(w, c, meta);
         return slotLevel > 9 ? 0 : SlotsLeft(w, c, ci, slotLevel);
     }
