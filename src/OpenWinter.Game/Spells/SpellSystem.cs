@@ -49,9 +49,10 @@ public sealed class SpellSystem : IWorldSystem
         using var prc = info.CastItem == GameObject.InvalidId ? Rules.CreatureRules.PrcCasterLevelAdjustment(_world, caster, info.ClassType) : null;
         var fx = _world.System<Rules.EffectSystem>();
         long mark = fx.LastId;
+        var knownAreas = info.MetaMagic == Rules.ForkMetaMagic.Persistent ? _world.AllObjects.OfType<AreaOfEffect>().Select(a => a.Id).ToHashSet() : null;
         _world.Scripts.Run(script, caster.Id, ctx);
         // Persistent Spell: what the spell put on its targets lasts a day (fork_metamagic.2da).
-        if (info.MetaMagic == Rules.ForkMetaMagic.Persistent) fx.Persist(mark, caster.Id, info.SpellId, Rules.ForkMetaMagic.PersistentSeconds);
+        if (info.MetaMagic == Rules.ForkMetaMagic.Persistent) fx.Persist(mark, caster.Id, info.SpellId, Rules.ForkMetaMagic.PersistentSeconds, knownAreas);
         // The module's own abilities (zh_ scripts) are not spells a smite can ride on.
         if (info.CastItem == GameObject.InvalidId && !script.StartsWith("zh_", StringComparison.OrdinalIgnoreCase)) Smite(caster, info);
     }

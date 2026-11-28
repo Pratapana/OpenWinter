@@ -12,8 +12,33 @@ public sealed partial class NwnAbilities
         (1, 11, "Empower"), (2, 12, "Extend"), (4, 25, "Maximize"), (8, 29, "Quicken"), (16, 33, "Silent"), (32, 37, "Still"),
     ];
 
-    /// <summary>Spell levels a metamagic adds (METAMAGIC_* bit).</summary>
-    static int MetaCost(int meta) => meta switch { 1 => 2, 2 => 1, 4 => 3, 8 => 4, 16 => 1, 32 => 1, _ => 0 };
+    /// <summary>The six original ones plus what the module adds (fork_metamagic.2da: Meta, Feat, Cost, Name).</summary>
+    IEnumerable<(int Meta, int Feat, string Name)> AllMetaFeats()
+    {
+        foreach (var m in MetaFeats) yield return m;
+        for (int i = 0, n = data.TwoDARowCount("fork_metamagic"); i < n; i++)
+            if (int.TryParse(data.TwoDA("fork_metamagic", i, "Meta"), out int meta) && meta > 32 && int.TryParse(data.TwoDA("fork_metamagic", i, "Feat"), out int feat))
+                yield return (meta, feat, data.TwoDA("fork_metamagic", i, "Name"));
+    }
+
+    /// <summary>Spell levels a metamagic adds (METAMAGIC_* bit), less what the creature's feats take off (fork_metacut.2da; never below one).</summary>
+    int MetaCost(int meta)
+    {
+        int cost = meta switch { 1 => 2, 2 => 1, 4 => 3, 8 => 4, 16 => 1, 32 => 1, _ => ExtraCost(meta) };
+        int cut = 0;
+        for (int i = 0, n = data.TwoDARowCount("fork_metacut"); i < n; i++)
+            if (int.TryParse(data.TwoDA("fork_metacut", i, "Meta"), out int m) && m == meta && int.TryParse(data.TwoDA("fork_metacut", i, "Feat"), out int f)
+                && _feats.ContainsKey(f) && int.TryParse(data.TwoDA("fork_metacut", i, "Cut"), out int c))
+                cut = Math.Max(cut, c);
+        return cost == 0 ? 0 : Math.Max(1, cost - cut);
+    }
+
+    int ExtraCost(int meta)
+    {
+        for (int i = 0, n = data.TwoDARowCount("fork_metamagic"); i < n; i++)
+            if (int.TryParse(data.TwoDA("fork_metamagic", i, "Meta"), out int m) && m == meta && int.TryParse(data.TwoDA("fork_metamagic", i, "Cost"), out int c)) return c;
+        return 0;
+    }
 
     /// <summary>The spells.2da column that gives a class's spell levels (classes.2da SpellTableColumn).</summary>
     string SpellColumn(int cls) => data.TwoDA("classes", cls, "SpellTableColumn") is { Length: > 0 } c ? c : data.TwoDA("classes", cls, "Label");
@@ -105,7 +130,7 @@ public sealed partial class NwnAbilities
         }
         foreach (var s in _formSpells.Where(SpellExists)) used.Add(s);
         var metamagic = new JsonArray();
-        foreach (var m in MetaFeats.Where(m => _feats.ContainsKey(m.Feat)))
+        foreach (var m in AllMetaFeats().Where(m => _feats.ContainsKey(m.Feat)))
             metamagic.Add(new JsonObject { ["meta"] = m.Meta, ["name"] = m.Name, ["levels"] = MetaCost(m.Meta), ["icon"] = Lower(data.TwoDA("feat", m.Feat, "ICON")) });
         var info = new JsonArray();
         foreach (var spell in used) info.Add(SpellInfo(spell));
