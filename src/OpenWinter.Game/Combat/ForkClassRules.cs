@@ -124,6 +124,17 @@ public static class ForkClassRules
     /// <summary>Ranged Disarm: a ranged exotic weapon can disarm, and counts as a light weapon for the attempt.</summary>
     public static bool CanDisarmFrom(World w, Item? weapon) => weapon != null && IsExotic(w, weapon);
 
+    // ------------------------------------------------------------------ Bear Warrior
+    public const int FeatRagePlus = 27028, FeatScent = 4795, FeatBarbarianRage = 293;
+    const float ScentFeet = 30f;
+
+    /// <summary>Rage +1/Day: one more use of the barbarian rage (the rage feat and its ranks 326-331).</summary>
+    public static int RageUsesBonus(World w, Creature c) => Owns(w, c, FeatRagePlus) ? 1 : 0;
+
+    /// <summary>Scent: a creature with the ability notices any creature within 30 feet, hidden or not (PnP rules).</summary>
+    public static bool ScentDetects(World w, Creature observer, float distanceMetres) =>
+        distanceMetres <= ScentFeet * MetresPerFoot && Pnp(w) && Owns(w, observer, FeatScent);
+
     /// <summary>Close-Quarters Combat: shooting an exotic ranged weapon provokes no attack of opportunity.</summary>
     public static bool NoShotProvocation(World w, Creature shooter, Item? weapon) =>
         weapon != null && IsExotic(w, weapon) && Owns(w, shooter, FeatCloseQuarters);

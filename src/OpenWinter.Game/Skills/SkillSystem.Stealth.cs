@@ -224,7 +224,8 @@ public sealed partial class SkillSystem
     public bool SpotSucceeds(Creature observer, Creature hider) => SpotTotal(observer, hider) > 0;
 
     /// <summary>Whether <paramref name="observer"/> hears stealthy <paramref name="hider"/> <paramref name="distance"/> metres away now.</summary>
-    public bool ListenSucceeds(Creature observer, Creature hider, float distance) => ListenTotal(observer, hider, distance) > 0;
+    public bool ListenSucceeds(Creature observer, Creature hider, float distance) =>
+        ForkClassRules.ScentDetects(_world, observer, distance) || ListenTotal(observer, hider, distance) > 0;
 
     /// <summary>
     /// The Spot check's total (seen when above 0): the observer's Spot (full when active, half otherwise) + its
