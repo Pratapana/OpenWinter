@@ -38,6 +38,7 @@ public class ClassSourceTests
     [InlineData(true, 516, "ZH")]
     [InlineData(true, 517, "PRC Classic")]
     [InlineData(true, 543, "PRC Classic")]
+    [InlineData(true, 544, "ZH")]      // rows added after the PRC Classic block are ZH again
     [InlineData(false, 520, "PRC Classic")]
     [InlineData(true, 11, "怪物等级")]   // aberration
     [InlineData(true, 18, "怪物等级")]   // dragon
