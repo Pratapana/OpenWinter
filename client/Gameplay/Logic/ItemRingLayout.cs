@@ -1,7 +1,7 @@
 namespace OpenWinter.Client.Gameplay.Logic;
 
 /// <summary>A command an item's radial menu can hold.</summary>
-public enum ItemRingCommand { None, Examine, CastSpell, Open, Equip, Sell, Use, Drop, Unequip, EquipOffhand, Split, Buy }
+public enum ItemRingCommand { None, Examine, CastSpell, Open, Equip, Sell, Use, Drop, Unequip, EquipOffhand, Split, Buy, LearnSpell }
 
 /// <summary>What the item ring needs to know about one of the player's items.</summary>
 /// <param name="Bag">A container item (it opens).</param>
@@ -11,8 +11,9 @@ public enum ItemRingCommand { None, Examine, CastSpell, Open, Equip, Sell, Use, 
 /// <param name="Stack">Stack size.</param>
 /// <param name="HasPowers">Has item powers (Use).</param>
 /// <param name="StoreOpen">A store is open.</param>
+/// <param name="Learnable">可以抄录进卷宗学者的法术书（服务端判定，符合 PRC 的规则才算）。</param>
 public readonly record struct ItemRingFacts(bool Bag, bool Equipped, bool Equippable, bool Offhand, int Stack,
-    bool HasPowers, bool StoreOpen);
+    bool HasPowers, bool StoreOpen, bool Learnable = false);
 
 /// <summary>
 /// Where the original puts each command of an item's radial menu (slot 0 north, clockwise to 7 north-west), measured
@@ -36,6 +37,8 @@ public static class ItemRingLayout
         if (f.Equipped) ring[6] = ItemRingCommand.Unequip;
         else if (f.Stack > 1) ring[6] = ItemRingCommand.Split;
         else if (!f.StoreOpen && f.Equippable && f.Offhand) ring[6] = ItemRingCommand.EquipOffhand;
+        // 卷宗学者的「学习法术」占西南（5）——原版这个位置空着，不影响其它命令的位置。
+        if (f.Learnable) ring[5] = ItemRingCommand.LearnSpell;
         return ring;
     }
 

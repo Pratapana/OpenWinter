@@ -98,7 +98,7 @@ public sealed class SpellCasting
         // TargetType bits: 1 self, 2 creature, 4 ground, 8 item, 16 door, 32 placeable, 64 trigger.
         if (info == null || info.TargetType is 0 or 1)
         {
-            Session.Request("cast-spell", new { spell, @class = cls, meta });
+            Session.Request("cast-spell", new { spell, @class = cls, meta, pnp = Settings.Current.Interface.TurnRules == 1 });
             return;
         }
         // 范围法术：在地上画作用范围（形状/尺寸见 AoeShape）
@@ -106,10 +106,42 @@ public sealed class SpellCasting
         Interaction.Targeting = (target, ground) =>
         {
             Interaction.Targeting = null;
-            if (target != null) Session.Request("cast-spell", new { spell, @class = cls, meta, target = target.ObjectId });
-            else if (ground is { } g && (info.TargetType & 4) != 0) Session.Request("cast-spell", new { spell, @class = cls, meta, pos = new[] { g.X, g.Y, g.Z } });
+            if (target != null) Session.Request("cast-spell", new { spell, @class = cls, meta, pnp = Settings.Current.Interface.TurnRules == 1, target = target.ObjectId });
+            else if (ground is { } g && (info.TargetType & 4) != 0) Session.Request("cast-spell", new { spell, @class = cls, meta, pnp = Settings.Current.Interface.TurnRules == 1, pos = new[] { g.X, g.Y, g.Z } });
         };
         if ((info.TargetType & 8) != 0)
             Interaction.ItemTargeting = item => Session.Request("cast-spell", new { spell, @class = cls, meta, target = item });
+    }
+
+    /// <summary>最近一次施法的施法者等级（快捷施法用它判断这一环还能不能放）。</summary>
+    int _casterLevel = 1;
+    public int CasterLevel => _casterLevel;
+    public void SetCasterLevel(int level) => _casterLevel = Math.Max(1, level);
+
+    /// <summary>
+    /// 用一次「招式」（feat）：走和法术一样的瞄准流程，然后把 use-feat 发给服务端。
+    /// 服务端会施放 feat.2da.SPELLID 指向的派发 spell，PRC 的 tob_* 脚本接着管准备/消耗。
+    /// 自身为目标（架势、增幅、应对这类 TARGETSELF=1）不进入选目标，直接对自己放。
+    /// </summary>
+    public void UseFeat(int feat, int turnCost = 0)
+    {
+        if (feat < 0) return;
+        bool pnp = Settings.Current.Interface.TurnRules == 1;
+        if (FeatTargetsSelf(feat)) { Session.Request("use-feat", new { feat, turnCost, pnp }); return; }
+        if (ShowsAoeCursor(feat)) ShowAoeFor(feat);
+        Interaction.Targeting = (target, ground) =>
+        {
+            Interaction.Targeting = null;
+            if (target != null) Session.Request("use-feat", new { feat, turnCost, pnp, target = target.ObjectId });
+            else if (ground is { } g) Session.Request("use-feat", new { feat, turnCost, pnp, pos = new[] { g.X, g.Y, g.Z } });
+            else Session.Request("use-feat", new { feat, turnCost, pnp });
+        };
+    }
+
+    /// <summary>feat.2da TARGETSELF = 1：这个专长只对自己（架势等），不需要选目标。</summary>
+    public bool FeatTargetsSelf(int feat)
+    {
+        if (Session.Content is not { } content || feat < 0) return false;
+        return content.Resources.TwoDA("feat").GetInt(feat, "TARGETSELF", 0) == 1;
     }
 }

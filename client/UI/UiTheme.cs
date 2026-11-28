@@ -56,6 +56,16 @@ public static partial class UiTheme
         public Action? Closed;
         /// <summary>Set false for windows that must be answered (death, character selection).</summary>
         public bool Closable = true;
+        /// <summary>Lets the player drag the bottom-right corner to resize (the size is remembered).</summary>
+        public bool Resizable;
+        public Vector2 MinSize = new(320, 200);
+        public Vector2 MaxSize = new(4000, 800);
+        /// <summary>窗口的整体缩放系数；展开动画会围绕它做 0.97 → 1 的过渡。</summary>
+        public float UiScale = 1f;
+        bool _resizing;
+        Vector2 _resizeFrom, _resizeStart;
+        bool _showGrip;
+        double _gripLog;
         TextureRect _icon = null!;
         Button _close = null!;
         bool _drag;
@@ -89,7 +99,9 @@ public static partial class UiTheme
             w._close = IconButton.Create("close", "Close (Esc)", 30, 12, () => w.Close());
             bar.AddChild(w._close);
             var header = Ui.Pad(bar, 18, 12, 10, 10);
-            header.MouseFilter = MouseFilterEnum.Pass;
+            // 标题栏自己接收拖动；窗口本体设为 Ignore 后，空白处的点击会落到地面
+            header.MouseFilter = MouseFilterEnum.Stop;
+            header.GuiInput += w.OnHeaderInput;
             outer.AddChild(header);
             outer.AddChild(new Divider { Color = Palette.AccentDim, Fade = Divider.FadeMode.Both, CustomMinimumSize = new Vector2(0, 1) });
 
@@ -121,18 +133,31 @@ public static partial class UiTheme
                     if (!IsInsideTree() || !Visible) return;
                     var view = GetViewportRect().Size;
                     // Where the player last dropped this window; must-answer windows keep their own place.
+                    if (Resizable && Closable && UiLayout.Get(LayoutKey + ":size") is { } saved)
+                    {
+                        var size = new Vector2(
+                            Math.Clamp(saved.X, MinSize.X, MaxSize.X),
+                            Math.Clamp(saved.Y, MinSize.Y, MaxSize.Y));
+                        Size = size; CustomMinimumSize = size;
+                    }
                     var pos = (Closable ? UiLayout.Get(LayoutKey) : null) ?? GlobalPosition;
                     var clamped = new Vector2(Math.Clamp(pos.X, 0, Math.Max(0, view.X - Size.X)), Math.Clamp(pos.Y, 0, Math.Max(0, view.Y - Size.Y)));
                     if (clamped != GlobalPosition) GlobalPosition = clamped;
                     PivotOffset = Size / 2;
-                    Scale = new Vector2(0.97f, 0.97f);
+                    var target = new Vector2(UiScale, UiScale);
+                    Scale = target * 0.97f;
                     Modulate = Modulate with { A = 0 };
                     var tw = CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
                     tw.TweenProperty(this, "modulate:a", 1f, 0.14);
-                    tw.TweenProperty(this, "scale", Vector2.One, 0.16);
+                    tw.TweenProperty(this, "scale", new Vector2(UiScale, UiScale), 0.16);
                 }).CallDeferred();
             }
             else WindowStack.Remove(this);
+        }
+
+        public override void _Notification(int what)
+        {
+            if (what == NotificationMouseExit && _showGrip) { _showGrip = false; QueueRedraw(); }
         }
 
         public virtual void Close()
@@ -142,12 +167,15 @@ public static partial class UiTheme
             Closed?.Invoke();
         }
 
-        public override void _GuiInput(InputEvent e)
+        public override void _GuiInput(InputEvent e) => OnHeaderInput(e);
+
+        /// <summary>标题栏拖动：按下记录抓取点，移动时整体平移，松开写回布局。</summary>
+        public void OnHeaderInput(InputEvent e)
         {
             if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } mb)
             {
                 if (_drag && !mb.Pressed && Closable && GlobalPosition != _from) UiLayout.Set(LayoutKey, GlobalPosition);
-                _drag = mb.Pressed && mb.Position.Y < HeaderHeight;
+                _drag = mb.Pressed;
                 if (_drag) (_grab, _from) = (mb.GlobalPosition, GlobalPosition);
                 if (mb.Pressed) WindowStack.Activate(this);
             }
@@ -159,6 +187,15 @@ public static partial class UiTheme
                 GlobalPosition = new Vector2(to.X, to.Y);
             }
         }
+        /// <summary>
+        /// 缩放：走 _Input 而不是 _GuiInput —— 窗口里铺满列表和格子，它们会吃掉鼠标事件，
+        /// 窗口自己收不到靠近右下角的移动，手柄也就不会出现。
+        /// </summary>
+        /// <summary>
+        /// 可缩放窗口的最小尺寸由 MinSize 决定，而不是子节点内容：列表/Flow 容器在窄宽度下会报出
+        /// 很大的最小高度（把所有图标竖着摞起来），那会把窗口撑到屏幕外。
+        /// </summary>
+        public override Vector2 _GetMinimumSize() => Resizable ? MinSize : base._GetMinimumSize();
     }
 
     /// <summary>An item icon: layered textures (composite weapons stack three), with a stack count.</summary>

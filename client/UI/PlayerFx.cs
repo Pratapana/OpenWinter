@@ -1,5 +1,6 @@
 using System.Text.Json;
 using OpenWinter.Client.Gameplay;
+using OpenWinter.Client.UI.HudParts;
 using OpenWinter.Client.UI.Kit;
 using OpenWinter.Net;
 using Godot;
@@ -36,7 +37,7 @@ public partial class PlayerFx : CanvasLayer
     public void UseClassicRest(bool enabled)
     {
         _classicRest = enabled;
-        if (RestActive && !_paused && _banner != null) _banner.Text = enabled ? "" : "Resting\u2026";
+        if (RestActive && !_paused && _banner != null) _banner.Text = enabled ? "" : "休息中\u2026";
     }
 
     ColorRect _fade = null!;
@@ -69,6 +70,37 @@ public partial class PlayerFx : CanvasLayer
         _banner.AnchorLeft = _banner.AnchorRight = 0.5f;
         _banner.OffsetLeft = -300; _banner.OffsetRight = 300; _banner.OffsetTop = 200;
         _banner.HorizontalAlignment = HorizontalAlignment.Center;
+
+        // 小地图左侧：两排状态图标（上＝自身施放，下＝其他来源）
+        _buffStrip = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _buffStrip.AddThemeConstantOverride("separation", 2);
+        _buffStrip.AnchorLeft = _buffStrip.AnchorRight = 1;
+        _buffStrip.AnchorTop = 0;
+        _buffStrip.OffsetLeft = -520; _buffStrip.OffsetRight = -246; _buffStrip.OffsetTop = 10; _buffStrip.OffsetBottom = 96;
+        _buffStrip.Alignment = BoxContainer.AlignmentMode.End;
+        AddChild(_buffStrip);
+        _buffSelf = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
+        _buffSelf.AddThemeConstantOverride("separation", 4);
+        _buffStrip.AddChild(_buffSelf);
+        _buffOther = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
+        _buffOther.AddThemeConstantOverride("separation", 4);
+        _buffStrip.AddChild(_buffOther);
+
+        // 休息进度：HUD 图标排上方的细条（休息时才出现）
+        _restBar = new Bar
+        {
+            CustomMinimumSize = new Vector2(240, 8), Size = new Vector2(240, 8),
+            ShowText = false, ShowTrail = false, Radius = 3,
+            Fill = Palette.AccentBright, FillTop = Palette.AccentBright,
+            Track = new Color(0f, 0f, 0f, 0.65f),
+            MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false,
+        };
+        // 放在「休息中…」提示的正下方（屏幕水平居中）
+        _restBar.AnchorLeft = _restBar.AnchorRight = 0.5f;
+        _restBar.AnchorTop = _restBar.AnchorBottom = 0;
+        _restBar.OffsetLeft = -120; _restBar.OffsetRight = 120;
+        _restBar.OffsetTop = 246; _restBar.OffsetBottom = 254;
+        AddChild(_restBar);
         AddChild(_banner);
 
         BuildDeath();
@@ -136,6 +168,9 @@ public partial class PlayerFx : CanvasLayer
             case "hud" when d.GetProperty("self").TryGetProperty("effects", out var effects):
                 SyncEffects(effects);
                 break;
+            case "active-effects":
+                SyncActiveSpells(d.GetProperty("effects"));
+                break;
             case "effect-icon-flash" when mine:
                 int iconId = d.GetProperty("icon").GetInt32();
                 if (d.GetProperty("flashing").GetBoolean()) _flashingIcons.Add(iconId);
@@ -162,9 +197,9 @@ public partial class PlayerFx : CanvasLayer
                 _paused = d.GetProperty("state").GetInt32() != 0;
                 _playerPaused = (d.GetProperty("state").GetInt32() & 2) != 0;
                 // The player pause: the original says so in red in the chat window, and shows no banner (pausegame).
-                if (_playerPaused != was) Chat.Feedback(_playerPaused ? "PAUSED" : "UNPAUSED", "#ff0101");
+                if (_playerPaused != was) Chat.Feedback(_playerPaused ? "已暂停" : "继续", "#ff0101");
                 bool classic = Settings.Current.Interface.Classic;
-                _banner.Text = _paused && !classic ? "Paused" : RestActive && !_classicRest ? "Resting\u2026" : "";
+                _banner.Text = _paused && !classic ? "暂停" : RestActive && !_classicRest ? "休息中\u2026" : "";
                 break;
             }
             case "boot":
@@ -183,9 +218,11 @@ public partial class PlayerFx : CanvasLayer
                 {
                     // The server sends the original's "Resting." / "Done resting." / "Cancelled Rest." lines;
                     // the classic interface keeps to those.
+
                     case "started": if (!_classicRest) Chat.Feedback(UiLanguage.F("Resting... ({0:0} s)", d.GetProperty("duration").GetSingle()), "#b0c8ff"); _banner.Text = _paused ? "Paused" : _classicRest ? "" : "Resting\u2026"; break;
                     case "finished": if (!_classicRest) Chat.Feedback(UiLanguage.T("You feel refreshed."), "#b0c8ff"); _banner.Text = _paused ? "Paused" : ""; HudParts.Toasts.Instance?.Show("Rested", "You feel refreshed.", "rest", Palette.Info); break;
                     case "cancelled": if (!_classicRest) Chat.Feedback(UiLanguage.T("Your rest was interrupted."), "#ffb080"); _banner.Text = _paused ? "Paused" : ""; HudParts.Toasts.Instance?.Show("Rest interrupted", "", "rest", Palette.Warning); break;
+
                 }
                 break;
             case "action-mode":
@@ -230,10 +267,31 @@ public partial class PlayerFx : CanvasLayer
         }
     }
 
+    Bar? _restBar;
+    VBoxContainer _buffStrip = null!;
+    HBoxContainer _buffSelf = null!, _buffOther = null!;
+    double _buffPoll;
+    readonly Dictionary<(bool Self, int Spell), (VBoxContainer Chip, Label Time)> _buffChips = new();
+
     public override void _Process(double delta)
     {
         if (_attach.Target != 0) FollowAttached();
         if (RestActive && !_paused) RestElapsed = Math.Min(RestDuration, RestElapsed + (float)delta);
+        // 状态图标：每秒向服务端要一次，保证剩余时间是最新的
+        _buffPoll -= delta;
+        if (_buffPoll <= 0)
+        {
+            _buffPoll = 1.0;
+            Session.Request("active-effects");
+            RefreshBuffStrip();
+        }
+        // 休息进度条：贴着 HUD 图标排的上方
+        if (_restBar != null)
+        {
+            bool show = RestActive && !_paused;
+            _restBar.Visible = show;
+            if (show) _restBar.Set(RestProgress * 100f, 100f);
+        }
         if (_fadeAlpha != _fadeTarget)
         {
             float step = (float)delta * Math.Max(0.05f, _fadeStep);
@@ -431,6 +489,133 @@ public partial class PlayerFx : CanvasLayer
 
     static Color RgbaColor(uint rgba) => new((rgba >> 24 & 255) / 255f, (rgba >> 16 & 255) / 255f, (rgba >> 8 & 255) / 255f, Math.Max(1, rgba & 255) / 255f);
 
+    /// <summary>What the buff window shows: icon resref, name and whether it is about to run out.</summary>
+    public List<(string Resref, string Name, bool Flashing)> ActiveEffects()
+    {
+        var list = new List<(string, string, bool)>();
+        foreach (var (id, icon) in _effectIcons)
+        {
+            if (icon is not EffectTile tile) continue;
+            list.Add((tile.Resref, tile.TooltipText ?? "", _flashingIcons.Contains(id)));
+        }
+        return list;
+    }
+
+    /// <summary>Set by the HUD: opens the buff list window.</summary>
+    public Action? OpenBuffs;
+
+    /// <summary>服务端下发的当前法术效果（名字、图标 resref、剩余秒数、是否自己施放）。</summary>
+    public readonly List<(int Spell, string Name, string Icon, double Remaining, bool Self, bool HasSpell)> Buffs = new();
+
+    void SyncActiveSpells(System.Text.Json.JsonElement list)
+    {
+        Buffs.Clear();
+        var content = Session.Content;
+        if (content == null) return;
+        var spells = content.Resources.TwoDA("spells");
+        var icons = content.Resources.TwoDA("effecticons");
+        foreach (var e in list.EnumerateArray())
+        {
+            int spell = e.GetProperty("spell").GetInt32();
+            int icon = e.GetProperty("icon").GetInt32();
+            double remaining = e.GetProperty("remaining").GetDouble();
+            bool self = e.GetProperty("self").GetBoolean();
+            // 法术名：spells 表的 Name；没有法术来源时退回效果名
+            string name = "";
+            int strref = spells.GetInt(spell, "Name", -1);
+            if (strref >= 0) name = NwnText.Strip(content.Resources.TlkString(unchecked((uint)strref)));
+            if (name.Length == 0)
+            {
+                int effectStr = icons.GetInt(icon, "StrRef", -1);
+                if (effectStr >= 0) name = NwnText.Strip(content.Resources.TlkString(unchecked((uint)effectStr)));
+                if (name.Length == 0) name = icons.Get(icon, "Label");
+            }
+            // 图标优先用「法术」的图标（spells.IconResRef），取不到再退回效果图标
+            string resref = spells.Get(spell, "IconResRef").ToLowerInvariant();
+            if (resref is "****" or "") resref = icons.Get(icon, "Icon").ToLowerInvariant();
+            bool hasSpell = spell >= 0 && strref >= 0;
+            Buffs.Add((spell, name, resref, remaining, self, hasSpell));
+        }
+    }
+
+    void RefreshBuffStrip()
+    {
+        if (_buffStrip == null) return;
+        FillRow(_buffSelf, self: true);
+        FillRow(_buffOther, self: false);
+        _buffStrip.Visible = _buffSelf.GetChildCount() > 0 || _buffOther.GetChildCount() > 0;
+    }
+
+    void FillRow(HBoxContainer row, bool self)
+    {
+        var content = Session.Content;
+        if (content == null) return;
+        var assets = Classic.ClassicAssets.For(content);
+
+        // 同一法术合并
+        var wanted = Buffs
+            .Where(b => b.Self == self && b.HasSpell)
+            .GroupBy(b => b.Spell)
+            .Select(g => (
+                Key: (self, g.Key),
+                Name: g.First().Name,
+                Icon: g.First().Icon,
+                Remaining: g.Any(b => b.Remaining < 0) ? -1 : g.Max(b => b.Remaining)))
+            .ToList();
+
+        // 先删掉已经消失的
+        foreach (var (key, entry) in _buffChips.ToList())
+        {
+            if (key.Self != self) continue;
+            if (wanted.Any(w => w.Key == key)) continue;
+            row.RemoveChild(entry.Chip);
+            entry.Chip.QueueFree();
+            _buffChips.Remove(key);
+        }
+
+        // 再补新的；已有的只更新时间文字，不重建（否则 tooltip 每秒被打断）
+        foreach (var w in wanted)
+        {
+            if (!_buffChips.TryGetValue(w.Key, out var entry))
+            {
+                var chip = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Pass };
+                chip.AddThemeConstantOverride("separation", 0);
+                chip.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
+                chip.GuiInput += e =>
+                {
+                    if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+                    {
+                        OpenBuffs?.Invoke();
+                        chip.AcceptEvent();
+                    }
+                };
+
+                var icon = new TextureRect
+                {
+                    CustomMinimumSize = new Vector2(30, 30), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    Texture = assets.Texture(w.Icon), MouseFilter = Control.MouseFilterEnum.Pass,
+                };
+                chip.AddChild(icon);
+
+                var time = Ui.Text("", Ui.TextStyle.Caption, Palette.TextSecondary, 10);
+                time.HorizontalAlignment = HorizontalAlignment.Center;
+                time.AddThemeColorOverride("font_outline_color", Colors.Black);
+                time.AddThemeConstantOverride("outline_size", 4);
+                chip.AddChild(time);
+
+                row.AddChild(chip);
+                entry = (chip, time);
+                _buffChips[w.Key] = entry;
+            }
+
+            entry.Chip.TooltipText = w.Name;
+            entry.Time.Text = w.Remaining < 0 ? "∞" : w.Remaining >= 60 ? $"{(int)(w.Remaining / 60)}m" : $"{w.Remaining:0}s";
+            entry.Time.AddThemeColorOverride("font_color",
+                w.Remaining >= 0 && w.Remaining <= 6 ? Palette.Warning : Palette.TextSecondary);
+        }
+    }
+
     // ----- effect icons -----
 
     /// <summary>Move the same authoritative icons into the active interface's host.</summary>
@@ -440,6 +625,7 @@ public partial class PlayerFx : CanvasLayer
         foreach (var icon in _effectIcons.Values) icon.Reparent(host);
         _effects = host;
         ResizeEffects();
+
     }
 
     void ResizeEffects()

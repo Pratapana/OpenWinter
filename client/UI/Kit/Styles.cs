@@ -11,7 +11,11 @@ public static class Styles
     /// <summary>The window's double-line frame as a nine-slice, for rows and panels that should match it.</summary>
     public static StyleBoxTexture NwnFrameBox(int padX = 14, int padY = 6, Color? modulate = null)
     {
-        var box = new StyleBoxTexture { Texture = Icons.Get("nwnframe1", 256) };   // 单线框
+        // 双线金框（OpenDragonUI 皮肤）：ui/icons/nwnframe.png；皮肤没提供时退回 Windows 的单线框 nwnframe1
+        var box = new StyleBoxTexture
+        {
+            Texture = Icons.Get("nwnframe", 256) ?? Icons.Get("nwnframe1", 256),
+        };
         box.TextureMarginLeft = box.TextureMarginRight = 12;
         box.TextureMarginTop = box.TextureMarginBottom = 12;
         box.ContentMarginLeft = box.ContentMarginRight = padX;
@@ -66,9 +70,16 @@ public static class Styles
         return s;
     }
 
-    /// <summary>A window or floating panel: dark glass, hairline border, soft drop shadow.</summary>
-    public static StyleBoxFlat Window(int pad = 0) =>
-        Box(GlassEnabled ? Palette.Bg1 : Palette.Bg1 with { A = 0.96f }, Palette.RadiusLarge, Palette.LineStrong, 1, pad, pad, shadow: 22, shadowAlpha: 0.5f);
+    /// <summary>
+    /// A window or floating panel: the original's double-line gold frame when the skin provides it
+    /// (<c>ui/icons/nwnframe.png</c>), otherwise the dark glass window.
+    /// </summary>
+    public static StyleBox Window(int pad = 0) => HasFrameArt
+        ? NwnFrameBox(padX: Math.Max(18, pad), padY: Math.Max(18, pad))
+        : Box(GlassEnabled ? Palette.Bg1 : Palette.Bg1 with { A = 0.96f }, Palette.RadiusLarge, Palette.LineStrong, 1, pad, pad, shadow: 22, shadowAlpha: 0.5f);
+
+    /// <summary>True when the skin ships the frame art; the plain styles are used without it.</summary>
+    public static bool HasFrameArt => Icons.Get("nwnframe", 256) != null;
 
     /// <summary>A HUD element: lighter glass, no heavy shadow.</summary>
     public static StyleBoxFlat Hud(int pad = 8, int radius = Palette.Radius) =>

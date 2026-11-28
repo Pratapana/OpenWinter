@@ -139,7 +139,8 @@ public partial class RadialMenu
         var openBag = _inventoryOpenBag;
         var ability = _book.Item(item.Id) is { Powers.Length: > 0 } a ? a : null;
         var layout = ItemRingLayout.Owned(new ItemRingFacts(item.IsBag && openBag != null, item.Slot >= 0,
-            item.Info?.Slots > 0, Fact("equipOffhand"), item.Stack, ability != null, sell != null));
+            item.Info?.Slots > 0, Fact("equipOffhand"), item.Stack, ability != null, sell != null,
+            item.Info?.Learn == true));
         var ring = FixedRing();
         for (int slot = 0; slot < 8; slot++)
         {
@@ -154,6 +155,8 @@ public partial class RadialMenu
                     Disabled = Skin == null && item.Info?.Plot == true, Act = () => drop?.Invoke(item)
                 }, "ir_drop"),
                 ItemRingCommand.Open => Icon(new RadialEntry { Label = "Open", Glyph = "bag", Act = () => openBag?.Invoke(item) }, "ir_open"),
+                // 从卷轴抄法术：能抄的职业 ≥2 时展开二级菜单让玩家选，只有 1 个就直接抄
+                ItemRingCommand.LearnSpell => LearnScrollEntry(item),
                 // The original shows Sell alike on stolen, plot, worn and too dear items; the modern skin greys those.
                 ItemRingCommand.Sell => Icon(new RadialEntry
                 {
@@ -204,5 +207,32 @@ public partial class RadialMenu
                 : Category("Use", "use", () => ability.Powers.Select(Power).ToList());
         }
         return ring;
+    }
+
+    /// <summary>
+    /// 卷轴上的「学习法术」：
+    /// 能抄的职业 ≥2（经典 卷宗/法师/秘术师）时展开二级菜单，每个职业一项，抄进各自的书；
+    /// 只有 1 个职业能抄就直接抄，不弹菜单。
+    /// </summary>
+    RadialEntry LearnScrollEntry(ItemEntry item)
+    {
+        var classes = item.Info?.LearnClasses ?? new();
+        if (classes.Count > 1)
+        {
+            uint id = item.Id;
+            return Category("学习法术", "book", () => classes.Select(c => new RadialEntry
+            {
+                Label = c.Name.Length > 0 ? c.Name : UiLanguage.F("Class {0}", c.Class),
+                Glyph = "book",
+                Act = () => Session.Request("scribe-scroll", new { item = id, @class = c.Class }),
+            }).ToList());
+        }
+        int classId = classes.Count == 1 ? classes[0].Class : 0;
+        uint only = item.Id;
+        return new RadialEntry
+        {
+            Label = "学习法术", Glyph = "book",
+            Act = () => Session.Request("scribe-scroll", new { item = only, @class = classId }),
+        };
     }
 }

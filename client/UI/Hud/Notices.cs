@@ -106,23 +106,71 @@ public partial class AreaTitle : VBoxContainer
 /// <summary>Bottom-right menu buttons with their keys: character, inventory, spells, journal, map, rest, menu.</summary>
 public partial class HudMenu : PanelContainer
 {
+    public static HudMenu? Instance { get; private set; }
     public readonly List<(string Icon, string Name, string Key, Action Action)> Entries = new();
     readonly Dictionary<string, IconButton> _buttons = new();
+    Bar? _restBar;
+
+    /// <summary>Tooltip names in Chinese (the entries keep their English ids).</summary>
+    static string Zh(string name) => name switch
+    {
+        "Character" => "人物",
+        "Inventory" => "物品",
+        "Spellbook" => "法术书",
+        "Journal" => "日志",
+        "Map" => "地图",
+        "Rest" => "休息",
+        "Game menu" => "游戏菜单",
+        _ => name,
+    };
+
+    public override void _ExitTree() { if (Instance == this) Instance = null; }
+
+    /// <summary>Shows the rest progress under the rest button (0–1), or hides it.</summary>
+    public void SetRestProgress(float value, bool visible)
+    {
+        if (_restBar == null) return;
+        _restBar.Visible = visible;
+        if (visible) _restBar.Set(Math.Clamp(value, 0f, 1f) * 100f, 100f);
+    }
 
     public override void _Ready()
     {
-        Ui.Glass(this, Styles.Hud(5, Palette.Radius));
-        var row = Ui.HBox(2);
+        Instance = this;
+        // [ZH] 去掉按钮排背后的深色底框：只保留内边距，不画背景。
+        AddThemeStyleboxOverride("panel", new StyleBoxEmpty
+        {
+            ContentMarginLeft = 5, ContentMarginRight = 5,
+            ContentMarginTop = 5, ContentMarginBottom = 5,
+        });
+        var row = Ui.HBox(0);   // 间距 0：命中区 32 宽，图标 64 溢出重叠，视觉间距仍是 32   // 负间距：把按钮排紧，压缩图标之间的空隙
+        var backIdle = Styles.Box(new Color(0f, 0f, 0f, 0.32f), 3, null, 0, 0);
+        var backHot = Styles.Box(new Color(0.45f, 0.40f, 0.30f, 0.45f), 3, null, 0, 0);
         AddChild(row);
         foreach (var (icon, name, key, action) in Entries)
         {
-            var b = IconButton.Create(icon, $"{name}  ({key})", 42, 24, action);
+            // 视觉仍是 64 的图标，但命中区收窄到实际间距（32），点击才和图标对得上
+            const int cell = 32;
+            int drawSize = name == "Rest" ? 96 : 64;
+            var b = IconButton.Create(icon, $"{Zh(name)}（{key}）", cell, drawSize, action);
+            // 按钮高度拉满 64，图标才和底框同心
+            b.CustomMinimumSize = new Vector2(cell, 64);
+            b.Size = new Vector2(cell, 64);
             _buttons[name] = b;
-            var holder = new Control { CustomMinimumSize = new Vector2(42, 42) };
+            var holder = new Control { CustomMinimumSize = new Vector2(cell, 64) };
+            // 黑色底框：宽 30（32 × 0.95），高 46，无描边
+            var back = new Panel
+            {
+                CustomMinimumSize = new Vector2(30, 46),
+                Size = new Vector2(30, 46), Position = new Vector2(1, 9),
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            back.AddThemeStyleboxOverride("panel", backIdle);
+            // 鼠标移上去：底框也亮一点
+            b.MouseEntered += () => back.AddThemeStyleboxOverride("panel", backHot);
+            b.MouseExited += () => back.AddThemeStyleboxOverride("panel", backIdle);
+            holder.AddChild(back);
             holder.AddChild(b);
-            var cap = KeyCap.Create(key, 9);
-            cap.Position = new Vector2(27, 27);
-            holder.AddChild(cap);
             row.AddChild(holder);
         }
     }

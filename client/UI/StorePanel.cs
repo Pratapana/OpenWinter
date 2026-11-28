@@ -238,8 +238,9 @@ public partial class StorePanel : UiTheme.Window
                 _offers.Clear();
                 if (d.TryGetProperty("offers", out var offers))
                     foreach (var o in offers.EnumerateArray()) _offers[o.GetProperty("id").GetUInt32()] = o.GetProperty("price").GetInt32();
-                _terms.Text = $"The merchant sells at {_markUp}% of an item's value and buys at {_markDown}%" +
-                    (_identifyCost >= 0 ? $"  ·  identifies for {ItemUi.Gp(_identifyCost)}" : "") + "  ·  double-click or drag to trade";
+                _terms.Text = UiLanguage.F("The merchant sells at {0}% of an item's value and buys at {1}%", _markUp, _markDown) +
+                    (_identifyCost >= 0 ? UiLanguage.F("  ·  identifies for {0}", ItemUi.Gp(_identifyCost)) : "") +
+                    UiLanguage.T("  ·  double-click or drag to trade");
                 if (!Visible)
                 {
                     Visible = true;
@@ -308,7 +309,7 @@ public partial class StorePanel : UiTheme.Window
             }
             if (shown.Count == 0) _merchant.List.AddChild(Empty(_stock.Count == 0 ? "The merchant has nothing for sale." : "Nothing of this kind for sale."));
         }
-        _merchant.Count.Text = $"{_stock.Count} wares";
+        _merchant.Count.Text = UiLanguage.F("{0} wares", _stock.Count);
         Gold(_merchant.Gold, _storeGold, "The merchant's gold: the most they can pay you");
         UpdateMerchantFooter();
         Shrink();
@@ -356,7 +357,7 @@ public partial class StorePanel : UiTheme.Window
             }
             if (shown.Count == 0) _mine.List.AddChild(Empty(all.Count == 0 ? "Your pack is empty." : "Nothing of this kind in your pack."));
         }
-        _mine.Count.Text = $"{all.Count} items";
+        _mine.Count.Text = UiLanguage.F("{0} items", all.Count);
         Gold(_mine.Gold, Inventory.Gold, "Your gold");
         UpdateMineFooter();
         // Prices shown red/white depend on your gold.
@@ -378,7 +379,7 @@ public partial class StorePanel : UiTheme.Window
         {
             PriceLabel = offer < 0 ? "The merchant won't buy this" : "Sell for", Price = offer,
             Note = offer >= 0 && _storeGold >= 0 && offer > _storeGold ? "The merchant can't afford this." :
-                !i.Identified && _identifyCost >= 0 ? $"The merchant can identify it for {ItemUi.Gp(_identifyCost)}." : null,
+                !i.Identified && _identifyCost >= 0 ? UiLanguage.F("The merchant can identify it for {0}.", ItemUi.Gp(_identifyCost)) : null,
             NoteColor = offer > _storeGold && _storeGold >= 0 ? Palette.Warning : Palette.Info,
             Hint = "Double-click or drag to the merchant to sell  ·  right-click for its ring",
         };
@@ -435,7 +436,7 @@ public partial class StorePanel : UiTheme.Window
         _mine.Second.Visible = sel is { Identified: false } && _identifyCost >= 0;
         if (_mine.Second.Visible)
         {
-            _mine.Second.Text = $"Identify ({ItemUi.Gp(_identifyCost)})";
+            _mine.Second.Text = UiLanguage.F("Identify ({0})", ItemUi.Gp(_identifyCost));
             _mine.Second.Disabled = Inventory.Gold < _identifyCost;
         }
         if (sel == null)
@@ -503,7 +504,7 @@ public partial class StorePanel : UiTheme.Window
             else Session.Request("store-buy", new { item = item.Id });
         }
         if (item.Price >= ConfirmAbove || item.Price > Inventory.Gold / 2 && item.Price >= 100)
-            ConfirmOverlay.Show(this, "Confirm purchase", $"Buy {item.Name} for {ItemUi.Gp(item.Price)}? You will have {ItemUi.Gp(Inventory.Gold - item.Price)} left.", "Buy", Buy);
+            ConfirmOverlay.Show(this, UiLanguage.T("Confirm purchase"), UiLanguage.F("Buy {0} for {1}? You will have {2} left.", item.Name, ItemUi.Gp(item.Price), ItemUi.Gp(Inventory.Gold - item.Price)), UiLanguage.T("Buy"), Buy);
         else Buy();
     }
 
@@ -514,7 +515,7 @@ public partial class StorePanel : UiTheme.Window
         if (offer < 0 || _storeGold >= 0 && offer > _storeGold) return;
         void Sell() { Session.Request("store-sell", new { item = item.Id }); if (_selSell == item.Id) _selSell = 0; }
         if (offer >= ConfirmAbove || ItemUi.IsMagic(item) && offer >= 200)
-            ConfirmOverlay.Show(this, "Confirm sale", $"Sell {item.Name} for {ItemUi.Gp(offer)}?", "Sell", Sell);
+            ConfirmOverlay.Show(this, UiLanguage.T("Confirm sale"), UiLanguage.F("Sell {0} for {1}?", item.Name, ItemUi.Gp(offer)), UiLanguage.T("Sell"), Sell);
         else Sell();
     }
 

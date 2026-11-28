@@ -323,6 +323,7 @@ public sealed class NwnPresentation(INwnBridgeData data, NwnWorldMirror world, A
         }
         // Walking, attacks and hit reactions are the mirror's and combat's; anything else unknown stays still.
         if (NwnAnimations.For(code) is not { } clip) return;
+        // 119/120 = 骑马/下马。坐骑系统接上之前先记录触发点，避免"悬空骑乘"。
         c.Holding = clip.Looping;
         Play(id, clip.Name, speed, clip.Looping ? UntilReplaced : 0, clip.Gesture);
     }

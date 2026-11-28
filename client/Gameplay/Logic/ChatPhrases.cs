@@ -12,6 +12,24 @@ public static class ChatPhrases
     static readonly Regex Part = new(@"(-?\d+) ([A-Za-z]+)");
     static readonly Regex Kill = new(@"^(.+?) killed (.+)$");
     static readonly Regex SavedGame = new(@"^(Loaded|Game saved|Saving failed|Loading failed): (.+)$");
+    // 豁免/技能检定播报：服务端拼的是 "名字 : 强韧豁免 : *成功* : (12 + 5 = 17 vs. DC: 15)"
+    static readonly Regex CheckLine = new(@"^(.+?) : (.+?) : \*(immune|success|failure)\*( : \((.+?) \+ (.+?) = (.+?) vs\. DC: (\d+)\))?$");
+    // 命中/未命中播报：服务端拼的是 "甲 attacks 乙 : *miss* : (7 + 14 = 21)"
+    static readonly Regex AttackLine = new(@"^(.+?) attacks (.+?) : (\*[^*]+\*) : (\(.+\))$");
+    // 夺命一击："Coup De Grace : 甲 attacks 乙 : *automatic hit* : (20 + 0 = 20)"
+    static readonly Regex CoupLine = new(@"^(.+?) : (.+?) attacks (.+?) : (\*[^*]+\*) : (\(.+\))$");
+    // 先攻："甲 : Initiative Roll : 13 : (3 + 10 = 13)"
+    static readonly Regex Initiative = new(@"^(.+?) : Initiative Roll : (-?\d+) : \((.+)\)$");
+    // 伤害减免/抗性/免疫："乙 : Damage Resistance absorbs 2 damage"
+    static readonly Regex Absorb = new(@"^(.+?) : (Damage Reduction|Damage Resistance|Damage Immunity) absorbs (.+)$");
+    // PRC 的整句星号提示："*Sneak Attack*"、"*Coup De Grace!*"
+    static readonly Regex StarWord = new(@"^\*(.+?)\*$");
+    /// <summary>检定标签里的词（"Fortitude Save vs. Death" 这种），逐词翻。</summary>
+    static readonly string[] CheckLabelWords =
+    {
+        "Fortitude", "Reflex", "Will", "Save", "vs.", "Death", "Poison", "Spells", "Mind", "Traps",
+        "Disease", "Fear", "Paralysis", "Sonic", "Acid", "Fire", "Cold", "Electrical", "Magic",
+    };
 
     /// <param name="t">The table's translation of a text, or the text itself.</param>
     public static string Line(string text, Func<string, string> t)
@@ -29,6 +47,86 @@ public static class ChatPhrases
         // "X killed Y" only where the table has it: an unchanged template gives the line back as it was.
         if (Kill.Match(line) is { Success: true } k && t("{0} killed {1}") is var template && template != "{0} killed {1}")
             return string.Format(template, k.Groups[1].Value, k.Groups[2].Value);
+        // 命中/未命中
+        if (AttackLine.Match(line) is { Success: true } atk)
+        {
+            string who = atk.Groups[1].Value;
+            // 服务端可能带前缀（"Sneak Attack : 甲"），前缀逐段翻
+            int sep = who.LastIndexOf(" : ", StringComparison.Ordinal);
+            if (sep > 0)
+                return string.Format(t("{0} : {1} attacks {2} : {3} : {4}"),
+                    Prefixes(t, who[..sep]), who[(sep + 3)..], atk.Groups[2].Value, Stars(t, atk.Groups[3].Value), atk.Groups[4].Value);
+            return string.Format(t("{0} attacks {1} : {2} : {3}"), who, atk.Groups[2].Value, Stars(t, atk.Groups[3].Value), atk.Groups[4].Value);
+        }
+        if (CoupLine.Match(line) is { Success: true } coup)
+            return string.Format(t("{0} : {1} attacks {2} : {3} : {4}"), coup.Groups[1].Value, coup.Groups[2].Value, coup.Groups[3].Value, Stars(t, coup.Groups[4].Value), coup.Groups[5].Value);
+        // 先攻
+        if (Initiative.Match(line) is { Success: true } ini)
+            return string.Format(t("{0} : Initiative Roll : {1} : ({2})"), ini.Groups[1].Value, ini.Groups[2].Value, ini.Groups[3].Value);
+        // 伤害减免 / 抗性 / 免疫
+        if (Absorb.Match(line) is { Success: true } ab)
+        {
+            // "2 damage" → "2 点伤害"；"5 point(s) of Fire" → "5 点火"
+            string amount = ab.Groups[3].Value.Trim()
+                .Replace(" point(s) of ", " 点")
+                .Replace(" damage", " 点伤害");
+            return string.Format(t("{0} : {1} absorbs {2}"), ab.Groups[1].Value, t(ab.Groups[2].Value), amount);
+        }
+        // PRC 的整句星号提示（*Sneak Attack*）：把星号里的句子翻掉，星号保留
+        if (StarWord.Match(line) is { Success: true } sw)
+        {
+            string inner = sw.Groups[1].Value.Trim();
+            string translated = t(inner);
+            if (translated != inner) return "*" + translated + "*";
+        }
+        // 豁免 / 技能检定
+        if (CheckLine.Match(line) is { Success: true } chk)
+        {
+            string who = chk.Groups[1].Value;
+            string label = CheckLabel(t, chk.Groups[2].Value.Trim());
+            if (chk.Groups[4].Length == 0)
+                return string.Format(t("{0} : {1} : *immune*"), who, label);
+            string ok = chk.Groups[3].Value == "success" ? "success" : "failure";
+            return string.Format(
+                t("{0} : {1} : *" + ok + "* : ({2} + {3} = {4} vs. DC: {5})"),
+                who, label, chk.Groups[5].Value, chk.Groups[6].Value, chk.Groups[7].Value, chk.Groups[8].Value);
+        }
         return text;
+    }
+
+    /// <summary>检定标签逐词翻译（"Fortitude Save vs. Death" → "强韧 豁免 vs 死亡"）。</summary>
+    static string CheckLabel(Func<string, string> t, string label)
+    {
+        if (t(label) is var whole && whole != label) return whole;
+        var words = label.Split(' ');
+        for (int i = 0; i < words.Length; i++)
+        {
+            if (Array.IndexOf(CheckLabelWords, words[i]) < 0) continue;
+            words[i] = t(words[i]);
+        }
+        return string.Join(' ', words).Replace(" ", "");   // 中文之间不用空格
+    }
+
+    /// <summary>攻击行的前缀（"Sneak Attack : Critical Hit"）逐段翻。</summary>
+    static string Prefixes(Func<string, string> t, string prefix)
+    {
+        var parts = prefix.Split(" : ");
+        for (int i = 0; i < parts.Length; i++) parts[i] = t(parts[i].Trim());
+        return string.Join("：", parts);
+    }
+
+    /// <summary>把 *miss* / *critical hit* / *target concealed: 20%* 这种星号词翻掉，星号保留。</summary>
+    static string Stars(Func<string, string> t, string star)
+    {
+        if (star.Length < 3 || !star.StartsWith('*') || !star.EndsWith('*')) return star;
+        string inner = star[1..^1].Trim();
+        // "target concealed: 20%" 这类带冒号的，词表里翻前半段
+        int colon = inner.IndexOf(':');
+        if (colon > 0)
+        {
+            string head = t(inner[..colon].Trim()), tail2 = inner[colon..];
+            return "*" + head + tail2 + "*";
+        }
+        return "*" + t(inner) + "*";
     }
 }

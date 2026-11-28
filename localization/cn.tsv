@@ -1347,3 +1347,86 @@ Loading failed: {0}	读取失败：{0}
 There is no quick save yet.	还没有快速存档。
 You cannot save during a conversation.	对话中无法存档。
 {0}  ·  saved {1}	{0}  ·  存档于 {1}
+Loaded: Quick Save	已读取：快速存档
+Loaded: Auto Save	已读取：自动存档
+Game Saved	游戏已保存
+Game saved: Quick Save	游戏已保存：快速存档
+Game saved: Auto Save	游戏已保存：自动存档
+Bludgeoning	钝击
+Piercing	穿刺
+Slashing	挥砍
+Poison	毒素
+Magic	魔法
+That item has no uses left.	这件物品已经用完了。
+parried	被格挡
+deflected	被偏转
+concealed	被隐蔽
+epic dodge	闪避
+vs.	对抗
+Death	死亡
+Mind	心智
+Traps	陷阱
+Disease	疾病
+Fear	恐惧
+Paralysis	麻痹
+{0} : {1} : *immune*	{0}：{1} 免疫
+{0} : {1} : *success* : ({2} + {3} = {4} vs. DC: {5})	{0}：{1} 成功（{2}+{3}={4}，DC {5}）
+{0} : {1} : *failure* : ({2} + {3} = {4} vs. DC: {5})	{0}：{1} 失败（{2}+{3}={4}，DC {5}）
+This module has no model for it.	这个模组没有对应的模型。
+Saving Throw	豁免检定
+Someone	某人
+Armour Class	防御等级
+Critical 	重击 
+Quicksave	快速存档
+Choose a character	选择角色
+Last joined 	上次加入 
+Gold	金币
+Single player. Easy: enemies' weapons hit you for less, yours hit harder, no critical hits on you. Normal: no critical hits on you. Hardcore: full rules; your area spells can hurt your companions. Very Difficult: enemies' weapons hit harder.	单人游戏。简单：敌人的武器伤害更低、你的伤害更高，你不会被暴击。普通：你不会被暴击。核心规则：全部规则生效，你的范围法术会伤到同伴。极难：敌人的武器伤害更高。
+Sell {0} for {1}?	以 {1} 出售{0}？
+Buy {0} for {1}? You will have {2} left.	以 {1} 购买{0}？之后还剩 {2}。
+The merchant sells at {0}% of an item's value and buys at {1}%	商人按物品价值的 {0}% 出售、按 {1}% 收购
+  ·  identifies for {0}	  ·  鉴定费 {0}
+  ·  double-click or drag to trade	  ·  双击或拖动来交易
+{0} wares	{0} 件商品
+{0} items	{0} 件物品
+The merchant can identify it for {0}.	商人可以花 {0} 鉴定它。
+Identify ({0})	鉴定（{0}）
+Drop {0} on the ground?	把{0}丢在地上？
+How many {0} go into the new stack?	新的那一堆放几个{0}？
+The module this game was saved in ({0}) is not in your modules folder or the campaign.	这个存档所在的模组（{0}）不在你的模组文件夹或战役里。
+{0} attacks {1} : {2} : {3}	{0} 攻击 {1}：{2} {3}
+{0} : {1} attacks {2} : {3} : {4}	{0}：{1} 攻击 {2}：{3} {4}
+miss	未命中
+hit	命中
+critical hit	重击
+automatic hit	自动命中
+target concealed	目标隐蔽
+Attack evaded	攻击被闪避
+Epic Dodge	传奇闪避
+Coup De Grace	夺命一击
+Sneak Attack	偷袭
+Death Attack	死亡攻击
+Critical Hit	重击
+Devastating Critical	毁灭性重击
+Defensive Roll	防御翻滚
+Deflect Arrows	拨挡箭矢
+Disarmed	已被卸除武器
+Cannot be disarmed	无法被卸除武器
+Immune to Knockdown	免疫击倒
+Knocked Down	被击倒
+Target too large	目标太大
+Discipline: resisted	专注：已抵抗
+Fortitude: resisted	强韧：已抵抗
+Immune to Stunning Fist	免疫震慑拳
+Quivering Palm: no effect	震颤掌：无效
+Stunned	被震慑
+Dazed	被眩晕
+Arm Wounded	手臂受伤
+Leg Wounded	腿部受伤
+{0} : Initiative Roll : {1} : ({2})	{0}：先攻检定 {1}（{2}）
+Initiative Roll	先攻检定
+{0} : {1} absorbs {2}	{0}：{1} 吸收了{2}
+Damage Reduction	伤害减免
+Damage Resistance	伤害抗力
+Damage Immunity	伤害免疫
+point(s) of	点的
