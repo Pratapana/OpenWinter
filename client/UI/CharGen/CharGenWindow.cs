@@ -535,6 +535,7 @@ public partial class CharGenWindow : UiTheme.Window
     {
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         _f.Content.AddChild(scroll);
+        WizardFrame.KeepScroll(scroll, _scrolls, $"portraits:{_n.Race}/{_n.Gender}");
         var grid = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         grid.AddThemeConstantOverride("h_separation", 10);
         grid.AddThemeConstantOverride("v_separation", 10);
@@ -586,6 +587,9 @@ public partial class CharGenWindow : UiTheme.Window
     readonly ClassCards _classCards = new(), _raceCards = new();
 
     bool _prestigeTab;
+
+    /// <summary>Where the portrait and package lists were scrolled to, for the redraw after a pick.</summary>
+    readonly Dictionary<string, int> _scrolls = new();
 
     void RenderClass()
     {
@@ -881,6 +885,7 @@ public partial class CharGenWindow : UiTheme.Window
         var m = _model!;
         var (scroll, grid) = WizardFrame.CardGrid(1, 8);
         _f.Content.AddChild(scroll);
+        WizardFrame.KeepScroll(scroll, _scrolls, $"package:{_n.Level.Class}");
         var ids = m.Packages.Values.Where(p => p.Int("class", -1) == _n.Level.Class).OrderBy(p => p.Id).ToList();
         foreach (var p in ids)
         {

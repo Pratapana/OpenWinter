@@ -32,18 +32,7 @@ public sealed class LevelSteps
     /// <summary>专长搜索框的内容：重绘后要保留，否则选一个专长搜索词就没了。</summary>
     public string FeatFilter = "";
 
-    /// <summary>
-    /// 记住这个滚动条的位置，并在下一次重绘后把它恢复。
-    /// 直接赋值会被 clamp 回 0（那时内容还没排版），所以走 <c>CallDeferred</c>，和选项页同一套做法。
-    /// </summary>
-    void KeepScroll(ScrollContainer scroll, string key)
-    {
-        if (ScrollMemory.TryGetValue(key, out int remembered) && remembered > 0)
-            Callable.From(() => { if (GodotObject.IsInstanceValid(scroll)) scroll.ScrollVertical = remembered; }).CallDeferred();
-        scroll.GetVScrollBar().ValueChanged += value => ScrollMemory[key] = (int)value;
-    }
-
-    /// <summary>同 <see cref="KeepScroll"/>，给 <see cref="ItemList"/> 用（专长那两栏）。</summary>
+    /// <summary>同 <see cref="WizardFrame.KeepScroll"/>，给 <see cref="ItemList"/> 用（专长那两栏）。</summary>
     void KeepListScroll(ItemList list, string key)
     {
         if (ScrollMemory.TryGetValue(key, out int remembered) && remembered > 0)
@@ -108,6 +97,7 @@ public sealed class LevelSteps
             plan.SkillCarried > 0 ? UiLanguage.F("Includes {0} saved from earlier levels.", plan.SkillCarried) : "Unspent points are saved for your next level.", plan.SkillLeft == 0));
         var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         box.AddChild(scroll);
+        WizardFrame.KeepScroll(scroll, ScrollMemory, "skills");
         var list = Ui.VBox(2);
         list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         scroll.AddChild(Ui.Pad(list, 0, 0, 12, 0));
@@ -311,7 +301,7 @@ public sealed class LevelSteps
         }
         var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         box.AddChild(scroll);
-        KeepScroll(scroll, "spells");
+        WizardFrame.KeepScroll(scroll, ScrollMemory, "spells");
         var content = Ui.VBox(10);
         content.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         scroll.AddChild(Ui.Pad(content, 2, 2, 12, 2));
@@ -404,6 +394,7 @@ public sealed class LevelSteps
         left.AddChild(nameRow);
         var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(0, 150) };
         left.AddChild(scroll);
+        WizardFrame.KeepScroll(scroll, ScrollMemory, "associate:" + title);
         var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         grid.AddThemeConstantOverride("h_separation", 8);
         grid.AddThemeConstantOverride("v_separation", 8);

@@ -200,6 +200,26 @@ public sealed class WizardFrame
         StepHint.Visible = hint.Length > 0;
     }
 
+    /// <summary>
+    /// A click redraws the whole step: puts the new list back where the old one (same <paramref name="key"/>) was
+    /// scrolled to. The new list has no height until it is laid out (portraits and wrapped rows take more than a
+    /// frame), so this waits for the bar's range to reach the old place.
+    /// </summary>
+    public static void KeepScroll(ScrollContainer scroll, Dictionary<string, int> memory, string key)
+    {
+        int pending = memory.GetValueOrDefault(key);
+        var bar = scroll.GetVScrollBar();
+        bar.ValueChanged += v => memory[key] = (int)v;
+        if (pending <= 0) return;
+        bar.Changed += () =>
+        {
+            if (pending <= 0 || bar.MaxValue - bar.Page < pending) return;
+            int to = pending;
+            pending = 0;
+            bar.Value = to;
+        };
+    }
+
     /// <summary>A grid of cards that fills the content width (scrolls when long).</summary>
     public static (ScrollContainer Scroll, GridContainer Grid) CardGrid(int columns, int gap = 10)
     {
