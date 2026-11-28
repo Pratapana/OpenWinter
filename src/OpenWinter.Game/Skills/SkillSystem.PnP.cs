@@ -40,7 +40,7 @@ public sealed partial class SkillSystem
     /// <summary>The added skills a player uses on purpose, as radial menu entries: (row, on itself, label).</summary>
     public IEnumerable<(int Skill, bool Self, string Label)> AddedActiveSkills()
     {
-        foreach (var (label, self) in new[] { (SkillSurvival, true), (SkillEscapeArtist, true), (SkillGatherInformation, false), (SkillUseRope, false), (SkillDisguise, false) })
+        foreach (var (label, self) in new[] { (SkillSurvival, true), (SkillEscapeArtist, true), (SkillGatherInformation, false), (SkillUseRope, false), (SkillDisguise, false), (SkillDecipher, false), (SkillForgery, false) })
             if (Added(label) is var row and >= 0) yield return (row, self, label);
     }
 
@@ -55,6 +55,8 @@ public sealed partial class SkillSystem
             SkillEscapeArtist => EscapeBonds(c, skill),
             SkillUseRope => target is Creature bound && BindWithRope(c, bound, skill),
             SkillDisguise => target is Creature model && DisguiseAs(c, model, skill),
+            SkillDecipher => target is Item script && Decipher(c, script, skill),
+            SkillForgery => target is Item doc && Forge(c, doc, skill),
             _ => target is Creature who && GatherInformation(c, who, skill),
         };
     }
