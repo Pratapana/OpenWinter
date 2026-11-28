@@ -163,7 +163,7 @@ public sealed partial class SkillSystem
         var spells = _world.Resources.TwoDA("spells");
         bool web = held.Any(e => e.SpellId >= 0 && e.SpellId < spells.RowCount && spells.Get(e.SpellId, "Label").Equals("Web", StringComparison.OrdinalIgnoreCase));
         // Rope: the DC is 10 + the binder's Use Rope check.
-        int dc = held.Where(e => e.Tag == RopeTag).Select(e => e.Ints.Length > 0 ? e.Ints[0] : 0).DefaultIfEmpty(0).Max();
+        int dc = held.Where(e => e.Tag is RopeTag or NetWeapon.Tag).Select(e => e.Ints.Length > 0 ? e.Ints[0] : 0).DefaultIfEmpty(0).Max();
         if (dc <= 0) dc = web ? 25 : 20;
         if (!Check(c, skill, dc).Success) return false;
         _world.System<EffectSystem>().RemoveWhere(c, e => e.Type == NwRules.EffectEntangle);
