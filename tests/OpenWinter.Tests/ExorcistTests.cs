@@ -1,6 +1,7 @@
 using System.Text;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
+using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
 using Xunit;
@@ -50,5 +51,22 @@ public class ExorcistTests
         Assert.Equal(0, OpenWinter.Game.Combat.ForkClassRules.ConsecratedPenalty(w, living));
         undead.Position = pc.Position + new System.Numerics.Vector3(8, 0, 0);       // outside
         Assert.Equal(0, OpenWinter.Game.Combat.ForkClassRules.ConsecratedPenalty(w, undead));
+    }
+
+    [DataFact]
+    public void ABonusDomainSpellFeatNeedsASlotOfItsSpellLevel()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Domain");
+        var w = f.Server.World; var pc = session.Creature!;
+        var source = new MemorySource("fork domfeat");
+        source.Set(ResKey.Of("fork_domfeat", ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\r\n\r\n   Feat Level\r\n0  27144 4\r\n"));
+        w.Resources.AddFirst(source);
+        pc.Abilities[NwRules.AbilityInt] = 20;
+        pc.Classes.Clear(); pc.Classes.Add(new CreatureClass { Class = NwRules.ClassWizard, Level = 3 });
+        Assert.False(OpenWinter.Game.Combat.ForkClassRules.DomainFeatAllowed(w, pc, 27144));   // wizard 3 reaches 2nd-level spells
+        pc.Classes[0].Level = 9;                                                              // wizard 9 reaches 5th
+        Assert.True(OpenWinter.Game.Combat.ForkClassRules.DomainFeatAllowed(w, pc, 27144));
+        Assert.True(OpenWinter.Game.Combat.ForkClassRules.DomainFeatAllowed(w, pc, 1));       // other feats are untouched
     }
 }

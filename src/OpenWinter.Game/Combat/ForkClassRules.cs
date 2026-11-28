@@ -176,6 +176,21 @@ public static class ForkClassRules
     /// <summary>Uncanny Feint: the target is denied its Dexterity bonus against this attacker's next attack.</summary>
     public static bool Feinted(Creature attacker, Creature target) => target.Locals.Objects.GetValueOrDefault(FeintByLocal) == attacker.Id;
 
+    // ------------------------------------------------------------------ Extra domains
+    /// <summary>
+    /// fork_domfeat.2da (Feat, Level): the feats that stand for a bonus domain's spell of one spell level (one use a day, cast as an
+    /// innate ability). Such a feat is usable only by a creature that can cast spells of that level, as the domain slot of the
+    /// tabletop rules is a slot of that level.
+    /// </summary>
+    public static bool DomainFeatAllowed(World w, Creature c, int feat)
+    {
+        var table = w.Resources.TwoDA("fork_domfeat");
+        for (int i = 0; i < table.RowCount; i++)
+            if (table.GetInt(i, "Feat", -1) == feat)
+                return Progression.ProgressionRules.HighestSpellLevel(w, c, arcaneOnly: false) >= table.GetInt(i, "Level", 1);
+        return true;
+    }
+
     // ------------------------------------------------------------------ Sacred Exorcist
     public const int FeatConsecratedPresence = 27050;
 
