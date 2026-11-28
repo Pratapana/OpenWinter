@@ -11,6 +11,8 @@ public static class ChatPhrases
     static readonly Regex Damage = new(@"^(.+?) damages (.+): (-?\d+) \(((?:-?\d+ [A-Za-z]+ ?)+)\)$");
     static readonly Regex Part = new(@"(-?\d+) ([A-Za-z]+)");
     static readonly Regex Kill = new(@"^(.+?) killed (.+)$");
+    static readonly Regex Scribed = new(@"^(.+) has been scribed into the (.+) spellbook\.$");
+    static readonly Regex LoreFailed = new(@"^Lore check failed \(DC (\d+)\); you cannot learn this spell yet\.$");
     static readonly Regex SavedGame = new(@"^(Loaded|Game saved|Saving failed|Loading failed): (.+)$");
     // 豁免/技能检定播报：服务端拼的是 "名字 : 强韧豁免 : *成功* : (12 + 5 = 17 vs. DC: 15)"
     static readonly Regex CheckLine = new(@"^(.+?) : (.+?) : \*(immune|success|failure)\*( : \((.+?) \+ (.+?) = (.+?) vs\. DC: (\d+)\))?$");
@@ -42,6 +44,10 @@ public static class ChatPhrases
             var parts = Part.Replace(d.Groups[4].Value.Trim(), p => p.Groups[1].Value + " " + t(p.Groups[2].Value));
             return string.Format(t("{0} damages {1}: {2} ({3})"), d.Groups[1].Value, d.Groups[2].Value, d.Groups[3].Value, parts);
         }
+        if (Scribed.Match(line) is { Success: true } sc)
+            return string.Format(t("{0} has been scribed into the {1} spellbook."), sc.Groups[1].Value, sc.Groups[2].Value);
+        if (LoreFailed.Match(line) is { Success: true } lf)
+            return string.Format(t("Lore check failed (DC {0}); you cannot learn this spell yet."), lf.Groups[1].Value);
         if (SavedGame.Match(line) is { Success: true } s)
             return string.Format(t(s.Groups[1].Value + ": {0}"), t(s.Groups[2].Value));
         // "X killed Y" only where the table has it: an unchanged template gives the line back as it was.

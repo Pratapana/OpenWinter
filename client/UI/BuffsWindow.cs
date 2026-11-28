@@ -42,10 +42,10 @@ public partial class BuffsWindow : Control
         _panel.AddChild(col);
 
         var head = Ui.HBox(Palette.Space2);
-        var title = Ui.Text("状态效果", Ui.TextStyle.Title, Palette.AccentBright, 24);
+        var title = Ui.Text(UiLanguage.T("Status effects"), Ui.TextStyle.Title, Palette.AccentBright, 24);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(title);
-        head.AddChild(Ui.Button("关闭 (Esc)", () => Visible = false, "GhostButton"));
+        head.AddChild(Ui.Button(UiLanguage.T("Close (Esc)"), () => Visible = false, "GhostButton"));
         col.AddChild(head);
 
         col.AddChild(new Divider { Color = Palette.Accent with { A = 0.5f }, Fade = Divider.FadeMode.None, CustomMinimumSize = new Vector2(0, 1) });
@@ -56,7 +56,7 @@ public partial class BuffsWindow : Control
         scroll.AddChild(_list);
         col.AddChild(scroll);
 
-        _empty = Ui.Text("当前没有状态效果。", Ui.TextStyle.Caption, Palette.TextMuted);
+        _empty = Ui.Text(UiLanguage.T("No status effects right now."), Ui.TextStyle.Caption, Palette.TextMuted);
         col.AddChild(_empty);
     }
 
@@ -107,7 +107,7 @@ public partial class BuffsWindow : Control
                 .ToList();
             if (group.Count == 0) continue;
 
-            _list.AddChild(Ui.Text(self ? "自身施放" : "其他来源", Ui.TextStyle.Caption, Palette.Accent));
+            _list.AddChild(Ui.Text(self ? UiLanguage.T("Cast on yourself") : UiLanguage.T("Other sources"), Ui.TextStyle.Caption, Palette.Accent));
             foreach (var item in group)
             {
                 var row = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -128,9 +128,9 @@ public partial class BuffsWindow : Control
                 label.ClipText = true;
                 h.AddChild(label);
 
-                string time = item.Remaining < 0 ? "永久"
-                    : item.Remaining >= 60 ? $"{(int)(item.Remaining / 60)} 分 {item.Remaining % 60:00} 秒"
-                    : $"{item.Remaining:0} 秒";
+                string time = item.Remaining < 0 ? UiLanguage.T("Permanent")
+                    : item.Remaining >= 60 ? UiLanguage.F("{0} min {1:00} s", (int)(item.Remaining / 60), item.Remaining % 60)
+                    : UiLanguage.F("{0:0} s", item.Remaining);
                 h.AddChild(Ui.Text(time, Ui.TextStyle.Caption,
                     item.Remaining >= 0 && item.Remaining <= 6 ? Palette.Warning : Palette.TextSecondary));
 

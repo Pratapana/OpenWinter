@@ -37,7 +37,7 @@ public partial class PlayerFx : CanvasLayer
     public void UseClassicRest(bool enabled)
     {
         _classicRest = enabled;
-        if (RestActive && !_paused && _banner != null) _banner.Text = enabled ? "" : "休息中\u2026";
+        if (RestActive && !_paused && _banner != null) _banner.Text = enabled ? "" : UiLanguage.T("Resting\u2026");
     }
 
     ColorRect _fade = null!;
@@ -197,9 +197,9 @@ public partial class PlayerFx : CanvasLayer
                 _paused = d.GetProperty("state").GetInt32() != 0;
                 _playerPaused = (d.GetProperty("state").GetInt32() & 2) != 0;
                 // The player pause: the original says so in red in the chat window, and shows no banner (pausegame).
-                if (_playerPaused != was) Chat.Feedback(_playerPaused ? "已暂停" : "继续", "#ff0101");
+                if (_playerPaused != was) Chat.Feedback(UiLanguage.T(_playerPaused ? "PAUSED" : "UNPAUSED"), "#ff0101");
                 bool classic = Settings.Current.Interface.Classic;
-                _banner.Text = _paused && !classic ? "暂停" : RestActive && !_classicRest ? "休息中\u2026" : "";
+                _banner.Text = _paused && !classic ? UiLanguage.T("Paused") : RestActive && !_classicRest ? UiLanguage.T("Resting\u2026") : "";
                 break;
             }
             case "boot":

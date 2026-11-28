@@ -1430,3 +1430,55 @@ Damage Reduction	伤害减免
 Damage Resistance	伤害抗力
 Damage Immunity	伤害免疫
 point(s) of	点的
+Status effects	状态效果
+No status effects right now.	当前没有状态效果。
+Cast on yourself	自身施放
+Other sources	其他来源
+Permanent	永久
+{0} min {1:00} s	{0} 分 {1:00} 秒
+{0:0} s	{0:0} 秒
+← Back	← 返回
+Quick cast	快捷施法
+Spell names, tooltips, background opacity and window size	法术名、悬浮提示、底图透明度与窗口大小
+Open settings…	打开设置…
+Show spell names under icons	在图标下方显示法术名
+Off shows icons only, so more levels fit on screen; hovering still shows the name and description.	关闭后只显示图标，一屏能看到更多环；悬停仍可看到名字与说明。
+Tooltips	悬浮提示
+What appears when the mouse rests on a spell icon.	鼠标停在法术图标上时显示什么。
+Full spell card	完整法术卡
+Name only	只显示名称
+Background opacity	底图透明度
+How dark the quick cast window is; at 0 it is fully transparent and only spell icons remain.	快捷施法窗口背景的深浅；调到 0 则完全透明，只剩法术图标。
+Scales everything evenly (icons and text); the handle at the bottom right adjusts the layout size further.	整体等比放大（图标与文字一起缩放）；窗口右下角手柄可再微调布局尺寸。
+Slightly wounded	轻伤
+Healthy	完好
+Indestructible	不可破坏
+Learn spell	学习法术
+Resting…	休息中…
+This character can't cast spells.	这个角色不会施法。
+No maneuvers prepared yet: pick some on the Prepare page of the spellbook (B); they appear here once written back.	还没有准备招式——在法术书（B）的「准备」页选几个，写回后就会出现在这里。
+No spells available to cast today.	今天没有可施放的法术。
+Spell level {0}	{0} 环
+Stance	架势
+Feature	功能
+Recovering…	恢复中…
+Recover maneuvers	恢复招式
+Recovering the whole round: no maneuvers can be used for these few seconds; when it ends the expended ones return.	正在整轮恢复：这几秒内不能出招，结束后已消耗的招式就回来了
+Full-round recovery: costs a round of actions and restores all expended maneuvers (in combat you can click an expended maneuver to recover it alone).	整轮恢复：消耗一轮动作，把已消耗的招式恢复回来（战斗中可点已消耗的招式单独恢复）
+Self	自身
+Close range (8 m)	近距（8 米）
+Medium range (20 m)	中距（20 米）
+Long range (40 m)	远距（40 米）
+, 	、
+Area	区域
+Placeable	可放置物
+Trigger	触发区
+Spell {0}	法术 {0}
+You must improve your Lore skill before you can try again.	你必须在知识（Lore）技能上有所长进，才能再试一次。
+Lore check failed (DC {0}); you cannot learn this spell yet.	知识检定失败（DC {0}），这个法术暂时学不会。
+{0} has been scribed into the {1} spellbook.	{0} 已抄录进{1}的法术书。
+You cannot learn anything from this item.	你无法从这件物品上学到任何东西。
+This spell is not on your class spell list.	这个法术不在你的职业法术表里。
+You have not reached the level needed to learn this spell.	你还没有达到学习这个法术所需的等级。
+Your intelligence is too low to learn this spell.	你的智力不足以学会这个法术。
+This spell is already in your spellbook.	你的法术书里已经有这个法术了。

@@ -148,7 +148,7 @@ public partial class OptionsView : VBoxContainer
         // 二级页：返回按钮 + 子页内容（进子页时不重建整个页面）
         if (_sub != null)
         {
-            var back = Ui.Ghost("← 返回", () => { _sub = null; Rebuild(); });
+            var back = Ui.Ghost(UiLanguage.T("← Back"), () => { _sub = null; Rebuild(); });
             back.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
             _content.AddChild(back);
             _sub();
@@ -470,10 +470,8 @@ public partial class OptionsView : VBoxContainer
         Slider("Chat text size", null, i.ChatFontSize, 11, 24, 1, v => $"{v:0} px", v => i.ChatFontSize = (int)v);
         Toggle("High-resolution font", "Use the original serif face for classic chat, conversations and creature labels. Takes effect in the next game.", i.HighResolutionFont, v => i.HighResolutionFont = v);
         Slider("Overhead text size", "What creatures say and floating text over them.", i.OverheadTextSize, 11, 30, 1, v => $"{v:0} px", v => i.OverheadTextSize = (int)v);
-        Choice("回合动作规则", "NWN 经典：一轮里可以随意打断攻击去施法，进度条只做提示。PnP：按 D&D 3.5 拦——一轮只有一次标准/迅捷/立即动作，开始全力攻击后本轮不能再做标准动作。",
-            new List<(int, string)> { (0, "NWN 经典（只提示）"), (1, "PnP（按规则拦）") }, i.TurnRules, v => i.TurnRules = v);
-        Row("快捷施法", "法术名、悬浮提示、底图透明度与窗口大小",
-            Ui.Ghost("打开设置…", () => SubPage("快捷施法", BuildQuickCast)));
+        Row("Quick cast", "Spell names, tooltips, background opacity and window size",
+            Ui.Ghost("Open settings…", () => SubPage("Quick cast", BuildQuickCast)));
     }
 
     /// <summary>current sub-page builder while inside one (null on the normal pages).</summary>
@@ -490,14 +488,14 @@ public partial class OptionsView : VBoxContainer
     void BuildQuickCast()
     {
         var i = _work.Interface;
-        Toggle("在图标下方显示法术名", "关闭后只显示图标，一屏能看到更多环；悬停仍可看到名字与说明。",
+        Toggle("Show spell names under icons", "Off shows icons only, so more levels fit on screen; hovering still shows the name and description.",
             i.QuickCastNames, v => i.QuickCastNames = v);
-        Choice("悬浮提示", "鼠标停在法术图标上时显示什么。",
-            new List<(int, string)> { (0, "完整法术卡"), (1, "只显示名称"), (2, "不显示") }, i.QuickCastTip, v => i.QuickCastTip = v);
-        Slider("底图透明度", "快捷施法窗口背景的深浅；调到 0 则完全透明，只剩法术图标。",
+        Choice("Tooltips", "What appears when the mouse rests on a spell icon.",
+            new List<(int, string)> { (0, "Full spell card"), (1, "Name only"), (2, "Off") }, i.QuickCastTip, v => i.QuickCastTip = v);
+        Slider("Background opacity", "How dark the quick cast window is; at 0 it is fully transparent and only spell icons remain.",
             i.QuickCastOpacity, 0f, 1f, 0.05f, v => $"{v * 100:0}%",
             v => { i.QuickCastOpacity = (float)v; UI.QuickCastPanel.Instance?.ApplyOpacity((float)v); });
-        Slider("窗口大小", "整体等比放大（图标与文字一起缩放）；窗口右下角手柄可再微调布局尺寸。",
+        Slider("Window size", "Scales everything evenly (icons and text); the handle at the bottom right adjusts the layout size further.",
             i.QuickCastScale, 0.6f, 1.6f, 0.05f, v => $"{v * 100:0}%",
             v => { i.QuickCastScale = (float)v; UI.QuickCastPanel.Instance?.ApplyScale((float)v); });
     }

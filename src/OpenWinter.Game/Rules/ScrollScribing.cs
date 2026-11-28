@@ -68,23 +68,23 @@ public static class ScrollScribing
         int ci = c.Classes.FindIndex(x => x.Class == classId);
         if (ci < 0 || !LearnsScrolls(w, classId)) return none;
         if (w.Inventory.Owner(item) != c || !ArchvSpellbook.IsScrollLike(item))
-            return new(false, "你无法从这件物品上学到任何东西。", -1, -1);
+            return new(false, "You cannot learn anything from this item.", -1, -1);
 
         int spell = ArchvSpellbook.ScrollSpell(w, item);
-        if (spell < 0) return new(false, "你无法从这件物品上学到任何东西。", -1, -1);
+        if (spell < 0) return new(false, "You cannot learn anything from this item.", -1, -1);
 
         int level = CreatureRules.SpellLevelForClass(w, classId, spell);
-        if (level < 0 || level > 9) return new(false, "这个法术不在你的职业法术表里。", spell, -1);
+        if (level < 0 || level > 9) return new(false, "This spell is not on your class spell list.", spell, -1);
 
         if (level > ProgressionRules.MaxSpellLevel(w, classId, c.Classes[ci].Level))
-            return new(false, "你还没有达到学习这个法术所需的等级。", spell, level);
+            return new(false, "You have not reached the level needed to learn this spell.", spell, level);
 
         int intScore = CreatureRules.AbilityScore(w, c, NwRules.AbilityInt);
         if (level > intScore - 10)
-            return new(false, "你的智力不足以学会这个法术。", spell, level);
+            return new(false, "Your intelligence is too low to learn this spell.", spell, level);
 
         if (c.Classes[ci].KnownSpells[level].Contains(spell))
-            return new(false, "你的法术书里已经有这个法术了。", spell, level);
+            return new(false, "This spell is already in your spellbook.", spell, level);
 
         return new(true, null, spell, level);
     }
@@ -103,7 +103,7 @@ public static class ScrollScribing
         if (!c.Classes[ci].KnownSpells[check.Level].Contains(check.Spell))
             c.Classes[ci].KnownSpells[check.Level].Add(check.Spell);
 
-        return (true, $"{SpellName(w, check.Spell)} 已抄录进{ArchvSpellbook.ClassName(w, classId)}的法术书。");
+        return (true, $"{SpellName(w, check.Spell)} has been scribed into the {ArchvSpellbook.ClassName(w, classId)} spellbook.");
     }
 
     static string SpellName(World w, int spell)

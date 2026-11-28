@@ -254,9 +254,9 @@ public partial class TargetFrame : PanelContainer
         Refresh();
     }
 
-    static readonly string[] HealthWords = ["死亡", "濒死", "重伤", "受伤", "轻伤", "完好"];
+    static readonly string[] HealthWords = ["Dead", "Near death", "Badly wounded", "Wounded", "Slightly wounded", "Healthy"];
     /// <summary>没有生命值/不可破坏的物体（等级 0 且满血）显示这个，而不是"完好"。</summary>
-    const string IndestructibleWord = "不可破坏";
+    const string IndestructibleWord = "Indestructible";
 
     void Refresh()
     {
@@ -274,7 +274,7 @@ public partial class TargetFrame : PanelContainer
         {
             _hp.Set(t.Health * 100, 100);
             int word = t.Dead ? 0 : t.Health >= 1 ? 5 : t.Health >= 0.75f ? 4 : t.Health >= 0.5f ? 3 : t.Health >= 0.25f ? 2 : 1;
-            _hp.TextOverride = word == 5 && t.Level <= 0 ? IndestructibleWord : HealthWords[word];
+            _hp.TextOverride = UiLanguage.T(word == 5 && t.Level <= 0 ? IndestructibleWord : HealthWords[word]);
         }
         bool hasPortrait = t.Portrait.Length > 0;
         _portrait.Visible = hasPortrait;

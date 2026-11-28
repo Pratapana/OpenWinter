@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using OpenWinter.Game.Inventory;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Progression;
@@ -51,7 +52,8 @@ public static class ArchvSpellbook
     /// <summary>一个可学条目。</summary>
     public readonly record struct Learnable(int Row, int Spell, int Level, int RequiredFeat);
 
-    static readonly Dictionary<World, Dictionary<int, Learnable>> Catalogs = [];
+    // Weak key: a world replaced by loading a save must stay collectable.
+    static readonly ConditionalWeakTable<World, Dictionary<int, Learnable>> Catalogs = [];
 
     /// <summary>可学目录：真实法术 id → 条目（超魔变体塌缩到最低环）。</summary>
     public static Dictionary<int, Learnable> Catalog(World w)
@@ -77,7 +79,7 @@ public static class ArchvSpellbook
                     map[spell] = entry;
             }
         }
-        Catalogs[w] = map;
+        Catalogs.AddOrUpdate(w, map);
         return map;
     }
 
@@ -182,7 +184,7 @@ public static class ArchvSpellbook
         int failedAt = c.Locals.Ints.GetValueOrDefault(FailVar(spell));
         int lore = CreatureRules.SkillRank(w, c, SkillIds.Lore);
         if (failedAt > 0 && lore <= failedAt)
-            return new(false, "你必须在知识（Lore）技能上有所长进，才能再试一次。", spell, entry.Level, false);
+            return new(false, "You must improve your Lore skill before you can try again.", spell, entry.Level, false);
 
         return new(true, null, spell, entry.Level, true);
     }
@@ -202,13 +204,13 @@ public static class ArchvSpellbook
         if (!CreatureRules.SkillCheck(w, c, SkillIds.Lore, dc))
         {
             c.Locals.Ints[FailVar(spell)] = lore;   // 记住失败时的 Lore 等级
-            return (false, $"知识检定失败（DC {dc}），这个法术暂时学不会。");
+            return (false, $"Lore check failed (DC {dc}); you cannot learn this spell yet.");
         }
 
         ConsumeOne(w, item);
         c.Locals.Ints.Remove(FailVar(spell));
         Learn(w, c, spell);
-        return (true, $"{SpellName(w, spell)} 已抄录进{ClassName(w, classId)}的法术书。");
+        return (true, $"{SpellName(w, spell)} has been scribed into the {ClassName(w, classId)} spellbook.");
     }
 
     /// <summary>

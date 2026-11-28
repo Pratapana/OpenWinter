@@ -220,7 +220,7 @@ public partial class RadialMenu
         if (classes.Count > 1)
         {
             uint id = item.Id;
-            return Category("学习法术", "book", () => classes.Select(c => new RadialEntry
+            return Category(UiLanguage.T("Learn spell"), "book", () => classes.Select(c => new RadialEntry
             {
                 Label = c.Name.Length > 0 ? c.Name : UiLanguage.F("Class {0}", c.Class),
                 Glyph = "book",
@@ -231,7 +231,7 @@ public partial class RadialMenu
         uint only = item.Id;
         return new RadialEntry
         {
-            Label = "学习法术", Glyph = "book",
+            Label = UiLanguage.T("Learn spell"), Glyph = "book",
             Act = () => Session.Request("scribe-scroll", new { item = only, @class = classId }),
         };
     }

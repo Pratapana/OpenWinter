@@ -112,17 +112,7 @@ public partial class HudMenu : PanelContainer
     Bar? _restBar;
 
     /// <summary>Tooltip names in Chinese (the entries keep their English ids).</summary>
-    static string Zh(string name) => name switch
-    {
-        "Character" => "人物",
-        "Inventory" => "物品",
-        "Spellbook" => "法术书",
-        "Journal" => "日志",
-        "Map" => "地图",
-        "Rest" => "休息",
-        "Game menu" => "游戏菜单",
-        _ => name,
-    };
+    static string Zh(string name) => UiLanguage.T(name);
 
     public override void _ExitTree() { if (Instance == this) Instance = null; }
 

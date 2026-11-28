@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using OpenWinter.Aurora.Formats;
 using OpenWinter.Game.Objects;
 
@@ -22,8 +23,9 @@ public readonly record struct PrcClassSpell(int Level, int Spell, int Feat, int 
 /// </summary>
 public static class PrcSpellLists
 {
-    static readonly Dictionary<(World, int), Dictionary<int, PrcClassSpell>> Rows = [];
-    static readonly Dictionary<(World, int), Dictionary<int, int>> BaseLevels = [];
+    // Weak keys: a world replaced by loading a save must stay collectable.
+    static readonly ConditionalWeakTable<World, Dictionary<int, Dictionary<int, PrcClassSpell>>> Rows = [];
+    static readonly ConditionalWeakTable<World, Dictionary<int, Dictionary<int, int>>> BaseLevels = [];
 
     /// <summary>
     /// The class's PRC spell table name (lower case), or "" when the class has none.
@@ -46,7 +48,8 @@ public static class PrcSpellLists
     /// <summary>The class's spell table by 2DA row (what PRC stores in its known arrays).</summary>
     public static Dictionary<int, PrcClassSpell> TableRows(World w, int cls)
     {
-        if (Rows.TryGetValue((w, cls), out var cached)) return cached;
+        var perWorld = Rows.GetValue(w, _ => []);
+        if (perWorld.TryGetValue(cls, out var cached)) return cached;
         var map = new Dictionary<int, PrcClassSpell>();
         var name = TableName(w, cls);
         if (name.Length > 0)
@@ -68,7 +71,7 @@ public static class PrcSpellLists
                 }
             }
         }
-        Rows[(w, cls)] = map;
+        perWorld[cls] = map;
         return map;
     }
 
@@ -85,11 +88,12 @@ public static class PrcSpellLists
     /// </summary>
     static Dictionary<int, int> BaseLevelMap(World w, int cls)
     {
-        if (BaseLevels.TryGetValue((w, cls), out var cached)) return cached;
+        var perWorld = BaseLevels.GetValue(w, _ => []);
+        if (perWorld.TryGetValue(cls, out var cached)) return cached;
         var map = new Dictionary<int, int>();
         foreach (var row in For(w, cls))
             map[row.Spell] = map.TryGetValue(row.Spell, out int known) ? Math.Min(known, row.Level) : row.Level;
-        BaseLevels[(w, cls)] = map;
+        perWorld[cls] = map;
         return map;
     }
 
@@ -164,7 +168,7 @@ public static class PrcSpellLists
         }
     }
 
-    static readonly Dictionary<Creature, Dictionary<string, int>> TemplateVars = [];
+    static readonly ConditionalWeakTable<Creature, Dictionary<string, int>> TemplateVars = [];
 
     /// <summary>
     /// A variable as an integer. PRC's arrays usually sit in the creature's live locals, but a character
@@ -186,14 +190,14 @@ public static class PrcSpellLists
         if (TemplateVars.TryGetValue(c, out var cached)) return cached;
         var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         CollectVars(c.Template, map);
-        TemplateVars[c] = map;
+        TemplateVars.AddOrUpdate(c, map);
         return map;
     }
 
     static readonly Dictionary<uint, (DateTime At, Dictionary<string, int> Vars)> SaveCache = [];
 
     /// <summary>Last save scan result, for the spellbook diagnostic.</summary>
-    public static string SaveDebug = "(未扫描)";
+    public static string SaveDebug = "(not scanned)";
 
     /// <summary>
     /// PRC 把「已学法术」写进角色的持久数组，而 OW 读档时不会把这些原版变量带进运行时对象：
@@ -238,7 +242,7 @@ public static class PrcSpellLists
             roots.Add(Path.Combine(w.Resources.Paths.UserRoot, "localvault"));
 
             string want = c.Name?.ToString() ?? "";
-            if (want.Length == 0) { SaveDebug = "角色没有名字，不扫存档"; return _saveMap; }
+            if (want.Length == 0) { SaveDebug = "the character has no name; the saves are not scanned"; return _saveMap; }
 
             // 收集候选 .bic，按修改时间从新到旧：第一个「属于这个角色」的就是要读的那份
             var candidates = new List<FileInfo>();
@@ -270,23 +274,23 @@ public static class PrcSpellLists
             foreach (var fi in candidates)
             {
                 // ① 文件名就是角色名（OW 的 <角色名>.bic）
-                if (NameMatches(Path.GetFileNameWithoutExtension(fi.Name), want)) { best = fi; bestWhy = "文件名"; break; }
+                if (NameMatches(Path.GetFileNameWithoutExtension(fi.Name), want)) { best = fi; bestWhy = "file name"; break; }
                 // ② 文件名不是（例如老存档的 player.bic），就打开文件核对里面的角色名；
                 //    对不上的一律跳过 —— 绝不读别人的卡
-                if (NameMatches(CharacterNameOf(fi.FullName, fi), want)) { best = fi; bestWhy = "存档内角色名"; break; }
+                if (NameMatches(CharacterNameOf(fi.FullName, fi), want)) { best = fi; bestWhy = "name inside the save"; break; }
             }
-            if (best == null) { SaveDebug = $"没有属于「{want}」的存档，只用内存/token"; return _saveMap; }
+            if (best == null) { SaveDebug = $"no save belongs to \"{want}\"; only memory and tokens are used"; return _saveMap; }
 
             var map = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             CollectVars(Gff.Read(File.ReadAllBytes(best.FullName)), map);
             _savePath = best.FullName;
             _saveMtime = best.LastWriteTimeUtc;
-            SaveDebug = $"{best.FullName.Replace('\\', '/')}（按{bestWhy}匹配，{map.Count} 个变量）";
+            SaveDebug = $"{best.FullName.Replace('\\', '/')} (matched by {bestWhy}, {map.Count} variables)";
             return _saveMap = map;
         }
         catch (Exception e)
         {
-            SaveDebug = "读档失败: " + e.Message;
+            SaveDebug = "loading the save failed: " + e.Message;
             return _saveMap;
         }
     }
@@ -423,7 +427,7 @@ public static class PrcSpellLists
             c.Locals.Ints[name] = value;
             added++;
         }
-        if (added > 0) Console.WriteLine($"[prc] 从存档补回 {added} 个变量到玩家 {c.Name}");
+        if (added > 0) Console.WriteLine($"[prc] restored {added} variables from the save for player {c.Name}");
     }
 
     public static void RefreshKnown(World w, Creature c)

@@ -9,7 +9,7 @@ public sealed partial class NwnAbilities
     /// <summary>Metamagic feats (FEAT_*) and the METAMAGIC_* bit each one prepares.</summary>
     static readonly (int Meta, int Feat, string Name)[] MetaFeats =
     [
-        (1, 11, "强效"), (2, 12, "延时"), (4, 25, "极效"), (8, 29, "瞬发"), (16, 33, "默发"), (32, 37, "定发"),
+        (1, 11, "Empower"), (2, 12, "Extend"), (4, 25, "Maximize"), (8, 29, "Quicken"), (16, 33, "Silent"), (32, 37, "Still"),
     ];
 
     /// <summary>Spell levels a metamagic adds (METAMAGIC_* bit).</summary>

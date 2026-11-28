@@ -83,7 +83,7 @@ public partial class QuickCastPanel : UiTheme.Window
 
     public static QuickCastPanel Create(ClientSession session, SpellCasting casting)
     {
-        var p = Create<QuickCastPanel>("快捷施法", BaseSize, "spellbook");
+        var p = Create<QuickCastPanel>(UiLanguage.T("Quick cast"), BaseSize, "spellbook");
         p.Session = session;
         p.Casting = casting;
         p.OffsetLeft = 300; p.OffsetTop = 120;
@@ -126,24 +126,8 @@ public partial class QuickCastPanel : UiTheme.Window
         _handle.Target = this;
         _handle.Done = () => UiLayout.Set("window:QuickCastPanel:size", Size);
 
-        // 调试：存在 flag 时自动打开（仅用于自查）
-        try
-        {
-            string d = System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "OpenWinter");
-            if (System.IO.File.Exists(System.IO.Path.Combine(d, "open-quickcast.flag")))
-                Callable.From(() => { Visible = true; Session.Request("spellbook"); }).CallDeferred();
-        }
-        catch { }
-
         Session.NotifyReceived += OnNotify;
         Refresh();
-        // 调试：%APPDATA%/OpenWinter/open-quickcast.flag 存在时自动打开
-        try
-        {
-            string dir = System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "OpenWinter");
-            if (System.IO.File.Exists(System.IO.Path.Combine(dir, "open-quickcast.flag"))) { Visible = true; Session.Request("spellbook"); }
-        }
-        catch { }
     }
 
     public override void _ExitTree() => Session.NotifyReceived -= OnNotify;
@@ -297,7 +281,7 @@ public partial class QuickCastPanel : UiTheme.Window
         if (_doc == null) return;
         foreach (var c in _rows.GetChildren()) { _rows.RemoveChild(c); c.QueueFree(); }
         var classes = _doc.RootElement.GetProperty("classes").EnumerateArray().ToList();
-        if (classes.Count == 0) { _hint.Text = "这个角色不会施法。"; return; }
+        if (classes.Count == 0) { _hint.Text = UiLanguage.T("This character can't cast spells."); return; }
         int classId = I(classes[Math.Clamp(_classIndex, 0, classes.Count - 1)], "class");
         bool martialClass = classes[Math.Clamp(_classIndex, 0, classes.Count - 1)].TryGetProperty("maneuvers", out var manEl)
                             && manEl.ValueKind == JsonValueKind.Object;
@@ -329,8 +313,8 @@ public partial class QuickCastPanel : UiTheme.Window
         _hint.Visible = items.Count == 0;
         if (items.Count == 0)
             _hint.Text = martialClass
-                ? "还没有准备招式——在法术书（B）的「准备」页选几个，写回后就会出现在这里。"
-                : "今天没有可施放的法术。";
+                ? UiLanguage.T("No maneuvers prepared yet: pick some on the Prepare page of the spellbook (B); they appear here once written back.")
+                : UiLanguage.T("No spells available to cast today.");
         DumpDiagnostics(classId, martialClass);
 
         PrefetchDescriptions();   // 一次拉全部说明，悬停时直接命中
@@ -345,7 +329,7 @@ public partial class QuickCastPanel : UiTheme.Window
             // 环位标识：深色小药丸 + 亮金文字，透明背景下也能看清
             var chip = new PanelContainer { CustomMinimumSize = new Vector2(44, 22), SizeFlagsVertical = SizeFlags.ShrinkCenter };
             chip.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0f, 0f, 0f, 0.65f), 4, Palette.Accent with { A = 0.45f }, 1, 7, 2));
-            var label = Ui.Text(group.Key == 0 ? (martialClass ? "架势" : "戏法") : $"{group.Key} 环", Ui.TextStyle.Caption, Palette.AccentBright, 12);
+            var label = Ui.Text(group.Key == 0 ? UiLanguage.T(martialClass ? "Stance" : "Cantrip") : UiLanguage.F("Spell level {0}", group.Key), Ui.TextStyle.Caption, Palette.AccentBright, 12);
             label.HorizontalAlignment = HorizontalAlignment.Center;
             chip.AddChild(label);
             row.AddChild(chip);
@@ -368,16 +352,16 @@ public partial class QuickCastPanel : UiTheme.Window
             fnRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             var chip = new PanelContainer { CustomMinimumSize = new Vector2(44, 22), SizeFlagsVertical = SizeFlags.ShrinkCenter };
             chip.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0f, 0f, 0f, 0.65f), 4, Palette.LineStrong, 1, 7, 2));
-            var chipText = Ui.Text("功能", Ui.TextStyle.Caption, Palette.TextMuted, 12);
+            var chipText = Ui.Text(UiLanguage.T("Feature"), Ui.TextStyle.Caption, Palette.TextMuted, 12);
             chipText.HorizontalAlignment = HorizontalAlignment.Center;
             chip.AddChild(chipText);
             fnRow.AddChild(chip);
             // 走服务端的恢复请求（带脱战倒计时去重），不要直接 use-feat
-            var btn = Ui.Button(recovering ? "恢复中…" : "恢复招式",
+            var btn = Ui.Button(UiLanguage.T(recovering ? "Recovering…" : "Recover maneuvers"),
                 () => Session.Request("recover-maneuver", new { @class = classId, spell = 0 }));
             btn.TooltipText = recovering
-                ? "正在整轮恢复：这几秒内不能出招，结束后已消耗的招式就回来了"
-                : "整轮恢复：消耗一轮动作，把已消耗的招式恢复回来（战斗中可点已消耗的招式单独恢复）";
+                ? UiLanguage.T("Recovering the whole round: no maneuvers can be used for these few seconds; when it ends the expended ones return.")
+                : UiLanguage.T("Full-round recovery: costs a round of actions and restores all expended maneuvers (in combat you can click an expended maneuver to recover it alone).");
             btn.Disabled = recovering;
             btn.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             fnRow.AddChild(btn);
@@ -402,34 +386,34 @@ public partial class QuickCastPanel : UiTheme.Window
 
     static readonly (int Bit, string Name)[] MetaBits =
     {
-        (1, "强效"), (2, "延时"), (4, "极效"), (8, "瞬发"), (16, "默发"), (32, "定发"),
+        (1, "Empower"), (2, "Extend"), (4, "Maximize"), (8, "Quicken"), (16, "Silent"), (32, "Still"),
     };
 
     static string RangeText(string r) => r.ToUpperInvariant() switch
     {
-        "P" => "自身",
-        "T" => "接触",
-        "S" => "近距（8 米）",
-        "M" => "中距（20 米）",
-        "L" => "远距（40 米）",
-        "I" => "无限",
+        "P" => UiLanguage.T("Self"),
+        "T" => UiLanguage.T("Touch"),
+        "S" => UiLanguage.T("Close range (8 m)"),
+        "M" => UiLanguage.T("Medium range (20 m)"),
+        "L" => UiLanguage.T("Long range (40 m)"),
+        "I" => UiLanguage.T("Unlimited"),
         _ => r,
     };
 
     static string ComponentsText(string c) =>
-        c.Length == 0 ? "无" : string.Join("、", c.Select(ch => ch == 'V' ? "言语" : ch == 'S' ? "姿势" : ch.ToString()));
+        c.Length == 0 ? UiLanguage.T("None") : string.Join(UiLanguage.T(", "), c.Select(ch => ch == 'V' ? UiLanguage.T("Verbal") : ch == 'S' ? UiLanguage.T("Somatic") : ch.ToString()));
 
     static string TargetsText(int t)
     {
-        if (t is 0 or 1) return "自身";
+        if (t is 0 or 1) return UiLanguage.T("Self");
         var parts = new List<string>();
-        if ((t & 1) != 0) parts.Add("自身");
-        if ((t & 2) != 0) parts.Add("生物");
-        if ((t & 4) != 0) parts.Add("区域");
-        if ((t & 8) != 0) parts.Add("物品");
-        if ((t & 16) != 0) parts.Add("门");
-        if ((t & 32) != 0) parts.Add("可放置物");
-        if ((t & 64) != 0) parts.Add("触发区");
+        if ((t & 1) != 0) parts.Add(UiLanguage.T("Self"));
+        if ((t & 2) != 0) parts.Add(UiLanguage.T("Creature"));
+        if ((t & 4) != 0) parts.Add(UiLanguage.T("Area"));
+        if ((t & 8) != 0) parts.Add(UiLanguage.T("Item"));
+        if ((t & 16) != 0) parts.Add(UiLanguage.T("Door"));
+        if ((t & 32) != 0) parts.Add(UiLanguage.T("Placeable"));
+        if ((t & 64) != 0) parts.Add(UiLanguage.T("Trigger"));
         return parts.Count > 0 ? string.Join("、", parts) : "—";
     }
 
@@ -448,7 +432,7 @@ public partial class QuickCastPanel : UiTheme.Window
     Control SpellCard(int spell, int level, int ready, int total)
     {
         var m = _info.GetValueOrDefault(spell);
-        if (m == null) return Tip.Card($"法术 {spell}");
+        if (m == null) return Tip.Card(UiLanguage.F("Spell {0}", spell));
 
         bool maneuver = _maneuverSpells.Contains(spell);
         // 招式完全不显示射程/成分/目标/超魔：spells.2da 那些列是 PRC 内部法术行的值，
@@ -456,21 +440,21 @@ public partial class QuickCastPanel : UiTheme.Window
         var rows = new List<(string Label, string Value, Color? Color)>();
         if (!maneuver)
         {
-            rows.Add(("射程", RangeText(m.Range), null));
-            rows.Add(("成分", ComponentsText(m.Components), null));
-            rows.Add(("目标", TargetsText(m.TargetType), null));
+            rows.Add((UiLanguage.T("Range"), RangeText(m.Range), null));
+            rows.Add((UiLanguage.T("Components"), ComponentsText(m.Components), null));
+            rows.Add((UiLanguage.T("Target"), TargetsText(m.TargetType), null));
             var metas = MetaBits.Where(x => (m.Metamagic & x.Bit) != 0).Select(x => x.Name).ToList();
-            if (metas.Count > 0) rows.Add(("超魔", string.Join("、", metas), null));
+            if (metas.Count > 0) rows.Add((UiLanguage.T("Metamagic"), string.Join(UiLanguage.T(", "), metas), null));
         }
 
-        string sub = (m.Innate == 0 ? "戏法" : $"{m.Innate} 环") + (m.School.Length > 0 ? " · " + m.School : "");
+        string sub = (m.Innate == 0 ? UiLanguage.T("Cantrip") : UiLanguage.F("Spell level {0}", m.Innate)) + (m.School.Length > 0 ? " · " + m.School : "");
         string body = Describe(spell);
         return Tip.Card(m.Name, sub, body, GameIcon(m.Icon), rows, width: 320);
     }
 
     Control Tile(int classId, int level, int spell, int meta, int ready, int total, int feat = 0, bool active = false)
     {
-        var meta0 = _info.GetValueOrDefault(spell) ?? new SpellMeta($"法术 {spell}", "", "", "", "", 0, 0, 0);
+        var meta0 = _info.GetValueOrDefault(spell) ?? new SpellMeta(UiLanguage.F("Spell {0}", spell), "", "", "", "", 0, 0, 0);
         string name = meta0.Name, icon = meta0.Icon;
         bool usable = ready > 0;
         var b = new CastTile
@@ -487,7 +471,7 @@ public partial class QuickCastPanel : UiTheme.Window
         b.DragIcon = GameIcon(icon);
         b.Tip = Settings.Current.Interface.QuickCastTip switch
         {
-            1 => () => SimpleTip(name.Length > 0 ? name : $"法术 {spell}"),
+            1 => () => SimpleTip(name.Length > 0 ? name : UiLanguage.F("Spell {0}", spell)),
             2 => null,
             _ => () => SpellCard(spell, level, ready, total),
         };
@@ -514,7 +498,7 @@ public partial class QuickCastPanel : UiTheme.Window
                 Modulate = usable ? Colors.White : new Color(0.45f, 0.45f, 0.5f, 0.85f),
             });
 
-        var label = Ui.Text(name.Length > 0 ? name : $"法术 {spell}", Ui.TextStyle.Caption,
+        var label = Ui.Text(name.Length > 0 ? name : UiLanguage.F("Spell {0}", spell), Ui.TextStyle.Caption,
             usable ? Palette.Text : Palette.TextMuted, 10);
         label.HorizontalAlignment = HorizontalAlignment.Center;
         label.ClipText = true;
@@ -543,7 +527,7 @@ public partial class QuickCastPanel : UiTheme.Window
         // 放右上角，带深色底，图标上也能看清。
         if (active)
         {
-            var tag = Chip.Create("架势", Palette.AccentBright, solid: true, fontSize: 9);
+            var tag = Chip.Create(UiLanguage.T("Stance"), Palette.AccentBright, solid: true, fontSize: 9);
             tag.MouseFilter = MouseFilterEnum.Ignore;
             tag.AnchorLeft = tag.AnchorRight = 1; tag.AnchorTop = 0; tag.AnchorBottom = 0;
             tag.GrowHorizontal = GrowDirection.Begin;
