@@ -42,7 +42,8 @@ public static class CreatureLight
         foreach (var item in a.Equipment)
         {
             if (item.LightColor == ItemVisual.NoLight) continue;
-            if (FromProperty(item.LightColor, item.LightLevel, content) is not { } spec) continue;
+            if (FromProperty(item.LightColor, item.LightRow, content) is not { } found) continue;
+            var spec = found with { Radius = found.Radius * item.LightScale };
             if (best is not { } b || Brightness(spec.Color) > Brightness(b.Color)) best = spec;
         }
         return best;

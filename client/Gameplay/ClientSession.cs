@@ -21,6 +21,8 @@ public partial class ClientSession : Node3D
     public int SwimSpeed;
     /// <summary>How the controlled creature sees in the dark (the "hud" notify): 0 normal, 1 low-light, 2 darkvision.</summary>
     public int NightSight;
+    /// <summary>How far darkvision reaches in feet (0: not told, or no limit); a longer range lifts the floor a little more.</summary>
+    public int NightFeet;
     public uint ControlledId { get; private set; }
     public string ModuleName { get; private set; } = "";
     public readonly Dictionary<uint, ObjectView> Objects = new();
@@ -389,6 +391,7 @@ public partial class ClientSession : Node3D
         var built = AreaLoadTiming.Phase("area");
         Area = AreaView.Build(msg, Content, out var env, out var sun);
         Area.NightSight = () => NightSight;
+        Area.NightFeet = () => NightFeet;
         built.Dispose();
         Space.AddChild(Area);
         _env = new WorldEnvironment { Environment = env };

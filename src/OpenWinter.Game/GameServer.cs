@@ -839,7 +839,7 @@ public sealed partial class GameServer : IWorldOutput
         s.PortalWaypoint = "";
         if (area.Walkmesh.HighestGround(pos.X, pos.Y) is { } z) { if (MathF.Abs(z - pos.Z) > 1.5f) pos.Z = z; }
         // An entry point off the walkable ground (inside a building's footprint) moves to the nearest ground, as in the original.
-        else if ((Rules.CreatureRules.SwimSpeed(World, creature) > 0 ? area.Walkmesh.Swimming : area.Walkmesh).NearestWalkable(pos) is { } ground) pos = ground;
+        else if ((Rules.CreatureRules.CanSwim(World, creature) ? area.Walkmesh.Swimming : area.Walkmesh).NearestWalkable(pos) is { } ground) pos = ground;
         World.Register(creature);
         // The module's SetTlkOverride strings so far (nwserver sends its list as the player logs in).
         foreach (var (strref, text) in World.TlkOverrides) World.Output?.Notify("tlk-override", creature, new { strref, text }, creature);
@@ -1130,6 +1130,10 @@ public sealed partial class GameServer : IWorldOutput
     }
 
 
+    /// <summary>Where the clients draw an object: a flier is up in the air (Position is the ground under it).</summary>
+    static System.Numerics.Vector3 Shown(GameObject o) =>
+        o is Creature { FlightAltitude: > 0 } c ? c.Position + new System.Numerics.Vector3(0, 0, c.FlightAltitude) : o.Position;
+
     SpawnMessage BuildSpawn(GameObject o)
     {
         var msg = new SpawnMessage
@@ -1137,7 +1141,7 @@ public sealed partial class GameServer : IWorldOutput
             ObjectId = o.Id,
             Tag = o.Tag,
             Name = o.Name.Resolve(World.Resources.Talk),
-            Position = o.Position,
+            Position = Shown(o),
             Facing = ShownFacing(o),
         };
         switch (o)
@@ -1148,7 +1152,7 @@ public sealed partial class GameServer : IWorldOutput
                 {
                     Type = c.AppearanceType, Gender = c.Gender, Phenotype = c.Phenotype, BodyParts = c.BodyParts, Colors = c.Colors,
                     Tail = c.Tail, Wings = c.Wings,
-                    Equipment = c.Equipment.Select(kv => ItemFactory.Visual(kv.Key, kv.Value)).ToList(),
+                    Equipment = c.Equipment.Select(kv => ItemFactory.Visual(kv.Key, kv.Value, Rules.CreatureRules.TorchLightScale(World, c))).ToList(),
                 };
                 msg.WalkSpeed = c.WalkRate;
                 msg.RunSpeed = c.RunRate;
@@ -1266,8 +1270,8 @@ public sealed partial class GameServer : IWorldOutput
             var update = o is Creature c
                 ? new UpdateMessage
                 {
-                    ObjectId = c.Id, Position = c.Position, Facing = spawn.Facing, Speed = c.Speed, Mode = c.Mode, InCombat = c.InCombat, Flags = spawn.Flags,
-                    Surface = c.Area == null ? 0 : Rules.CreatureRules.GroundFor(World, c).SurfaceAt(c.Position),
+                    ObjectId = c.Id, Position = Shown(c), Facing = spawn.Facing, Speed = c.Speed, Mode = c.Mode, InCombat = c.InCombat, Flags = spawn.Flags,
+                    Surface = c.Area == null || c.FlightAltitude > 0 ? 0 : Rules.CreatureRules.GroundFor(World, c).SurfaceAt(c.Position),
                     FootstepType = c.FootstepOverride >= 0 ? c.FootstepOverride : World.Resources.TwoDA("appearance").GetInt(c.AppearanceType, "FOOTSTEPTYPE", -1)
                 }
                 : new UpdateMessage { ObjectId = o.Id, Position = o.Position, Facing = spawn.Facing, Flags = spawn.Flags };

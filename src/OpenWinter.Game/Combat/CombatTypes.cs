@@ -92,6 +92,10 @@ public sealed class AttackContext
     public bool ShowFeedback = true;
     /// <summary>1-based number of the attack in its round, main-hand attacks first, then extra and off-hand ones.</summary>
     public int AttackNumber = 1;
+    /// <summary>An insight bonus to this attack roll and its damage (Opportunistic Strike), 0 for none.</summary>
+    public int Insight;
+    /// <summary>Dice of extra damage (d6) a prepared Mighty Attack adds to this attack, 0 for none.</summary>
+    public int Mighty;
     /// <summary>An attack beyond the creature's normal ones this round (haste and other extra attacks).</summary>
     public bool ExtraAttack;
 
@@ -126,6 +130,8 @@ public sealed class DamageRoll
     /// <summary>Sneak attack and death attack damage included in <see cref="ByType"/>.</summary>
     public int Sneak;
     public bool DeathAttack;
+    /// <summary>The sneak attack gave up a die for a bleeding wound (Invisible Blade); the wound starts when the blow lands.</summary>
+    public bool Bleed;
     public int Total => ByType.Values.Sum();
     public void Add(int type, int amount)
     {

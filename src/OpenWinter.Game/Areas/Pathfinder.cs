@@ -14,16 +14,16 @@ public sealed class Pathfinder
     const float MaxStep = 0.9f;
 
     readonly Area _area;
-    readonly bool _passClosedDoors, _swim;
-    /// <summary>The ground this finder plans over: swimmers' includes deep water.</summary>
-    Walkmesh Ground => _swim ? _area.Walkmesh.Swimming : _area.Walkmesh;
+    readonly bool _passClosedDoors, _swim, _fly;
+    /// <summary>The ground this finder plans over: swimmers' includes deep water, fliers' lava and pits too.</summary>
+    Walkmesh Ground => _fly ? _area.Walkmesh.Flying : _swim ? _area.Walkmesh.Swimming : _area.Walkmesh;
     readonly int _w, _h;
     readonly float[] _height; // NaN = not walkable
     int _version = -1;
 
-    public Pathfinder(Area area, bool passClosedDoors = false, bool swim = false)
+    public Pathfinder(Area area, bool passClosedDoors = false, bool swim = false, bool fly = false)
     {
-        _swim = swim;
+        _swim = swim; _fly = fly;
         _area = area;
         _passClosedDoors = passClosedDoors;
         _w = (int)MathF.Ceiling(area.Width * Area.TileSize / Cell);
@@ -496,11 +496,12 @@ public sealed class Pathfinder
 
 public sealed partial class Area
 {
-    Pathfinder? _pathfinder, _movementPathfinder, _swimPathfinder, _swimMovementPathfinder;
+    Pathfinder? _pathfinder, _movementPathfinder, _swimPathfinder, _swimMovementPathfinder, _flyPathfinder, _flyMovementPathfinder;
 
     /// <summary>The finder for a mover: through closed doors or not, over deep water too for swimmers.</summary>
-    public Pathfinder PathfinderFor(bool passClosedDoors, bool swim) =>
-        !swim ? (passClosedDoors ? MovementPathfinder : Pathfinder)
+    public Pathfinder PathfinderFor(bool passClosedDoors, bool swim, bool fly = false) =>
+        fly ? (passClosedDoors ? _flyMovementPathfinder ??= new Pathfinder(this, passClosedDoors: true, fly: true) : _flyPathfinder ??= new Pathfinder(this, fly: true))
+        : !swim ? (passClosedDoors ? MovementPathfinder : Pathfinder)
         : passClosedDoors ? _swimMovementPathfinder ??= new Pathfinder(this, passClosedDoors: true, swim: true)
         : _swimPathfinder ??= new Pathfinder(this, swim: true);
     public Pathfinder Pathfinder => _pathfinder ??= new Pathfinder(this);

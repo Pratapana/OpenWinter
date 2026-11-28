@@ -31,6 +31,7 @@ public static partial class CreatureRules
         if (!HasForkAbility(w, c, LocalReroll)) return false;
         c.Locals.Ints.Remove(LocalReroll);
         c.Locals.Touch(LocalReroll);
+        if (c.IsPC) w.Output?.SendMessage(c, "混沌之力改写了这次的结果，重掷一次。");
         return true;
     }
 

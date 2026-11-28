@@ -251,16 +251,30 @@ public static partial class CreatureRules
     }
 
     /// <summary>Total item and effect adjustments to an ability: (bonus, penalty), both positive.</summary>
+    /// <summary>
+    /// A form that adds to the creature's own scores instead of replacing them (the Bear Warrior's Bear Form): the
+    /// creature local <c>OW_FORM_ADD</c> = 1 under a polymorph, with the bonuses in OW_FORM_STR / OW_FORM_DEX / OW_FORM_CON.
+    /// The Barbarian Rage's own Strength and Constitution bonus (spell 288) is replaced by the form's.
+    /// </summary>
+    public const string FormAddLocal = "OW_FORM_ADD";
+    public const int BarbarianRageSpell = 288;
+
+    static bool AddingForm(World w, Creature c) => Polymorph(w, c) != null && c.Locals.Ints.GetValueOrDefault(FormAddLocal) == 1;
+
     public static (int Bonus, int Penalty) AbilityAdjustments(World w, Creature c, int ability, bool effects = true, bool items = true)
     {
         int dec = 0;
+        bool formAdds = effects && ability is NwRules.AbilityStr or NwRules.AbilityCon && AddingForm(w, c);
         var bonuses = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.Ability, penalty: false);
         var penalties = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.Ability, penalty: true);
         foreach (var e in effects ? Effects(c) : Enumerable.Empty<Effect>())
         {
             switch (e.Type)
             {
-                case NwRules.EffectAbilityIncrease when e.Ints[0] == ability: bonuses.Add(e, e.Ints[1]); break;
+                case NwRules.EffectAbilityIncrease when e.Ints[0] == ability:
+                    if (formAdds && e.SpellId == BarbarianRageSpell) break;     // the form's bonus replaces the rage's
+                    bonuses.Add(e, e.Ints[1]);
+                    break;
                 case NwRules.EffectAbilityDecrease when e.Ints[0] == ability: penalties.Add(e, e.Ints[1]); break;
                 // A curse's Constitution loss sets in a moment after it is applied.
                 case NwRules.EffectCurse when (e.CurseBlockedAbilities & (1 << ability)) == 0
@@ -294,7 +308,9 @@ public static partial class CreatureRules
         if (ability is NwRules.AbilityStr or NwRules.AbilityCon or NwRules.AbilityDex && Polymorph(w, c) is { } p)
         {
             int v = ability == NwRules.AbilityStr ? p.Str : ability == NwRules.AbilityCon ? p.Con : p.Dex;
-            if (v > 0) score = v;
+            if (AddingForm(w, c))
+                score += c.Locals.Ints.GetValueOrDefault(ability == NwRules.AbilityStr ? "OW_FORM_STR" : ability == NwRules.AbilityCon ? "OW_FORM_CON" : "OW_FORM_DEX");
+            else if (v > 0) score = v;
         }
         return score + w.Resources.TwoDA("racialtypes").GetInt(c.Race, RacialAdjustColumns[ability]);
     }
@@ -404,6 +420,14 @@ public static partial class CreatureRules
 
     // ------------------------------------------------------------------ attack
 
+    /// <summary>
+    /// A base attack bonus a script lifts the creature to for a while (the local <c>OW_BAB_FLOOR</c>, e.g. the War Chanter's
+    /// Inspire Legion: allies fight with the best base attack bonus among them). It only raises; the attacks per round follow it.
+    /// </summary>
+    public const string BabFloorLocal = "OW_BAB_FLOOR";
+
+    static int BabFloor(Creature c) => c.Locals.Ints.GetValueOrDefault(BabFloorLocal);
+
     /// <summary>Base attack bonus from the class attack tables (pre-epic levels) plus +1 per two epic levels.</summary>
     public static int BaseAttackBonus(World w, Creature c)
     {
@@ -412,7 +436,7 @@ public static partial class CreatureRules
         int bab = 0;
         foreach (var (cls, lvl) in pre)
             if (lvl > 0) bab += ClassTable(w, cls, "AttackBonusTable").GetInt(lvl - 1, "BAB");
-        return bab + (epic + 1) / 2;
+        return Math.Max(bab + (epic + 1) / 2, BabFloor(c));
     }
 
     /// <summary>GetAttacksPerRound: attacks from the pre-epic BAB (monks unarmed use their faster progression).</summary>
@@ -426,6 +450,7 @@ public static partial class CreatureRules
             if (lvl > 0) bab += ClassTable(w, cls, "AttackBonusTable").GetInt(lvl - 1, "BAB");
         // A base attack bonus set by script counts for the attacks too (nwserver nwnx_creature_attack: 11 gives three).
         if (c.Overrides is { BaseAttackBonus: > 0 } o) bab = o.BaseAttackBonus;
+        else bab = Math.Max(bab, Math.Min(BabFloor(c), 20));
         int monk = ClassLevel(c, NwRules.ClassMonk);
         bool unarmed = !c.Equipment.ContainsKey(EquipSlot.RightHand) || c.Equipment[EquipSlot.RightHand].BaseItem == 40; // kama
         if (monk > 0 && unarmed && ArmourBaseAC(w, c) == 0 && ShieldBaseAC(w, c) == 0)
@@ -666,6 +691,7 @@ public static partial class CreatureRules
         var armour = c.Equipment.GetValueOrDefault(EquipSlot.Chest);
         p.Armour = armour != null ? ArmourItemAC(w, armour) : 0;
         p.Shield = ShieldBaseAC(w, c);
+        if (p.Shield == 0) p.Shield = Combat.ForkClassRules.DoubleWeaponDefense(w, c);
 
         int dex = Modifier(AbilityScore(w, c, NwRules.AbilityDex, helpless: helplessDex));
         if (armour != null)
@@ -673,7 +699,7 @@ public static partial class CreatureRules
             var cap = w.Resources.TwoDA("armor").Get(p.Armour, "DEXBONUS");
             if (cap.Length > 0 && int.TryParse(cap, out int max)) dex = Math.Min(dex, max);
         }
-        p.Dex = dex;
+        p.Dex = dex + Combat.ForkClassRules.UnfetteredDefense(w, c);       // Invisible Blade: lost with the Dexterity bonus
         p.Size = poly == null ? SizeACModifier(w, c.Size) : 0;
 
         // Bonuses of one type don't stack (best applies) except dodge; so do penalties. Each comes off its own type.
@@ -721,6 +747,7 @@ public static partial class CreatureRules
         if (Has(NwRules.FeatEpicArmorSkin)) natural += Ruleset.Int(w, "EPIC_ARMOR_SKIN_NATURAL_AC_BONUS", 2);
         if (Has(NwRules.FeatBoneSkin6)) natural += 6; else if (Has(NwRules.FeatBoneSkin4)) natural += 4; else if (Has(NwRules.FeatBoneSkin2)) natural += 2;
         int rdd = ClassLevel(c, NwRules.ClassDragonDisciple);
+        natural += Combat.ForkClassRules.ScaleArmor(w, c);
         if (rdd > 0 && Has(NwRules.FeatDragonArmor)) natural += rdd >= 10 ? 4 + (rdd - 10) / 5 : rdd >= 8 ? 3 : rdd >= 5 ? 2 : 1;
 
         if (Has(NwRules.FeatShouDodge3)) dodge += Ruleset.Int(w, "SHOU_DISCIPLE_DODGE_AC_BONUS_3", 3);

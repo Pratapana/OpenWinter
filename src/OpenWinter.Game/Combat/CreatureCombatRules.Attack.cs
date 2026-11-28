@@ -157,7 +157,10 @@ public sealed partial class CreatureCombatRules
         int m = a.OffHand ? RI("OFFHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -10) : RI("ONHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -6);
         if (light) m += RI("LIGHT_OFFHAND_WEAPON_BONUS", 2);
         if (Has(c, CombatK.FeatTwoWeaponFighting)) m += RI("TWO_WEAPON_FIGHTING_BONUS", 2);
+        bool twin = ForkClassRules.TwinExotic(_w, c, main, off);
+        if (twin && !Has(c, CombatK.FeatTwoWeaponFighting)) m += RI("TWO_WEAPON_FIGHTING_BONUS", 2);   // counts as having Two-Weapon Fighting
         if (a.OffHand && Has(c, CombatK.FeatAmbidexterity)) m += RI("AMBIDEXTERITY_BONUS", 4);
+        if (twin && Has(c, CombatK.FeatTwoWeaponFighting)) m = Math.Max(m, -1);                           // already has it: both hands at -1
         return m;
     }
 
@@ -208,6 +211,7 @@ public sealed partial class CreatureCombatRules
         if (a.AttackerUnseen) m += RI("INVISIBILITY_ATTACK_BONUS", 2);
         if (HasEffect(a.Attacker, CombatK.EffectBlindness)) m += RI("NOSIGHT_TARGET_PENALTY", -4);
         if (a.Flanked) m += RI("FLANK_ATTACK_BONUS", 2);
+        m += a.Insight + ForkClassRules.ConsecratedPenalty(_w, a.Attacker);
         if (a.Target is Creature t)
         {
             if (HasEffect(t, CombatK.EffectKnockdown))
@@ -225,12 +229,17 @@ public sealed partial class CreatureCombatRules
         var c = a.Attacker;
         switch (a.SpecialAttack)
         {
-            case CombatK.SpecialKnockdown or CombatK.SpecialImprovedKnockdown: return RI("KNOCKDOWN_TO_HIT_MODIFIER", -4);
+            case CombatK.SpecialKnockdown or CombatK.SpecialImprovedKnockdown:
+                return RI("KNOCKDOWN_TO_HIT_MODIFIER", -4) + (a.SpecialFeat == ForkClassRules.FeatExoticTrip ? ForkClassRules.TripWeaponBonus(_w, a.Weapon) : 0);
             case CombatK.SpecialDisarm or CombatK.SpecialImprovedDisarm:
             {
                 int m = a.SpecialAttack == CombatK.SpecialImprovedDisarm ? RI("IMPROVED_DISARM_TO_HIT_MODIFIER", -4) : RI("DISARM_TO_HIT_MODIFIER", -6);
                 if (a.Target is Creature t && Weapons(t).Main is { } theirs)
-                    m += (Stats(a.Weapon).Size - Stats(theirs).Size) * RI("DISARM_WEAPON_SIZE_MODIFIER", 4);
+                {
+                    // Ranged Disarm counts the ranged weapon as a light one.
+                    int ours = a.SpecialFeat == ForkClassRules.FeatExoticRangedDisarm ? Math.Min(Stats(a.Weapon).Size, 2) : Stats(a.Weapon).Size;
+                    m += (ours - Stats(theirs).Size) * RI("DISARM_WEAPON_SIZE_MODIFIER", 4);
+                }
                 return m;
             }
             case CombatK.SpecialCalledShotArm or CombatK.SpecialCalledShotLeg: return RI("CALLED_SHOT_TO_HIT_MODIFIER", -4);

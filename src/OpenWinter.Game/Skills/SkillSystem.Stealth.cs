@@ -224,7 +224,8 @@ public sealed partial class SkillSystem
     public bool SpotSucceeds(Creature observer, Creature hider) => SpotTotal(observer, hider) > 0;
 
     /// <summary>Whether <paramref name="observer"/> hears stealthy <paramref name="hider"/> <paramref name="distance"/> metres away now.</summary>
-    public bool ListenSucceeds(Creature observer, Creature hider, float distance) => ListenTotal(observer, hider, distance) > 0;
+    public bool ListenSucceeds(Creature observer, Creature hider, float distance) =>
+        ForkClassRules.ScentDetects(_world, observer, distance) || ListenTotal(observer, hider, distance) > 0;
 
     /// <summary>
     /// The Spot check's total (seen when above 0): the observer's Spot (full when active, half otherwise) + its
@@ -282,7 +283,7 @@ public sealed partial class SkillSystem
         if (!_world.Clock.IsNight) return 0;
         int m = 0;
         if (!HasVfx(observer, FirstLightVfx, LastLightVfx) && !HasVfx(observer, DarkvisionVfx, DarkvisionVfx)
-            && Rules.CreatureRules.NightSightOf(_world, observer) == Rules.NightSight.None)
+            && !Rules.CreatureRules.SeesInTheDark(_world, observer, System.Numerics.Vector3.Distance(observer.Position, hider.Position)))
             m -= Ruleset.Int(_world, "SPOT_NO_LIGHT_MODIFIER", 5);
         if (HasVfx(hider, FirstLightVfx, LastLightVfx)) m += Ruleset.Int(_world, "HIDING_LIGHT_MODIFIER", 10);
         return m;

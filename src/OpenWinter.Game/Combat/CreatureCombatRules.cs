@@ -183,7 +183,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
     bool InMode(Creature c, int mode) => c.ActionModes.Contains(mode);
 
     public bool FlurryActive(Creature c, Item? main) =>
-        InMode(c, CombatK.ModeFlurry) && Has(c, CombatK.FeatFlurryOfBlows) && MonkProgression(c, main);
+        InMode(c, CombatK.ModeFlurry)
+        && ((Has(c, CombatK.FeatFlurryOfBlows) && MonkProgression(c, main)) || ForkClassRules.StrikesFlurry(_w, c, main));
 
     public bool RapidShotActive(Creature c, Item? main) =>
         InMode(c, CombatK.ModeRapidShot) && Has(c, CombatK.FeatRapidShot) && main != null && Stats(main).Ranged && !Stats(main).IsCrossbow;
@@ -303,7 +304,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         // As in the original, what the target is attacking decides: nothing (flat-footed), someone else (flanked).
         uint theirTarget = _w.System<CombatSystem>().TargetOf(t);
         a.FlatFooted = theirTarget == GameObject.InvalidId;
-        a.TargetDeniedDex = DeniedDex(t, a.AttackerUnseen, a.FlatFooted);
+        a.TargetDeniedDex = DeniedDex(t, a.AttackerUnseen, a.FlatFooted) || ForkClassRules.Feinted(att, t);
         a.Flanked = theirTarget != GameObject.InvalidId && theirTarget != att.Id && IsFlanked(a);
     }
 

@@ -2,23 +2,80 @@ using OpenWinter.Game.Objects;
 
 namespace OpenWinter.Game.Rules;
 
-/// <summary>How well a creature sees in the dark.</summary>
-public enum NightSight { None = 0, LowLight = 1, Dark = 2 }
+/// <summary>How well a creature sees in the dark. The numbers are not an order of strength: AdvancedLowLight is a race's better low-light vision.</summary>
+public enum NightSight { None = 0, LowLight = 1, Dark = 2, AdvancedLowLight = 3 }
 
 /// <summary>
 /// The racial Darkvision and Low-light Vision feats ("lets the character see in the dark", low-light not as far).
 /// The client brightens dark places for the controlled creature by this, and at night such an observer doesn't take
 /// the penalty for having no light (<see cref="Skills.SkillSystem.NightModifier"/>).
+///
+/// A fork addition, tabletop rules (the module local OW_RULES_CLASSIC turns the distances off): darkvision reaches only
+/// as far as the race says. racialtypes.2da ForkDarkvision is feet, or "30;6=60;9=120" for a range that grows with hit dice
+/// (no column: 60 feet, the usual); the Darkvision spell's effect gives 60. ForkLowLight 2 marks a better low-light vision
+/// (drawn brighter; sight by distance isn't modelled for low-light). ForkBlindsight (feet): the creature perceives
+/// invisible creatures and the ones darkness hides within that distance.
 /// </summary>
 public static partial class CreatureRules
 {
     public const int FeatDarkvision = 228, FeatLowLightVision = 354;
+    public const int StandardDarkvisionFeet = 60;
+    public const float FeetToMeters = 0.3048f;
 
     public static NightSight NightSightOf(World world, Creature c)
     {
         if (HasFeat(world, c, FeatDarkvision, ignoreUses: true)) return NightSight.Dark;
         // The ultravision effect (the Darkvision spell, true seeing's relatives) sees at least as well.
         if (c.Effects.Any(e => e.Type == Combat.CombatK.EffectUltravision)) return NightSight.Dark;
-        return HasFeat(world, c, FeatLowLightVision, ignoreUses: true) ? NightSight.LowLight : NightSight.None;
+        if (!HasFeat(world, c, FeatLowLightVision, ignoreUses: true)) return NightSight.None;
+        return world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkLowLight", 0) >= 2 ? NightSight.AdvancedLowLight : NightSight.LowLight;
     }
+
+    /// <summary>The feet from a ForkDarkvision value: "90", or "30;6=60;9=120" (30, 60 from 6 hit dice, 120 from 9).</summary>
+    public static int DarkvisionFeet(string spec, int hitDice)
+    {
+        int feet = 0, from = int.MinValue;
+        foreach (var part in spec.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int eq = part.IndexOf('=');
+            if (eq < 0) { if (int.TryParse(part, out var b) && from == int.MinValue) feet = b; continue; }
+            if (int.TryParse(part[..eq], out var hd) && int.TryParse(part[(eq + 1)..], out var f) && hitDice >= hd && hd > from) { feet = f; from = hd; }
+        }
+        return feet;
+    }
+
+    /// <summary>How far the creature sees in the dark with darkvision, in feet: 0 without it, int.MaxValue under classic rules (no limit).</summary>
+    public static int DarkvisionFeetOf(World world, Creature c)
+    {
+        bool feat = HasFeat(world, c, FeatDarkvision, ignoreUses: true);
+        bool effect = c.Effects.Any(e => e.Type == Combat.CombatK.EffectUltravision);
+        if (!feat && !effect) return 0;
+        if (!Tabletop(world)) return int.MaxValue;
+        int feet = 0;
+        if (feat)
+        {
+            var spec = world.Resources.TwoDA("racialtypes").Get(c.Race, "ForkDarkvision");
+            feet = spec.Length > 0 ? DarkvisionFeet(spec, c.TotalLevel) : StandardDarkvisionFeet;
+        }
+        return effect ? Math.Max(feet, StandardDarkvisionFeet) : feet;
+    }
+
+    /// <summary>Blindsight in feet (the race's ForkBlindsight); int.MaxValue under classic rules, where it stands for seeing invisible creatures at any distance.</summary>
+    public static int BlindsightFeet(World world, Creature c)
+    {
+        int feet = world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkBlindsight", 0);
+        return feet > 0 && !Tabletop(world) ? int.MaxValue : feet;
+    }
+
+    /// <summary>How many times as far a light the creature carries reaches: the race's ForkTorchLight (2 for a fire hobgoblin), 1 otherwise and under classic rules.</summary>
+    public static int TorchLightScale(World world, Creature c) =>
+        Tabletop(world) ? Math.Max(1, world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkTorchLight", 1)) : 1;
+
+    /// <summary>Whether the observer sees a creature this far away (meters) without any light: low-light sight always, darkvision within its range.</summary>
+    public static bool SeesInTheDark(World world, Creature observer, float meters) => NightSightOf(world, observer) switch
+    {
+        NightSight.LowLight or NightSight.AdvancedLowLight => true,
+        NightSight.Dark => meters <= DarkvisionFeetOf(world, observer) * (double)FeetToMeters,
+        _ => false,
+    };
 }

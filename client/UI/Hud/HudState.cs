@@ -106,6 +106,7 @@ public sealed class HudState
         CanLevelUp = s.GetProperty("canLevelUp").GetBoolean();
         _session.SwimSpeed = s.TryGetProperty("swim", out var swim) ? swim.GetInt32() : 0;
         _session.NightSight = s.TryGetProperty("nightSight", out var sight) ? sight.GetInt32() : 0;
+        _session.NightFeet = s.TryGetProperty("nightFeet", out var feet) ? feet.GetInt32() : 0;
         Queue.Clear();
         if (s.TryGetProperty("queue", out var q) && q.ValueKind == JsonValueKind.Array)
             foreach (var a in q.EnumerateArray()) Queue.Add(new(a.GetProperty("id").GetUInt32(), a.GetProperty("action").GetInt32(),

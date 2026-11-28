@@ -26,6 +26,9 @@ public sealed class AreaLoader
 
     bool Walkable(int surface) => _surfaces.Get(surface, "Walk") == "1";
     bool Swimmable(int surface) => !Walkable(surface) && _surfaces.Get(surface, "IsWater") == "1";
+    /// <summary>Ground nobody can walk on that a flier may cross: water, lava and bottomless pits (walls, Nonwalk and the rest still block).</summary>
+    bool Flyable(int surface) => !Walkable(surface)
+        && (Swimmable(surface) || _surfaces.Get(surface, "Label") is "Lava" or "BottomlessPit");
 
     public Area Load(string resref)
     {
@@ -124,7 +127,7 @@ public sealed class AreaLoader
             {
                 int surface = f / 3 < mesh.FaceSurfaces.Length ? mesh.FaceSurfaces[f / 3] : 0;
                 wm.Add(Vector3.Transform(mesh.Vertices[mesh.Indices[f]], m), Vector3.Transform(mesh.Vertices[mesh.Indices[f + 1]], m),
-                    Vector3.Transform(mesh.Vertices[mesh.Indices[f + 2]], m), surface, Walkable(surface), owner, Swimmable(surface));
+                    Vector3.Transform(mesh.Vertices[mesh.Indices[f + 2]], m), surface, Walkable(surface), owner, Swimmable(surface), Flyable(surface));
             }
         }
     }

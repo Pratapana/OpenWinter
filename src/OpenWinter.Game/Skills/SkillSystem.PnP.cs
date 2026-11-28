@@ -23,7 +23,7 @@ public sealed partial class SkillSystem
     const int WeekDays = 7;
 
     public const string SkillSurvival = "Survival", SkillGatherInformation = "GatherInformation", SkillEscapeArtist = "EscapeArtist",
-        SkillAutohypnosis = "Autohypnosis", SkillProfession = "Profession";
+        SkillAutohypnosis = "Autohypnosis", SkillProfession = "Profession", SkillUseRope = "UseRope", SkillDisguise = "Disguise";
 
     /// <summary>The row of an added skill, or -1 when the module doesn't have it or classic rules are on.</summary>
     public int Added(string label)
@@ -40,7 +40,7 @@ public sealed partial class SkillSystem
     /// <summary>The added skills a player uses on purpose, as radial menu entries: (row, on itself, label).</summary>
     public IEnumerable<(int Skill, bool Self, string Label)> AddedActiveSkills()
     {
-        foreach (var (label, self) in new[] { (SkillSurvival, true), (SkillEscapeArtist, true), (SkillGatherInformation, false) })
+        foreach (var (label, self) in new[] { (SkillSurvival, true), (SkillEscapeArtist, true), (SkillGatherInformation, false), (SkillUseRope, false), (SkillDisguise, false), (SkillDecipher, false), (SkillForgery, false) })
             if (Added(label) is var row and >= 0) yield return (row, self, label);
     }
 
@@ -53,6 +53,10 @@ public sealed partial class SkillSystem
         {
             SkillSurvival => Track(c, skill),
             SkillEscapeArtist => EscapeBonds(c, skill),
+            SkillUseRope => target is Creature bound && BindWithRope(c, bound, skill),
+            SkillDisguise => target is Creature model && DisguiseAs(c, model, skill),
+            SkillDecipher => target is Item script && Decipher(c, script, skill),
+            SkillForgery => target is Item doc && Forge(c, doc, skill),
             _ => target is Creature who && GatherInformation(c, who, skill),
         };
     }
@@ -152,13 +156,62 @@ public sealed partial class SkillSystem
     /// <summary>Slips out of an entanglement: DC 20, or 25 for the Web spell's strands.</summary>
     bool EscapeBonds(Creature c, int skill)
     {
+        // A grapple: the holder lets go; the held creature rolls its Escape Artist against the holder's grapple check.
+        var grapple = _world.System<GrappleSystem>();
+        if (grapple.IsHolding(c)) { grapple.Release(c); return true; }
+        if (grapple.HolderOf(c) != null) return grapple.TryEscape(c, Bonus(c, skill));
         var held = c.Effects.Where(e => e.Type == NwRules.EffectEntangle).ToList();
         if (held.Count == 0) { Tell(c, "你没有被缠住。"); return false; }
         var spells = _world.Resources.TwoDA("spells");
         bool web = held.Any(e => e.SpellId >= 0 && e.SpellId < spells.RowCount && spells.Get(e.SpellId, "Label").Equals("Web", StringComparison.OrdinalIgnoreCase));
-        if (!Check(c, skill, web ? 25 : 20).Success) return false;
+        // Rope: the DC is 10 + the binder's Use Rope check.
+        int dc = held.Where(e => e.Tag is RopeTag or NetWeapon.Tag).Select(e => e.Ints.Length > 0 ? e.Ints[0] : 0).DefaultIfEmpty(0).Max();
+        if (dc <= 0) dc = web ? 25 : 20;
+        if (!Check(c, skill, dc).Success) return false;
         _world.System<EffectSystem>().RemoveWhere(c, e => e.Type == NwRules.EffectEntangle);
         Tell(c, "你挣脱了束缚。");
+        return true;
+    }
+
+    /// <summary>
+    /// Takes the look of another humanoid of about the same size, or takes the disguise off (the skill used on oneself, or on the one
+    /// being copied). The Disguise check is kept (OW_DISG_CHECK) as the number others' Spot checks have to beat.
+    /// </summary>
+    bool DisguiseAs(Creature c, Creature model, int skill)
+    {
+        if (model == c || (Disguise.IsDisguised(c) && c.Locals.Ints.GetValueOrDefault(Disguise.ModelLocal) == (int)model.Id))
+        {
+            if (!Disguise.IsDisguised(c)) { Tell(c, "你没有易容。"); return false; }
+            Disguise.Remove(_world, c);
+            Tell(c, "你卸下了易容。");
+            return true;
+        }
+        if (!Disguise.CanImitate(_world, c, model, out var why)) { Tell(c, why); return false; }
+        var roll = Check(c, skill, 0, feedback: false);
+        Disguise.Put(_world, c, model, roll.Total);
+        Tell(c, $"你扮成了 {Name(model)} 的样子（易容检定 {roll.Total}）。");
+        return true;
+    }
+
+    public const string RopeTag = "OW_ROPE";
+
+    /// <summary>
+    /// Ties up a creature that is helpless or that the user holds in a grapple: no check to bind it, but the knots hold against
+    /// Escape Artist at DC 10 + the Use Rope check (tabletop: the result of the check sets the DC).
+    /// </summary>
+    bool BindWithRope(Creature c, Creature target, int skill)
+    {
+        var grapple = _world.System<GrappleSystem>();
+        if (target == c || target.IsDead) return false;
+        bool held = grapple.HolderOf(target) == c;
+        if (!held && !Combat.CombatVision.Helpless(target)) { Tell(c, "对方既没被你抓住，也不是无助的，绑不住。"); return false; }
+        if (target.Effects.Any(e => e.Tag == RopeTag)) { Tell(c, "对方已经被绑住了。"); return false; }
+        var roll = Check(c, skill, 0, feedback: false);
+        int dc = 10 + roll.Total;
+        _world.System<EffectSystem>().Apply(new Scripting.Effect { Type = NwRules.EffectEntangle, Tag = RopeTag, Creator = c.Id, Ints = new[] { dc } },
+            Scripting.EffectConstants.Of(_world).Permanent, target, 0);
+        if (held) grapple.Release(c);
+        Tell(c, $"你把对方绑住了（挣脱难度 {dc}）。");
         return true;
     }
 

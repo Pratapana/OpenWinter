@@ -112,7 +112,9 @@ public sealed partial class CombatSystem
     public List<AttackOutcome> ProvokeShot(Creature shooter)
     {
         var results = new List<AttackOutcome>();
-        if (shooter.Area == null || shooter.IsPC && Difficulty.Setting(_world, "NoAoOWithRanged") != 0) return results;
+        // Tabletop rules: every shot at close quarters provokes, whatever the difficulty (the classic switch keeps the difficulty's rule).
+        if (shooter.Area == null || shooter.IsPC && !ForkClassRules.Pnp(_world) && Difficulty.Setting(_world, "NoAoOWithRanged") != 0) return results;
+        if (Creature is { } mine && ForkClassRules.NoShotProvocation(_world, shooter, mine.Weapons(shooter).Main)) return results;
         foreach (var o in shooter.Area.Objects.ToList())
         {
             if (o is not Creature c || c == shooter || c.IsDead || c.Plot || !c.InCombat || !CanAttack(c)) continue;

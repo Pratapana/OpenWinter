@@ -18,6 +18,7 @@ public sealed partial class CreatureCombatRules
         var c = a.Attacker;
         var s = Stats(a.Weapon);
         var d = new DamageRoll();
+        if (a.Thrown && a.Weapon != null && NetWeapon.IsNet(_w, a.Weapon.BaseItem)) return d;   // a net only entangles
         int mult = critical ? Math.Max(1, Critical(a).Multiplier) : 1;
         int baseType = PhysicalType(a, s);
         var source = DamageSource(a);
@@ -25,7 +26,7 @@ public sealed partial class CreatureCombatRules
         // A launcher's enhancement doesn't add damage (only damage power); melee and thrown weapons' does.
         int perRoll = StrengthDamage(a, s) + (a.Ranged && !a.Thrown ? 0 : Math.Max(0, Enhancement(a))) + SpecializationDamage(c, s)
             + ModeDamage(a) + FavoredEnemyDamage(a) + EnchantArrow(a) + SmiteDamage(a)
-            + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance));
+            + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + a.Insight + ForkClassRules.ConsecratedPenalty(_w, c);
         if (a.Ranged && Has(c, CombatK.FeatPointBlankShot) && a.Distance <= RF("POINT_BLANK_SHOT_MAX_RANGE", 5f))
             perRoll += RI("POINT_BLANK_SHOT_DAMAGE_BONUS", 1);
 
@@ -48,6 +49,7 @@ public sealed partial class CreatureCombatRules
             d.Add(baseType, a.Dice.Roll(RI("EPIC_BANE_OF_ENEMIES_DAMAGE_DICE", 2), RI("EPIC_BANE_OF_ENEMIES_DAMAGE_DIE", 6)));
         if (DirtyFightingActive(c)) d.Add(baseType, a.Dice.Roll(1, RI("DIRTY_FIGHTING_BONUS_DICE", 4)));
         SneakAttack(a, d, baseType);
+        if (a.Mighty > 0) d.Add(baseType, a.Dice.Roll(a.Mighty, 6));
 
         // Penalties.
         int penalty = 0;
@@ -212,6 +214,7 @@ public sealed partial class CreatureCombatRules
         }
         if (str <= 0) return str;
         if (a.OffHand) return str / 2;
+        if (!s.Unarmed && !s.Creature && a.Weapon != null && Weapons(c) is var (_, offHand, _) && ForkClassRules.UncannyBlow(_w, c, a.Weapon, offHand)) return str * 2;
         if (!s.Unarmed && !s.Creature && !s.IsDouble && (s.Wield == CombatK.WieldTwoHanded || s.Size > c.Size)) return str * 3 / 2;
         return str;
     }
@@ -312,7 +315,7 @@ public sealed partial class CreatureCombatRules
     }
 
     /// <summary>Sneak attack dice the attacker has (the best feat of each chain), and death attack dice.</summary>
-    public (int Sneak, int Death) SneakDice(Creature c)
+    public (int Sneak, int Death) SneakDice(Creature c, Item? weapon = null)
     {
         // Feats owned outright: feat.2da chains them by SUCCESSOR, and Death Attack 20's successor is Sneak Attack 10,
         // so following successors would give every rogue with Sneak Attack 10 twenty death attack dice.
@@ -321,6 +324,7 @@ public sealed partial class CreatureCombatRules
         foreach (var chain in CombatK.SneakAttackChains)
             for (int i = chain.Length - 1; i >= 0; i--)
                 if (owned.Contains(chain[i])) { sneak += i + 1; break; }
+        sneak += ForkClassRules.DaggerSneakDice(_w, c, weapon);
         int death = 0;
         for (int i = CombatK.DeathAttackChain.Length - 1; i >= 0; i--)
             if (owned.Contains(CombatK.DeathAttackChain[i])) { death = i + 1; break; }
@@ -334,6 +338,8 @@ public sealed partial class CreatureCombatRules
     void SneakAttack(AttackContext a, DamageRoll d, int baseType)
     {
         if (!SneakAttackApplies(a, out int sneak, out int death)) return;
+        // Bleeding Wound: one die less sneak damage, a wound that bleeds after the blow.
+        if (sneak + death > 1 && ForkClassRules.BleedingChosen(_w, a.Attacker, a.Weapon)) { sneak--; d.Bleed = true; }
         int amount = a.Dice.Roll(sneak + death, 6);
         d.Add(baseType, amount);
         d.Sneak = amount;
@@ -352,7 +358,7 @@ public sealed partial class CreatureCombatRules
         sneak = death = 0;
         if (!(a.TargetDeniedDex || a.FlatFooted || a.Flanked) || a.Target is not Creature) return false;
         if (a.Ranged && a.Distance > RF("MAX_RANGED_SNEAK_ATTACK_DISTANCE", 10f)) return false;
-        (sneak, death) = SneakDice(a.Attacker);
+        (sneak, death) = SneakDice(a.Attacker, a.Weapon);
         if (!(a.TargetDeniedDex || a.FlatFooted)) death = 0;
         return sneak + death > 0;
     }
