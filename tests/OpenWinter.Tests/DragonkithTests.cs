@@ -50,4 +50,23 @@ public class DragonkithTests
         Assert.Equal(2, ForkClassRules.TakeMighty(pc));
         Assert.Equal(0, ForkClassRules.TakeMighty(pc));
     }
+
+    [DataFact]
+    public void AFoeCanBeNamedByAppearanceInsteadOfRace()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Slayer");
+        var w = f.Server.World; var pc = session.Creature!;
+        var source = new MemorySource("fork foe by looks");
+        source.Set(ResKey.Of("fork_foe", ResType.TwoDA), Table("2DA V2.0||   Feat Group Race Bonus Skills Damage RangedFeet Appearance|0 27070 slayer 7 2 Spot 1 30 413,414|"));
+        w.Resources.AddFirst(source);
+        pc.Feats.Add(27070);
+        int spot = 0;
+        var skills = w.Resources.TwoDA("skills");
+        for (int i = 0; i < skills.RowCount; i++) if (skills.Get(i, "Label") == "Spot") spot = i;
+        var flayer = w.Creatures.FromBlueprint("nw_goblina")!; flayer.AppearanceType = 413; flayer.Race = 7;
+        var beholder = w.Creatures.FromBlueprint("nw_goblina")!; beholder.AppearanceType = 417; beholder.Race = 7;   // an aberration, but not a mind flayer
+        Assert.Equal(2, ForkClassRules.FoeSkillBonus(w, pc, flayer, spot));
+        Assert.Equal(0, ForkClassRules.FoeSkillBonus(w, pc, beholder, spot));
+    }
 }

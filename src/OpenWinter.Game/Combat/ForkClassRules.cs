@@ -18,7 +18,8 @@ public static class ForkClassRules
     /// <summary>
     /// fork_foe.2da: Feat, Group, Race, Bonus, Skills (skills.2da labels, comma separated), Damage (1 = also weapon
     /// damage), RangedFeet (ranged damage only this close). Within a group only the best row counts (a feat series
-    /// such as +2/+4/+6); different groups add up.
+    /// such as +2/+4/+6); different groups add up. An optional Appearance column (appearance.2da rows, comma separated)
+    /// names the foe by looks instead of by race (the Illithid Slayer's mind flayers, who share Aberration with much else).
     /// </summary>
     static int FoeTotal(World w, Creature c, GameObject? target, Func<TwoDA, int, bool> wanted)
     {
@@ -29,7 +30,7 @@ public static class ForkClassRules
         for (int i = 0; i < table.RowCount; i++)
         {
             int feat = table.GetInt(i, "Feat", -1), bonus = table.GetInt(i, "Bonus", 0);
-            if (feat < 0 || bonus == 0 || !wanted(table, i) || !t.IsRace(table.GetInt(i, "Race", -1))
+            if (feat < 0 || bonus == 0 || !wanted(table, i) || !IsFoe(table, i, t)
                 || !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
             best ??= new();
             var group = table.Get(i, "Group");
@@ -37,6 +38,11 @@ public static class ForkClassRules
         }
         return best?.Values.Sum() ?? 0;
     }
+
+    static bool IsFoe(TwoDA table, int row, Creature t) =>
+        table.Get(row, "Appearance") is { Length: > 0 } looks && looks != "****"
+            ? looks.Split(',').Any(x => int.TryParse(x, out int a) && a == t.AppearanceType)
+            : t.IsRace(table.GetInt(row, "Race", -1));
 
     /// <summary>The bonus on a skill check made about or against this creature.</summary>
     public static int FoeSkillBonus(World w, Creature c, GameObject? target, int skill)
