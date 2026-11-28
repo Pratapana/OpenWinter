@@ -92,7 +92,7 @@ public class InvisibleBladeTests
         var target = w.Creatures.FromBlueprint("nw_goblina")!;
         var other = w.Creatures.FromBlueprint("nw_goblina")!;
         Assert.False(ForkClassRules.Feinted(pc, target));
-        target.Locals.Ints[ForkClassRules.FeintByLocal] = (int)pc.Id;
+        target.Locals.Objects[ForkClassRules.FeintByLocal] = pc.Id;
         Assert.True(ForkClassRules.Feinted(pc, target));
         Assert.False(ForkClassRules.Feinted(other, target));
     }

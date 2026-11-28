@@ -174,7 +174,7 @@ public static class ForkClassRules
     }
 
     /// <summary>Uncanny Feint: the target is denied its Dexterity bonus against this attacker's next attack.</summary>
-    public static bool Feinted(Creature attacker, Creature target) => target.Locals.Ints.GetValueOrDefault(FeintByLocal) == (int)attacker.Id;
+    public static bool Feinted(Creature attacker, Creature target) => target.Locals.Objects.GetValueOrDefault(FeintByLocal) == attacker.Id;
 
     // ------------------------------------------------------------------ Elocater
     public const int FeatOpportunistic2 = 27029, FeatOpportunistic4 = 27030, FeatOpportunistic6 = 27031;
