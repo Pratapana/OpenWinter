@@ -212,7 +212,7 @@ static class ObjectFunctions
         var loc = c.L(2);
         var area = c.World.Get(loc.Area) as Area;
         int filter = c.I(4, 1);
-        float size = c.F(1) * (c.World.System<Spells.SpellSystem>().ImpactMeta == Rules.ForkMetaMagic.Widen ? 2f : 1f);   // Widen Spell
+        float size = c.F(1) * ((c.World.System<Spells.SpellSystem>().ImpactMeta & Rules.ForkMetaMagic.Widen) != 0 ? 2f : 1f);   // Widen Spell
         var test = ShapeTest(c.I(0), size, loc.Position, c.V(5), c.Self);
         var list = new List<uint>();
         if (area != null && test != null)

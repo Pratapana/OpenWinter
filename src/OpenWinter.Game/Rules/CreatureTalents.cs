@@ -83,7 +83,7 @@ public static partial class CreatureRules
                     foreach (var m in cc.Memorized[lvl])
                     {
                         if (!m.Ready || m.Spell < 0) continue;
-                        if (m.Meta != NwRules.MetaNone && !HasFeat(w, c, CastSlots.MetaFeat(w, m.Meta), ignoreUses: true)) continue;
+                        if (m.Meta != NwRules.MetaNone && !ForkMetaMagic.HasFeats(w, c, m.Meta)) continue;
                         foreach (var t in SpellInstances(m.Spell, m.Meta, SpellLevelForClass(w, cc.Class, m.Spell), true)) yield return t;
                     }
             }

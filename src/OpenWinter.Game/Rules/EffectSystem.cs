@@ -338,7 +338,7 @@ public sealed partial class EffectSystem : IWorldSystem
     void ApplyInstant(Effect e, GameObject target, int durationType, float duration)
     {
         var k = K;
-        if (e.Type == k.Heal) ApplyHeal(e, target);
+        if (e.Type == k.Heal) ApplyHeal(_world.System<Spells.SpellSystem>().AdjustHeal(e, target), target);
         // A negative amount deals 1 point, like the original.
         else if (e.Type == k.Damage) ApplyDamage(_world.System<Spells.SpellSystem>().AdjustDamage(e, target), target);
         else if (e.Type == k.Death) HitPoints.Kill(_world, target, e.Creator, e.Ints[0] != 0);

@@ -377,7 +377,7 @@ public sealed partial class CastSpellAction : GameAction
     }
 
     /// <summary>Whether the cast has this metamagic, from its slot or for free.</summary>
-    bool Has(World world, GameObject owner, int meta) => (_slot?.Meta ?? NwRules.MetaNone) == meta || (AutoMeta(world, owner) & meta) != 0;
+    bool Has(World world, GameObject owner, int meta) => ((_slot?.Meta ?? NwRules.MetaNone) & meta) == meta || (AutoMeta(world, owner) & meta) != 0;
 
     float ConjureSeconds(World world, GameObject owner, int meta)
     {
