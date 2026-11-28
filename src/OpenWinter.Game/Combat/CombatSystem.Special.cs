@@ -102,7 +102,18 @@ public sealed partial class CombatSystem
                 int maxSize = att.Size + (a.SpecialAttack == CombatK.SpecialImprovedKnockdown ? 2 : 1);
                 if (t.Size > maxSize) { o.Feedback.Add("Target too large"); break; }
                 int sizeBonus = (t.Size - att.Size) * RI("KNOCKDOWN_CREATURE_SIZE_MODIFIER", 4);
-                if (SkillCheck(t, CombatK.SkillDiscipline, attackTotal - sizeBonus)) { o.Feedback.Add("Discipline: resisted"); break; }
+                if (SkillCheck(t, CombatK.SkillDiscipline, attackTotal - sizeBonus))
+                {
+                    o.Feedback.Add("Discipline: resisted");
+                    if (a.SpecialFeat == ForkClassRules.FeatExoticTrip && ForkClassRules.CounterTrips(_world, att, t, a.Dice))
+                    {
+                        // Tabletop rules: a failed trip may be turned on the tripper. (The tabletop lets the tripper drop the weapon to
+                        // stay on his feet; with no way to ask, he always takes the fall.)
+                        ApplyEffect(MakeEffect("KNOCKDOWN", t), att, RF("KNOCKDOWN_EFFECT_DURATION", 6f));
+                        o.Feedback.Add("Counter-tripped");
+                    }
+                    break;
+                }
                 ApplyEffect(MakeEffect("KNOCKDOWN", att), t, RF("KNOCKDOWN_EFFECT_DURATION", 6f));
                 o.Feedback.Add("Knocked Down");
                 break;

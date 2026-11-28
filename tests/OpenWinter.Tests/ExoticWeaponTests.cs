@@ -164,4 +164,25 @@ public class ExoticWeaponTests
         w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;                    // the original lets any attack carry it
         Assert.Equal(CombatK.FeatStunningFist, Used(sword));
     }
+
+    sealed class Fixed(params int[] values) : IDice
+    {
+        int _i;
+        public int Roll(int sides) => values[_i++ % values.Length];
+    }
+
+    [DataFact]
+    public void AFailedTripCanBeTurnedOnTheTripperUnderTheTabletopRulesOnly()
+    {
+        var (f, pc, w, _) = Setup(); using var _ = f;
+        var target = w.Creatures.FromBlueprint("nw_goblina")!;
+        pc.Size = 3; target.Size = 3;
+        Assert.True(ForkClassRules.CounterTrips(w, pc, target, new Fixed(20, 1)));    // the target rolls 20, the tripper 1
+        Assert.False(ForkClassRules.CounterTrips(w, pc, target, new Fixed(1, 20)));
+        pc.Size = 5; target.Size = 3;
+        Assert.False(ForkClassRules.CounterTrips(w, pc, target, new Fixed(20, 1)));   // not against a much larger tripper
+        pc.Size = 3;
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.False(ForkClassRules.CounterTrips(w, pc, target, new Fixed(20, 1)));   // classic: no counter-trip
+    }
 }

@@ -329,6 +329,18 @@ public static class ForkClassRules
     public static bool StunningFistAllowed(World w, Creature c, Item? weapon) =>
         !Pnp(w) || weapon == null || (IsExotic(w, weapon) && Owns(w, c, FeatStunningBlow));
 
+    /// <summary>
+    /// The counter-trip after a failed trip with an exotic weapon (tabletop rules): the target makes an opposed trip check (d20 + base
+    /// attack bonus + Strength modifier + size modifier, as in a grapple) against the tripper's, and wins ties. Not against a
+    /// tripper more than one size larger.
+    /// </summary>
+    public static bool CounterTrips(World w, Creature tripper, Creature target, IDice dice)
+    {
+        if (!Pnp(w) || tripper.IsDead || target.IsDead || tripper.Size > target.Size + 1) return false;
+        int theirs = dice.Roll(20) + GrappleSystem.Bonus(w, target), mine = dice.Roll(20) + GrappleSystem.Bonus(w, tripper);
+        return theirs >= mine;
+    }
+
     /// <summary>Close-Quarters Combat: shooting an exotic ranged weapon provokes no attack of opportunity.</summary>
     public static bool NoShotProvocation(World w, Creature shooter, Item? weapon) =>
         weapon != null && IsExotic(w, weapon) && Owns(w, shooter, FeatCloseQuarters);
