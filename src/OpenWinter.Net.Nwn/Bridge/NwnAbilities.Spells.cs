@@ -18,16 +18,21 @@ public sealed partial class NwnAbilities
         foreach (var m in MetaFeats) yield return m;
         for (int i = 0, n = data.TwoDARowCount("fork_metamagic"); i < n; i++)
             if (int.TryParse(data.TwoDA("fork_metamagic", i, "Meta"), out int meta) && meta > 32 && int.TryParse(data.TwoDA("fork_metamagic", i, "Feat"), out int feat))
-                yield return (meta, feat, data.TwoDA("fork_metamagic", i, "Name"));
+            {
+                string name = data.TwoDA("fork_metamagic", i, "Name");
+                if (meta == 512)    // Heighten Spell: one entry for each number of levels (the metamagic value carries it above bit 10)
+                    for (int by = 1; by <= 9; by++) yield return (512 | (by << 10), feat, $"{name} +{by}");
+                else yield return (meta, feat, name);
+            }
     }
 
     /// <summary>Spell levels a metamagic adds (METAMAGIC_* bit), less what the creature's feats take off (fork_metacut.2da; never below one).</summary>
     int MetaCost(int meta)
     {
-        int cost = meta switch { 1 => 2, 2 => 1, 4 => 3, 8 => 4, 16 => 1, 32 => 1, _ => ExtraCost(meta) };
+        int cost = meta switch { 1 => 2, 2 => 1, 4 => 3, 8 => 4, 16 => 1, 32 => 1, _ => (meta & 1023) == 512 ? (meta >> 10) & 15 : ExtraCost(meta) };
         int cut = 0;
         for (int i = 0, n = data.TwoDARowCount("fork_metacut"); i < n; i++)
-            if (int.TryParse(data.TwoDA("fork_metacut", i, "Meta"), out int m) && m == meta && int.TryParse(data.TwoDA("fork_metacut", i, "Feat"), out int f)
+            if (int.TryParse(data.TwoDA("fork_metacut", i, "Meta"), out int m) && m == (meta & 1023) && int.TryParse(data.TwoDA("fork_metacut", i, "Feat"), out int f)
                 && _feats.ContainsKey(f) && int.TryParse(data.TwoDA("fork_metacut", i, "Cut"), out int c))
                 cut = Math.Max(cut, c);
         return cost == 0 ? 0 : Math.Max(1, cost - cut);

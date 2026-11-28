@@ -122,7 +122,8 @@ public static class SpellSlots
 
     // SetMemorizedSpell can store unsupported combinations. The original rejects them when casting.
     static bool AllowsMeta(World w, int spell, int meta) =>
-        meta == NwRules.MetaNone || (SpellTable.MetaMagicMask(w, spell) & meta) == meta;
+        meta == NwRules.MetaNone || (ForkMetaMagic.Base(meta) >= ForkMetaMagic.Persistent && ForkMetaMagic.Classic(w) ? false
+            : (SpellTable.MetaMagicMask(w, spell) & ForkMetaMagic.Base(meta)) == ForkMetaMagic.Base(meta));
 
     static SpellSlot? FindMemorized(World w, Creature c, int ci, int spell, int meta, int domainLevel, bool spontaneous)
     {
@@ -165,12 +166,11 @@ public static class SpellSlots
             {
                 var m = list[i];
                 if (m.Spell != spell || !m.Ready || !MetaMatches(meta, m.Meta) || !AllowsMeta(w, spell, m.Meta)) continue;
-                bool heighten = ForkMetaMagic.Variable(m.Meta);   // a heightened spell sits in any higher slot and counts as that level
-                if (heighten ? lvl <= level : lvl != level + CreatureRules.MetaMagicCost(w, c, m.Meta)) continue;
+                if (lvl != level + CreatureRules.MetaMagicCost(w, c, m.Meta)) continue;
                 return new SpellSlot
                 {
                     Kind = SlotKind.Memorized, ClassIndex = ci, Class = cc.Class, SlotLevel = lvl, SlotIndex = i,
-                    SpellLevel = heighten ? lvl : level, Meta = m.Meta, Domain = domain,
+                    SpellLevel = level + ForkMetaMagic.HeightenBy(m.Meta), Meta = m.Meta, Domain = domain,
                 };
             }
         }
@@ -185,12 +185,9 @@ public static class SpellSlots
         int m = meta == MetaAny ? NwRules.MetaNone : meta;
         if (!AllowsMeta(w, spell, m)) return null;
         if (m != NwRules.MetaNone && !CreatureRules.HasFeat(w, c, MetaFeat(w, m), ignoreUses: true)) return null;
-        // A heightened spell goes in the lowest higher slot there is a free one of.
-        int slotLevel = ForkMetaMagic.Variable(m)
-            ? Enumerable.Range(level + 1, Math.Max(0, 9 - level)).FirstOrDefault(l => CreatureRules.SlotsLeft(w, c, ci, l) > 0)
-            : level + CreatureRules.MetaMagicCost(w, c, m);
-        if (slotLevel <= 0 || slotLevel > 9 || CreatureRules.SlotsLeft(w, c, ci, slotLevel) <= 0) return null;
-        return new SpellSlot { Kind = SlotKind.Known, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SpellLevel = ForkMetaMagic.Variable(m) ? slotLevel : level, Meta = m };
+        int slotLevel = level + CreatureRules.MetaMagicCost(w, c, m);
+        if (slotLevel > 9 || CreatureRules.SlotsLeft(w, c, ci, slotLevel) <= 0) return null;
+        return new SpellSlot { Kind = SlotKind.Known, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SpellLevel = level + ForkMetaMagic.HeightenBy(m), Meta = m };
     }
 
     /// <summary>Uses up a slot found by <see cref="Find"/>.</summary>

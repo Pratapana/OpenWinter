@@ -22,7 +22,7 @@ public static class SpellbookRequests
 
     /// <summary><see cref="MetaFeats"/> plus the metamagic the module adds (fork_metamagic.2da).</summary>
     public static IEnumerable<(int Meta, int Feat, string Name)> MetaFeatsOf(World w) =>
-        MetaFeats.Concat(ForkMetaMagic.Extra(w).Select(m => (m.Meta, m.Feat, m.Name)));
+        MetaFeats.Concat(ForkMetaMagic.Listed(w));
 
     [ClientRequest("spellbook")]
     static void Spellbook(Request r) => SendBook(r);
@@ -75,13 +75,10 @@ public static class SpellbookRequests
         if (!SpellTable.Exists(w, spell)) return "Unknown spell.";
         if (meta != 0 && !MetaFeatsOf(w).Any(m => m.Meta == meta && CreatureRules.HasFeat(w, c, m.Feat, ignoreUses: true)))
             return "You don't have that metamagic feat.";
-        if (meta != 0 && (MetaMagicAllowed(w, spell) & meta) == 0) return "That metamagic can't be applied to this spell.";
+        if (meta != 0 && (MetaMagicAllowed(w, spell) & ForkMetaMagic.Base(meta)) == 0) return "That metamagic can't be applied to this spell.";
         bool domain = c.DomainSlots.Contains((ci, level, slot));
-        // Heighten Spell: any slot above the spell's own level will do.
-        bool fits = ForkMetaMagic.Variable(meta)
-            ? Enumerable.Range(0, level).Any(b => Preparable(w, c, ci, b, domain).Contains(spell))
-            : level - CreatureRules.MetaMagicCost(w, c, meta) is var baseLevel and >= 0 && Preparable(w, c, ci, baseLevel, domain).Contains(spell);
-        if (!fits) return "You can't prepare that spell in this slot.";
+        int baseLevel = level - CreatureRules.MetaMagicCost(w, c, meta);
+        if (baseLevel < 0 || !Preparable(w, c, ci, baseLevel, domain).Contains(spell)) return "You can't prepare that spell in this slot.";
         list[slot] = (spell, meta, false);
         return null;
     }
@@ -210,7 +207,7 @@ public static class SpellbookRequests
             formAbilities,
             // Metamagic feats the character has, for preparing spells with them.
             metamagic = MetaFeatsOf(w).Where(m => CreatureRules.HasFeat(w, c, m.Feat, ignoreUses: true))
-                .Select(m => new { meta = m.Meta, name = m.Name, levels = Math.Max(ForkMetaMagic.Variable(m.Meta) ? 1 : 0, CreatureRules.MetaMagicCost(w, c, m.Meta)), variable = ForkMetaMagic.Variable(m.Meta), icon = featTable.Get(m.Feat, "ICON").ToLowerInvariant() }).ToArray(),
+                .Select(m => new { meta = m.Meta, name = m.Name, levels = CreatureRules.MetaMagicCost(w, c, m.Meta), icon = featTable.Get(m.Feat, "ICON").ToLowerInvariant() }).ToArray(),
             info = used.Select(spell => new
             {
                 spell,

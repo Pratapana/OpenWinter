@@ -24,20 +24,42 @@ public static class ForkMetaMagic
     /// </summary>
     public const int Enlarge = 128, Widen = 256, Heighten = 512;
 
-    /// <summary>Metamagic whose slot level the caster picks (Heighten).</summary>
-    public static bool Variable(int meta) => meta == Heighten;
+    /// <summary>
+    /// Heighten Spell raises a spell by a number of levels the caster picks (1–9), so its metamagic value carries that number above bit 10:
+    /// <see cref="HeightenMeta"/>(3) is Heighten Spell +3. Everything that works out a slot level from the metamagic then needs no special case.
+    /// </summary>
+    public const int HeightenShift = 10, BaseMask = (1 << HeightenShift) - 1;
+
+    public static int Base(int meta) => meta & BaseMask;
+    public static bool IsHeighten(int meta) => Base(meta) == Heighten;
+    public static int HeightenBy(int meta) => IsHeighten(meta) ? (meta >> HeightenShift) & 15 : 0;
+    public static int HeightenMeta(int levels) => Heighten | (levels << HeightenShift);
+
+    /// <summary>The module local OW_RULES_CLASSIC (1): the original game's metamagic only.</summary>
+    public static bool Classic(World w) => w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0;
 
     public static IEnumerable<(int Meta, int Feat, int Cost, string Name)> Extra(World w)
     {
+        if (Classic(w)) yield break;
         var t = w.Resources.TwoDA("fork_metamagic");
         for (int r = 0; r < t.RowCount; r++)
             if (t.GetInt(r, "Meta", 0) is > 32 and var meta && t.GetInt(r, "Feat", -1) is >= 0 and var feat)
                 yield return (meta, feat, t.GetInt(r, "Cost", 1), t.Get(r, "Name"));
     }
 
-    public static int Feat(World w, int meta) => Extra(w).FirstOrDefault(m => m.Meta == meta) is { Meta: > 0 } e ? e.Feat : -1;
+    public static int Feat(World w, int meta) => Extra(w).FirstOrDefault(m => m.Meta == Base(meta)) is { Meta: > 0 } e ? e.Feat : -1;
 
-    public static int Cost(World w, int meta) => Extra(w).FirstOrDefault(m => m.Meta == meta) is { Meta: > 0 } e ? e.Cost : 0;
+    public static int Cost(World w, int meta) => IsHeighten(meta) ? (Classic(w) ? 0 : HeightenBy(meta))
+        : Extra(w).FirstOrDefault(m => m.Meta == meta) is { Meta: > 0 } e ? e.Cost : 0;
+
+    /// <summary>The metamagic a feat lets a caster prepare, as the spellbook lists it (Heighten Spell once for each number of levels).</summary>
+    public static IEnumerable<(int Meta, int Feat, string Name)> Listed(World w)
+    {
+        foreach (var m in Extra(w))
+            if (m.Meta == Heighten)
+                for (int n = 1; n <= 9; n++) yield return (HeightenMeta(n), m.Feat, $"{m.Name} +{n}");
+            else yield return (m.Meta, m.Feat, m.Name);
+    }
 
     /// <summary>
     /// The metamagic a spell of this level gets for free (the Automatic Quicken, Silent and Still Spell feats): fork_autometa.2da
