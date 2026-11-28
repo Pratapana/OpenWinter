@@ -5,6 +5,9 @@ namespace OpenWinter.Client.UI;
 /// <summary>One line of an item's properties or requirements in a tooltip.</summary>
 public sealed record ItemLine(string Text, bool Bad = false, bool Temporary = false, bool Met = true);
 
+/// <summary>抄录卷轴时能选的职业（服务端算好的候选；≥2 个时轮盘出二级菜单）。</summary>
+public sealed record LearnClass(int Class, string Name, int Level);
+
 /// <summary>
 /// The tooltip details the server sends with every item ("info"): base type and category, weapon or
 /// armour figures, properties, requirements, charges, weight (tenths of a pound), value and flags.
@@ -16,9 +19,11 @@ public sealed record ItemInfo
     public string ArmorWeight = "";
     public string? InventorySound;
     public int MaxDex = -1, CheckPenalty, SpellFailure;
-    public bool HasArmor, Plot, Stolen, Cursed, Usable;
+    public bool HasArmor, Plot, Stolen, Cursed, Usable, Learn;
     public List<ItemLine> Properties = new();
     public List<ItemLine> Requirements = new();
+    /// <summary>这张卷轴现在能抄进哪些职业的法术书（≥2 个时轮盘出二级菜单）。</summary>
+    public List<LearnClass> LearnClasses = new();
 
     public bool IsMagic => Properties.Count > 0;
 
@@ -34,8 +39,15 @@ public sealed record ItemInfo
             InventorySound = e.TryGetProperty("inventorySound", out var sound) && sound.ValueKind == JsonValueKind.String ? sound.GetString() : null,
             Panel = I("panel", 1), AC = I("ac", -1), Charges = I("charges", -1), Weight = I("weight"), Value = I("value", -1),
             MaxStack = I("maxStack", 1), Width = I("width", 1), Height = I("height", 1), Slots = I("slots"),
-            Plot = B("plot"), Stolen = B("stolen"), Cursed = B("cursed"), Usable = B("usable"),
+            Plot = B("plot"), Stolen = B("stolen"), Cursed = B("cursed"), Usable = B("usable"), Learn = B("learn"),
         };
+        if (e.TryGetProperty("learnClasses", out var lc) && lc.ValueKind == JsonValueKind.Array)
+            foreach (var l in lc.EnumerateArray())
+                if (l.ValueKind == JsonValueKind.Object)
+                    info.LearnClasses.Add(new LearnClass(
+                        l.TryGetProperty("class", out var cid) ? cid.GetInt32() : 0,
+                        l.TryGetProperty("name", out var nm) ? nm.GetString() ?? "" : "",
+                        l.TryGetProperty("level", out var lv) ? lv.GetInt32() : 0));
         if (e.TryGetProperty("armor", out var a) && a.ValueKind == JsonValueKind.Object)
         {
             info.HasArmor = true;

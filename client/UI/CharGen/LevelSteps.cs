@@ -23,6 +23,37 @@ public sealed class LevelSteps
     /// <summary>Asks the server to fill one part ("skills", "feats", "spells") from the class package.</summary>
     public Action<string>? Recommend;
 
+    /// <summary>
+    /// 每步的滚动位置。选一个法术/专长会整步重绘，重绘后靠它把列表滚回原来的位置，
+    /// 否则光标在表尾时点一下就被弹回第一排。
+    /// </summary>
+    public readonly Dictionary<string, int> ScrollMemory = [];
+
+    /// <summary>专长搜索框的内容：重绘后要保留，否则选一个专长搜索词就没了。</summary>
+    public string FeatFilter = "";
+
+    /// <summary>
+    /// 记住这个滚动条的位置，并在下一次重绘后把它恢复。
+    /// 直接赋值会被 clamp 回 0（那时内容还没排版），所以走 <c>CallDeferred</c>，和选项页同一套做法。
+    /// </summary>
+    void KeepScroll(ScrollContainer scroll, string key)
+    {
+        if (ScrollMemory.TryGetValue(key, out int remembered) && remembered > 0)
+            Callable.From(() => { if (GodotObject.IsInstanceValid(scroll)) scroll.ScrollVertical = remembered; }).CallDeferred();
+        scroll.GetVScrollBar().ValueChanged += value => ScrollMemory[key] = (int)value;
+    }
+
+    /// <summary>同 <see cref="KeepScroll"/>，给 <see cref="ItemList"/> 用（专长那两栏）。</summary>
+    void KeepListScroll(ItemList list, string key)
+    {
+        if (ScrollMemory.TryGetValue(key, out int remembered) && remembered > 0)
+            Callable.From(() =>
+            {
+                if (GodotObject.IsInstanceValid(list)) list.GetVScrollBar().Value = remembered;
+            }).CallDeferred();
+        list.GetVScrollBar().ValueChanged += value => ScrollMemory[key] = (int)value;
+    }
+
     static Control Waiting() => Ui.Text("Waiting for the server…", Ui.TextStyle.Secondary);
 
     /// <summary>The budget banner at the top of a step: a label, a big remaining count and a note.</summary>
@@ -173,7 +204,7 @@ public sealed class LevelSteps
                 box.AddChild(strip);
             }
         }
-        var filter = new LineEdit { PlaceholderText = "Search feats", ClearButtonEnabled = true };
+        var filter = new LineEdit { PlaceholderText = "Search feats", ClearButtonEnabled = true, Text = FeatFilter };
         box.AddChild(filter);
         var lists = Ui.HBox(10);
         lists.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
@@ -181,6 +212,9 @@ public sealed class LevelSteps
         box.AddChild(lists);
         var available = new ItemList { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill, FixedIconSize = new Vector2I(30, 30) };
         var chosen = new ItemList { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill, FixedIconSize = new Vector2I(30, 30) };
+        // 选一个专长会整步重绘：两栏的滚动位置要留住
+        KeepListScroll(available, "feats-available");
+        KeepListScroll(chosen, "feats-chosen");
         foreach (var l in new[] { available, chosen }) l.AddThemeFontSizeOverride("font_size", Palette.FontSmall + 1);
         var left = Ui.VBox(6);
         left.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -215,7 +249,7 @@ public sealed class LevelSteps
             }
         }
         FillAvailable();
-        filter.TextChanged += _ => FillAvailable();
+        filter.TextChanged += _ => { FeatFilter = filter.Text; FillAvailable(); };
         foreach (var f in ch.Feats)
         {
             int i = chosen.AddItem(Model.FeatName(f), ChargenModel.Icon(Content, Model.Feats.GetValueOrDefault(f)?.Icon ?? ""));
@@ -277,6 +311,7 @@ public sealed class LevelSteps
         }
         var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         box.AddChild(scroll);
+        KeepScroll(scroll, "spells");
         var content = Ui.VBox(10);
         content.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         scroll.AddChild(Ui.Pad(content, 2, 2, 12, 2));

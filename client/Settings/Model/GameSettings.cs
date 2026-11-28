@@ -213,6 +213,14 @@ public sealed class InterfaceSettings
     /// empty slots (quickbarradial, encumberspeed); on by default (a deliberate difference), off for the original's look.
     /// </summary>
     public bool QuickbarKeyLabels { get; set; } = true;
+    /// <summary>快捷施法窗口里在每个法术图标下方显示法术名。</summary>
+    public bool QuickCastNames { get; set; } = true;
+    /// <summary>快捷施法窗口的缩放倍率（0.6-1.6），作用在基准尺寸上。</summary>
+    public float QuickCastScale { get; set; } = 1f;
+    /// <summary>快捷施法的悬浮提示：0 = 完整法术卡，1 = 只显示法术名，2 = 不显示。</summary>
+    public int QuickCastTip { get; set; }
+    /// <summary>快捷施法窗口底图的不透明度（0 = 全透明，1 = 不透明）。</summary>
+    public float QuickCastOpacity { get; set; } = 0.72f;
     /// <summary>The modern interface shows the second (Shift) and third (Ctrl) quickbar above the first.</summary>
     public bool QuickbarRow2 { get; set; }
     public bool QuickbarRow3 { get; set; }
@@ -222,6 +230,8 @@ public sealed class InterfaceSettings
     public int OverheadTextSize { get; set; } = 16;
     /// <summary>Nameplates: 0 off, 1 text only, 2 text, portrait and bubble (NWN's Text bubble mode).</summary>
     public int TextBubbleMode { get; set; } = 1;
+    /// <summary>回合动作规则：0 = NWN 经典（只显示进度条，不拦）；1 = PnP（一轮一个标准/迅捷/立即动作，全力攻击后不能再做标准动作）。</summary>
+    public int TurnRules { get; set; }
     /// <summary>The main menu's backdrop: "" the default scene, "module" the configured module, "none", or a named scene id.</summary>
     public string MenuScene { get; set; } = "";
     /// <summary>"classic" (the default): the original game's interface, drawn from its own art; or "modern". Takes effect on the next menu or game.</summary>

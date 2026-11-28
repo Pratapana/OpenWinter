@@ -33,6 +33,11 @@ public sealed partial class InventorySystem
         if (type.Length == 0 && valid) type = bi.Get(item.BaseItem, "label");
         type = type.TrimEnd('*', ' ');
         string category = Category(item.BaseItem);
+        // 这张卷轴能抄进哪些职业的书（决定轮盘上是直接抄还是弹二级菜单）
+        List<object> learnClasses = viewer is { } viewerPc
+            ? global::OpenWinter.Game.Rules.ScrollScribing.Candidates(_world, viewerPc, item)
+                .Select(c => (object)new { @class = c.Class, name = c.Name, spell = c.Spell, level = c.Level }).ToList()
+            : new List<object>();
 
         // Weapons: dice, damage type, critical range.
         string damage = "", damageType = "", critical = "";
@@ -158,6 +163,10 @@ public sealed partial class InventorySystem
             width = valid ? Math.Max(1, bi.GetInt(item.BaseItem, "InvSlotWidth", 1)) : 1,
             height = valid ? Math.Max(1, bi.GetInt(item.BaseItem, "InvSlotHeight", 1)) : 1,
             slots = Rules.EquipableSlots(item.BaseItem),
+            // 卷宗学者（Archivist）能从这张卷轴上抄录法术时，物品轮盘里多一个「学习法术」。
+            // 能抄的职业 ≥2 时客户端会展开二级菜单让玩家选；只有 1 个就直接抄。
+            learn = viewer != null && learnClasses.Count > 0,
+            learnClasses,
         };
     }
 

@@ -44,6 +44,16 @@ public static class HitPoints
     public static int DeathThreshold(World world, Creature c) => c.IsPC ? Nwnx.Plugins.NwnxTweaks.Of(world).PlayerDyingHpLimit : PlayerDeathThreshold;
     const int PhysicalTypes = 1 | 2 | 4, BaseWeaponDamage = 4096;
 
+    /// <summary>
+    /// 不该参与伤害播报的物体：没有生命值的，或者标记为静态（纯装饰）的可放置物。
+    /// 有血量且非静态的（门、查询台等）照常播报真实伤害。
+    /// </summary>
+    public static bool Indestructible(GameObject o) =>
+        o is not Creature && (Maximum(o) <= 0 || o is Placeable { Static: true });
+
+    /// <summary>有生命值但不掉血（剧情标记）：伤害照常播报，血条不动。</summary>
+    public static bool TakesNoDamage(GameObject o) => o.Plot;
+
     public static int Current(GameObject o) => o switch
     {
         Creature c => c.CurrentHitPoints,
@@ -132,6 +142,7 @@ public static class HitPoints
         bool defended = false)
     {
         if (IsDead(target) || target is Creature { Player.IsAreaLoading: true } || target is not (Creature or Placeable or Door)) return 0;
+        if (Indestructible(target)) return 0;
         if (target is Creature init) CreatureRules.EnsureInit(world, init);
         var k = EffectConstants.Of(world);
         var effects = world.System<EffectSystem>();
@@ -205,7 +216,8 @@ public static class HitPoints
         }
 
         int before = Current(target);
-        if (!target.Plot && hpLoss > 0)
+        bool noDamage = TakesNoDamage(target);
+        if (!noDamage && hpLoss > 0)
         {
             int after = before - hpLoss;
             if (target is Creature { IsImmortal: true } && after < 1) after = Math.Min(before, 1);
@@ -226,7 +238,7 @@ public static class HitPoints
         if (!combat && (Current(target) < before || target.Plot && byType.Values.Any(v => v > 0)))
             world.System<CombatSystem>().RecordScriptHostility(world.Get(damager), target, world.Time, damage: true);
         // Floating numbers: the largest damage type picks the colour.
-        world.Output?.Notify("hp-change", target, new { target = target.Id, source = damager, amount = -total, type = dealt.MaxBy(kv => kv.Value).Key, combat });
+        world.Output?.Notify("hp-change", target, new { target = target.Id, source = damager, amount = noDamage ? 0 : -total, type = dealt.MaxBy(kv => kv.Value).Key, combat });
         var ctx = new EventContext().Set("Damager", damager).Set("TotalDamage", total).Set("DamagePower", power);
         foreach (var (type, amount) in reported) ctx.Set("Damage:" + type, amount);
         // A creature the damage killed doesn't hear OnDamaged, by weapon or by script (nwserver, parity suite

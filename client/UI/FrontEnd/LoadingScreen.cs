@@ -137,8 +137,12 @@ public partial class LoadingScreen : CanvasLayer
             CustomMinimumSize = new Vector2(0, 1),
         });
 
-        _progress = new ProgressLine { CustomMinimumSize = new Vector2(0, 3) };
-        column.AddChild(_progress);
+        // 进度条外面套一圈细金框（和窗口同款配色），紫线在框里走
+        var barFrame = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        barFrame.AddThemeStyleboxOverride("panel", Styles.Box(Colors.Transparent, 2, Palette.Accent with { A = 0.75f }, 1, 10, 7));
+        column.AddChild(barFrame);
+        _progress = new ProgressLine { CustomMinimumSize = new Vector2(0, 7) };
+        barFrame.AddChild(_progress);
 
         _hintBox = Ui.VBox(2);
         _hintBox.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -389,29 +393,31 @@ public partial class LoadingScreen : CanvasLayer
     {
         public float Value = -1;
         float _shown;
+        float _creep;                       // 不确定阶段：慢慢爬到 70% 再停住（我们的旧行为）
         public override void _Process(double delta)
         {
-            if (Value >= 0) _shown = Mathf.Lerp(_shown, Value, Math.Clamp((float)delta * 8, 0, 1));
+            if (Value >= 0) _shown = Mathf.Lerp(_shown, 0.70f + 0.30f * Mathf.Clamp(Value, 0, 1), Math.Clamp((float)delta * 8, 0, 1));
+            else if (_creep < 0.70f)
+            {
+                _creep += (0.70f - _creep) * Math.Min(1f, (float)delta * 0.9f);
+                if (_creep > 0.695f) _creep = 0.70f;
+                _shown = _creep;
+            }
             QueueRedraw();
         }
         public override void _Draw()
         {
-            DrawRect(new Rect2(Vector2.Zero, Size), new Color(1, 1, 1, 0.1f));
-            if (Value >= 0)
-            {
-                DrawRect(new Rect2(0, 0, Size.X * _shown, Size.Y), Palette.Accent);
-                DrawRect(new Rect2(Size.X * _shown - 30, 0, 30, Size.Y), Palette.AccentBright with { A = 0.6f });
-                return;
-            }
-            float t = (float)(Time.GetTicksMsec() / 1000.0 % 1.8) / 1.8f;
-            float w = Size.X * 0.22f;
-            float x = -w + (Size.X + w) * t;
-            const int steps = 16;
-            for (int i = 0; i < steps; i++)
-            {
-                float a = MathF.Sin((i + 0.5f) / steps * MathF.PI);
-                DrawRect(new Rect2(x + w * i / steps, 0, w / steps + 0.5f, Size.Y), Palette.Accent with { A = a * 0.9f });
-            }
+            // 未填充部分不画底框（和旧版一致），只在整条下方垫一层很淡的底
+            DrawRect(new Rect2(Vector2.Zero, Size), new Color(0, 0, 0, 0.28f));
+            float w = Size.X * Mathf.Clamp(_shown, 0, 1);
+            if (w <= 0) return;
+            // 发光：外侧一圈半透明紫
+            DrawRect(new Rect2(-2, -2, w + 4, Size.Y + 4), new Color(0.55f, 0.35f, 0.98f, 0.22f));
+            // 主色 + 上半高光（做出渐变感）
+            DrawRect(new Rect2(0, 0, w, Size.Y), new Color(0.55f, 0.35f, 0.98f));
+            DrawRect(new Rect2(0, 0, w, Size.Y * 0.45f), new Color(0.80f, 0.68f, 1f, 0.35f));
+            // 头部一点亮边
+            DrawRect(new Rect2(Mathf.Max(0, w - 12), 0, Mathf.Min(12, w), Size.Y), new Color(0.86f, 0.76f, 1f, 0.55f));
         }
     }
 

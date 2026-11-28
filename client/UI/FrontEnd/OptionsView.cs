@@ -145,6 +145,17 @@ public partial class OptionsView : VBoxContainer
     {
         int scroll = _scroll.ScrollVertical;
         FrontEndUi.Clear(_content);
+        // 二级页：返回按钮 + 子页内容（进子页时不重建整个页面）
+        if (_sub != null)
+        {
+            var back = Ui.Ghost(UiLanguage.T("← Back"), () => { _sub = null; Rebuild(); });
+            back.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+            _content.AddChild(back);
+            _sub();
+            if (keepScroll) Callable.From(() => _scroll.ScrollVertical = scroll).CallDeferred();
+            else _scroll.ScrollVertical = 0;
+            return;
+        }
         _reset.Visible = _page is not (Page.Updates or Page.Credits);
         switch (_page)
         {
@@ -430,8 +441,7 @@ public partial class OptionsView : VBoxContainer
 
     void BuildInterface()
     {
-        var i = _work.Interface;
-        Section("Layout");
+        var i = _work.Interface;        Section("Layout");
         Choice("Interface style", "Classic is the original game's interface, drawn from its own art; Modern is OpenWinter's redesigned one. Takes effect from the next menu or game.",
             new List<(string, string)> { ("classic", "Classic"), ("modern", "Modern") }, i.Style, v => i.Style = v);
         int auto = (int)MathF.Round(InterfaceSettings.AutoScale((int)GetTree().Root.Size.Y) * 100);
@@ -460,6 +470,34 @@ public partial class OptionsView : VBoxContainer
         Slider("Chat text size", null, i.ChatFontSize, 11, 24, 1, v => $"{v:0} px", v => i.ChatFontSize = (int)v);
         Toggle("High-resolution font", "Use the original serif face for classic chat, conversations and creature labels. Takes effect in the next game.", i.HighResolutionFont, v => i.HighResolutionFont = v);
         Slider("Overhead text size", "What creatures say and floating text over them.", i.OverheadTextSize, 11, 30, 1, v => $"{v:0} px", v => i.OverheadTextSize = (int)v);
+        Row("Quick cast", "Spell names, tooltips, background opacity and window size",
+            Ui.Ghost("Open settings…", () => SubPage("Quick cast", BuildQuickCast)));
+    }
+
+    /// <summary>current sub-page builder while inside one (null on the normal pages).</summary>
+    Action? _sub;
+
+    /// <summary>Shows a sub-page of the current options page, with a back button.</summary>
+    void SubPage(string title, Action build)
+    {
+        _sub = () => { Section(title); build(); };
+        Rebuild();
+    }
+
+    /// <summary>快捷施法窗口的四项设置（从「界面」页 → 快捷施法进入）。</summary>
+    void BuildQuickCast()
+    {
+        var i = _work.Interface;
+        Toggle("Show spell names under icons", "Off shows icons only, so more levels fit on screen; hovering still shows the name and description.",
+            i.QuickCastNames, v => i.QuickCastNames = v);
+        Choice("Tooltips", "What appears when the mouse rests on a spell icon.",
+            new List<(int, string)> { (0, "Full spell card"), (1, "Name only"), (2, "Off") }, i.QuickCastTip, v => i.QuickCastTip = v);
+        Slider("Background opacity", "How dark the quick cast window is; at 0 it is fully transparent and only spell icons remain.",
+            i.QuickCastOpacity, 0f, 1f, 0.05f, v => $"{v * 100:0}%",
+            v => { i.QuickCastOpacity = (float)v; UI.QuickCastPanel.Instance?.ApplyOpacity((float)v); });
+        Slider("Window size", "Scales everything evenly (icons and text); the handle at the bottom right adjusts the layout size further.",
+            i.QuickCastScale, 0.6f, 1.6f, 0.05f, v => $"{v * 100:0}%",
+            v => { i.QuickCastScale = (float)v; UI.QuickCastPanel.Instance?.ApplyScale((float)v); });
     }
 
     /// <summary>

@@ -48,6 +48,7 @@ public sealed class NwnRules(INwnBridgeData data, Action<byte[]> emit) : IWorldO
     void IWorldOutput.Notify(string kind, GameObject? subject, object payload, Creature? player) => Notify(kind, payload);
     void IWorldOutput.Speak(GameObject speaker, string text, int volume) { }
     void IWorldOutput.PlayAnimation(GameObject o, int animation, float speed, float duration) { }
+    void IWorldOutput.PlayAnimationClip(GameObject o, string clip, float speed, float duration) { }
     void IWorldOutput.SendMessage(Creature pc, string text) { }
     void IWorldOutput.FloatingText(Creature over, string text, bool toFaction) { }
 }

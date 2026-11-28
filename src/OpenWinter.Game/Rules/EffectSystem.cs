@@ -301,6 +301,10 @@ public sealed partial class EffectSystem : IWorldSystem
     {
         int amount = e.Ints[0] < 0 ? 1 : e.Ints[0], type = e.Ints[1];
         if (HitPoints.IsDead(target) || target is not (Creature or Placeable or Door)) return;
+        // 没有生命值的门/家具：完全不做伤害播报（聊天框、战斗记录都不出现）
+        if (HitPoints.Indestructible(target)) return;
+        // 不可破坏（剧情标记）：伤害记 0，聊天与头顶数字都显示 0
+        bool noDamage = HitPoints.TakesNoDamage(target);
         var breakdown = new DamageBreakdown();
         HitPoints.Damage(_world, target, e.Creator, new Dictionary<int, int> { [type] = amount }, e.Ints[2], breakdown: breakdown, spellId: e.SpellId);
         var source = _world.Get(e.Creator) as Creature;
@@ -308,10 +312,10 @@ public sealed partial class EffectSystem : IWorldSystem
         var audience = Society.AssociateService.FeedbackPlayers(_world, target, target as Creature, source);
         if (audience.Count == 0) return;
         string Name(GameObject o) => o.DisplayName(_world.Resources.Talk) is { Length: > 0 } n ? n : o.Tag;
-        var dealt = target.Plot ? new Dictionary<int, int> { [type] = 0 } : breakdown.Dealt;
+        var dealt = noDamage ? new Dictionary<int, int> { [type] = 0 } : breakdown.Dealt;
         var parts = dealt.OrderBy(kv => (kv.Key & 7) != 0 ? 0 : kv.Key)
             .GroupBy(kv => Combat.CombatSystem.DamageTypeName(kv.Key)).Select(g => $"{g.Sum(kv => kv.Value)} {g.Key}");
-        var line = $"{(source != null ? Name(source) : "Someone")} damages {Name(target)}: {(target.Plot ? 0 : dealt.Values.Sum())} ({string.Join(" ", parts)})";
+        var line = $"{(source != null ? Name(source) : "Someone")} damages {Name(target)}: {(noDamage ? 0 : dealt.Values.Sum())} ({string.Join(" ", parts)})";
         foreach (var who in audience) _world.Output?.SendMessage(who, line);
     }
 

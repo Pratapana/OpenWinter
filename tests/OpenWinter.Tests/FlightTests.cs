@@ -66,4 +66,18 @@ public class FlightTests
         w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         Assert.Equal(0f, OpenWinter.Game.Combat.ForkClassRules.VerticalGap(w, pc, walker));      // classic combat is flat
     }
+
+    [DataFact]
+    public void ScornEarthHoversAFootUpWithoutAScript()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Hover");
+        var pc = session.Creature!;
+        pc.Feats.Add(CreatureRules.FeatScornEarth);
+        Assert.True(CreatureRules.IsFlying(pc));
+        for (int i = 0; i < 4; i++) CreatureRules.StepAltitude(pc, 0.25f);
+        Assert.Equal(0.3f, pc.FlightAltitude);
+        pc.Locals.Ints[CreatureRules.FlyLocal] = 30;                 // wings win over the hover
+        Assert.Equal(3f, CreatureRules.FlyHeight(pc));
+    }
 }
