@@ -1380,11 +1380,13 @@ public class CombatRulesTests
     {
         // nwmain plotshot: a player shooting a dummy between two bandits in combat facing
         // her, 1.5 m away. At D&D Hardcore the immortal one's attack of opportunity came at each shot, the plot one's
-        // never; at Normal neither made one.
-        foreach (int difficulty in new[] { Difficulty.CoreRules, Difficulty.Normal })
+        // never; at Normal neither made one. That is the classic rule; the tabletop rules (the default) have every shot
+        // provoke, at any difficulty.
+        foreach (var (difficulty, classic) in new[] { (Difficulty.CoreRules, true), (Difficulty.Normal, true), (Difficulty.Normal, false) })
         {
             var f = Make();
             f.W.GameDifficulty = difficulty;
+            if (classic) f.W.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
             var pc = Make(f, Fighter, 1, new Vector3(10, 10, 0));
             pc.Player = new PlayerSession { Connection = OpenWinter.Net.LoopbackConnection.CreatePair().Item1 };
             Equip(f, pc, Longbow, EquipSlot.RightHand);
@@ -1412,7 +1414,7 @@ public class CombatRulesTests
             var aoo = f.Output.Attacks.Where(d => Get<uint>(d, "attacker") == guards[1].Id && Get<string>(d, "kind") == "opportunity").ToList();
             Assert.Empty(plotAoo);
             Assert.True(f.Output.Attacks.Count(d => Get<uint>(d, "attacker") == pc.Id) >= 2);
-            if (difficulty == Difficulty.Normal) { Assert.Empty(aoo); continue; }
+            if (difficulty == Difficulty.Normal && classic) { Assert.Empty(aoo); continue; }
             // The first shot's, and later ones' while it was already fighting her (one a round at most).
             Assert.True(aoo.Count >= 2);
         }
