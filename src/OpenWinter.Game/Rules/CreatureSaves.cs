@@ -104,7 +104,24 @@ public static partial class CreatureRules
 
     /// <summary>Everything a saving throw gains or loses because of which spell it is against, and who cast it.</summary>
     public static int SpellSaveBonus(World w, Creature c, int spell, GameObject? versus = null) =>
-        SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell, versus);
+        SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell, versus) + PartySaveBonus(w, c, spell);
+
+    /// <summary>
+    /// Saves against spells that a party member's feat gives the whole party (fork_party_save.2da: Feat, Bonus; the Arcane Scholar of
+    /// Candlekeep's Spell Knowledge). Only the best one in the party counts; a creature outside a party has only its own.
+    /// </summary>
+    public static int PartySaveBonus(World w, Creature c, int spell)
+    {
+        if (spell < 0 || w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0) return 0;
+        var t = w.Resources.TwoDA("fork_party_save");
+        if (t.RowCount == 0) return 0;
+        IEnumerable<Creature> members = c.IsPC ? Society.PartyService.Of(w).PartyOf(c).Append(c) : new[] { c };
+        int best = 0;
+        foreach (var m in members.Distinct())
+            for (int r = 0; r < t.RowCount; r++)
+                if (t.GetInt(r, "Bonus", 0) > best && t.GetInt(r, "Feat", -1) is >= 0 and var feat && HasFeat(w, m, feat, ignoreUses: true)) best = t.GetInt(r, "Bonus", 0);
+        return best;
+    }
 
     /// <summary><see cref="RollSave"/> against a spell: its bonuses, and the immunity a spell can meet.</summary>
     public static int RollSpellSave(World w, GameObject target, int save, int dc, int saveType, GameObject? versus, int spell)

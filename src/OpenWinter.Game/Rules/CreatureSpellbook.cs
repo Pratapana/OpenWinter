@@ -295,8 +295,12 @@ public static partial class CreatureRules
         NwRules.MetaQuicken => Ruleset.Int(w, "SPELL_METAMAGIC_QUICKEN_COST", 4),
         NwRules.MetaSilent => Ruleset.Int(w, "SPELL_METAMAGIC_SILENT_COST", 1),
         NwRules.MetaStill => Ruleset.Int(w, "SPELL_METAMAGIC_STILL_COST", 1),
-        _ => 0,
+        _ => ForkMetaMagic.Cost(w, meta),
     };
+
+    /// <summary>The cost for this caster: what its feats take off (Improved Maximize Spell of the Arcane Scholar).</summary>
+    public static int MetaMagicCost(World w, Creature c, int meta) =>
+        meta == 0 ? 0 : Math.Max(1, MetaMagicCost(w, meta) - ForkMetaMagic.Cut(w, c, meta));
 
     /// <summary>Uses left of a spell for one class (GetSpellUsesLeft).</summary>
     public static int SpellUsesLeft(World w, Creature c, int cls, int spell, int meta = NwRules.MetaNone, int domainLevel = 0)
@@ -322,14 +326,14 @@ public static partial class CreatureRules
             // Actual casting remains stricter in SpellSlots.FindMemorized.
             int requestedMeta = meta == CastSlots.MetaAny ? NwRules.MetaNone : meta;
             if (requestedMeta != NwRules.MetaNone
-                && !HasFeat(w, c, CastSlots.MetaFeat(requestedMeta), ignoreUses: true)) return 0;
-            int preparedLevel = baseLevel + MetaMagicCost(w, requestedMeta);
+                && !HasFeat(w, c, CastSlots.MetaFeat(w, requestedMeta), ignoreUses: true)) return 0;
+            int preparedLevel = baseLevel + MetaMagicCost(w, c, requestedMeta);
             if (preparedLevel > 9) return 0;
             return cc.Memorized[preparedLevel].Count(m => m.Spell == spell && m.Ready);
         }
         int level = SpellLevelForClass(w, cls, spell);
         if (level < 0 || level > 9 || !cc.KnownSpells[level].Contains(spell)) return 0;
-        int slotLevel = level + MetaMagicCost(w, meta);
+        int slotLevel = level + MetaMagicCost(w, c, meta);
         return slotLevel > 9 ? 0 : SlotsLeft(w, c, ci, slotLevel);
     }
 

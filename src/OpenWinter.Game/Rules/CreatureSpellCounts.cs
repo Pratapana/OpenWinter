@@ -28,8 +28,8 @@ public static partial class CreatureRules
         int n = Count(level);
         // Each normal metamagic contributes its adjusted level, counting any
         // nonzero stored meta. Thus three +1 variants count one slot three times.
-        foreach (int meta in new[] { 1, 2, 4, 8, 16, 32 })
-            n += Count(level + MetaMagicCost(w, meta), modified: true);
+        foreach (int meta in new[] { 1, 2, 4, 8, 16, 32, ForkMetaMagic.Persistent })
+            n += Count(level + MetaMagicCost(w, c, meta), modified: true);
 
         var domains = w.Resources.TwoDA("domains");
         for (int domainLevel = 1; domainLevel <= 9; domainLevel++)
@@ -41,7 +41,7 @@ public static partial class CreatureRules
             // the complete byte matrix proves that this is not the normal mask.
             n += Count(domainLevel);
             foreach (int meta in new[] { 0, 1, 2, 3, 6, 7 })
-                n += Count(domainLevel + MetaMagicCost(w, meta), exactMeta: meta);
+                n += Count(domainLevel + MetaMagicCost(w, c, meta), exactMeta: meta);
         }
         return n;
     }
