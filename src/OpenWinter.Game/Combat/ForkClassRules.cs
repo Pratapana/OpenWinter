@@ -202,6 +202,13 @@ public static class ForkClassRules
     public static bool ScentDetects(World w, Creature observer, float distanceMetres) =>
         distanceMetres <= ScentFeet * MetresPerFoot && Pnp(w) && Owns(w, observer, FeatScent);
 
+    /// <summary>
+    /// Stunning Fist is for bare hands in the tabletop rules; Stunning Blow lets a melee exotic weapon use it too. (The original
+    /// lets any attack carry it, so the restriction is a tabletop-rules change that the classic switch turns off.)
+    /// </summary>
+    public static bool StunningFistAllowed(World w, Creature c, Item? weapon) =>
+        !Pnp(w) || weapon == null || (IsExotic(w, weapon) && Owns(w, c, FeatStunningBlow));
+
     /// <summary>Close-Quarters Combat: shooting an exotic ranged weapon provokes no attack of opportunity.</summary>
     public static bool NoShotProvocation(World w, Creature shooter, Item? weapon) =>
         weapon != null && IsExotic(w, weapon) && Owns(w, shooter, FeatCloseQuarters);

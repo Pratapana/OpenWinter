@@ -141,4 +141,27 @@ public class ExoticWeaponTests
         var shuriken = Weapon(w, Shuriken);
         Assert.True(Mod(shuriken, ForkClassRules.FeatExoticRangedDisarm) <= Mod(shuriken, CombatK.FeatDisarm));
     }
+
+    [DataFact]
+    public void StunningFistIsForBareHandsInTheTabletopRulesAndStunningBlowAddsExoticMeleeWeapons()
+    {
+        var (f, pc, w, _) = Setup(); using var _ = f;
+        var apply = typeof(CombatSystem).GetMethod("ApplyPendingFeat", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var combat = w.System<CombatSystem>();
+        int Used(Item? weapon)
+        {
+            var a = Ctx(w, pc, weapon, false);
+            apply.Invoke(combat, new object[] { a, CombatK.FeatStunningFist, 0 });
+            return a.SpecialFeat;
+        }
+        var sword = Weapon(w, Longsword); var katana = Weapon(w, Katana);
+        Assert.Equal(CombatK.FeatStunningFist, Used(null));              // bare hands
+        Assert.Equal(-1, Used(sword));                                   // not with a sword
+        Assert.Equal(-1, Used(katana));                                  // nor with an exotic weapon, without the stunt
+        pc.Feats.Add(ForkClassRules.FeatStunningBlow);
+        Assert.Equal(CombatK.FeatStunningFist, Used(katana));            // Stunning Blow
+        Assert.Equal(-1, Used(sword));                                   // still not an ordinary weapon
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;                    // the original lets any attack carry it
+        Assert.Equal(CombatK.FeatStunningFist, Used(sword));
+    }
 }
