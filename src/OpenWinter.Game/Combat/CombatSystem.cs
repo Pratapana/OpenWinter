@@ -459,6 +459,8 @@ public sealed partial class CombatSystem : IWorldSystem
             // Out of reach, close in; once closing in, go all the way to where it fights from (unless blocked).
             if (dist > reach || (s.Approach != null && dist > stand + 0.05f))
             {
+                // Out of reach upwards: walking up to the target does not help (a flier overhead).
+                if (ForkClassRules.VerticalGap(_world, c, target) > reach) continue;
                 // Close in, unless the creature is busy with something other than fighting.
                 if (c.Actions.Count == 0 || c.Actions[0].ActionType == 3)
                 {
@@ -519,8 +521,13 @@ public sealed partial class CombatSystem : IWorldSystem
         return true;
     }
 
-    static float Distance2(GameObject a, GameObject b) =>
-        Vector2.Distance(new(a.Position.X, a.Position.Y), new(b.Position.X, b.Position.Y));
+    /// <summary>Distance between two objects for reach: along the ground, and (tabletop rules) up in the air for fliers.</summary>
+    float Distance2(GameObject a, GameObject b)
+    {
+        float flat = Vector2.Distance(new(a.Position.X, a.Position.Y), new(b.Position.X, b.Position.Y));
+        float up = ForkClassRules.VerticalGap(_world, a, b);
+        return up == 0 ? flat : MathF.Sqrt(flat * flat + up * up);
+    }
 
     /// <summary>Rough personal-space radius from the creature size.</summary>
     static float Radius(GameObject o) => o is Creature c ? 0.15f * Math.Max(1, c.Size) : 0.5f;

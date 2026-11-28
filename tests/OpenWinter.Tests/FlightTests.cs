@@ -48,4 +48,22 @@ public class FlightTests
         for (int i = 0; i < 10; i++) CreatureRules.StepAltitude(pc, 0.25f);
         Assert.Equal(0f, pc.FlightAltitude);
     }
+
+    [DataFact]
+    public void HeightSeparatesMeleeReachUnderTheTabletopRulesOnly()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Flier");
+        var w = f.Server.World; var pc = session.Creature!;
+        var walker = w.Creatures.FromBlueprint("nw_goblina")!;
+        var other = w.Creatures.FromBlueprint("nw_goblina")!;
+        pc.FlightAltitude = 3f;
+        Assert.Equal(3f, OpenWinter.Game.Combat.ForkClassRules.VerticalGap(w, pc, walker));
+        Assert.Equal(3f, OpenWinter.Game.Combat.ForkClassRules.VerticalGap(w, walker, pc));
+        Assert.Equal(0f, OpenWinter.Game.Combat.ForkClassRules.VerticalGap(w, walker, other));
+        other.FlightAltitude = 3f;
+        Assert.Equal(0f, OpenWinter.Game.Combat.ForkClassRules.VerticalGap(w, pc, other));       // two fliers meet at one height
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Equal(0f, OpenWinter.Game.Combat.ForkClassRules.VerticalGap(w, pc, walker));      // classic combat is flat
+    }
 }

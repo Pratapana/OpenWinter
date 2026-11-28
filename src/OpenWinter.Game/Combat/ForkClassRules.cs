@@ -176,6 +176,17 @@ public static class ForkClassRules
     /// <summary>Uncanny Feint: the target is denied its Dexterity bonus against this attacker's next attack.</summary>
     public static bool Feinted(Creature attacker, Creature target) => target.Locals.Objects.GetValueOrDefault(FeintByLocal) == attacker.Id;
 
+    // ------------------------------------------------------------------ Flight in combat
+    /// <summary>
+    /// How far apart two objects are in height (m), for reach: a flier above a walker's weapon cannot be hit in melee and
+    /// cannot hit a walker below it. Tabletop rules only; the classic switch keeps combat flat as the original is.
+    /// </summary>
+    public static float VerticalGap(World w, GameObject a, GameObject b)
+    {
+        float ha = (a as Creature)?.FlightAltitude ?? 0, hb = (b as Creature)?.FlightAltitude ?? 0;
+        return ha == hb || !Pnp(w) ? 0 : MathF.Abs(ha - hb);
+    }
+
     // ------------------------------------------------------------------ Uses per class level
     /// <summary>
     /// fork_levelUses.2da (Feat, Class, Mult): a feat whose uses a day are a class level times Mult (the Rainbow Servant's wings:
