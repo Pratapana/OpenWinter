@@ -15,23 +15,12 @@ static class SpellRequests
     {
         int spell = r.Int("spell", -1);
         if (!SpellTable.Exists(r.World, spell) || r.Player.Area == null) return;
-        // PnP 规则模式：一轮一个标准动作；瞬发（超魔位 8）算迅捷动作；全力攻击中途不能再施法
         bool pnp = r.Bool("pnp");
-        int castCost = (r.Int("meta", 0) & 8) != 0 ? Combat.TurnEconomy.Swift : Combat.TurnEconomy.Standard;
-        bool queued = false;
-        string? why = null;
-        if (Combat.TurnEconomy.Check(r.World, r.Player, castCost, pnp) is { } blocked)
-        {
-            // 本轮动作已用完 → 不拒绝，排队等下一轮开始再放（主人指定的口径）
-            if (!pnp) { r.World.Output?.SendMessage(r.Player, blocked); return; }
-            queued = true;
-            why = blocked;
-        }
         var action = new CastSpellAction
         {
             Spell = spell, MetaMagic = r.Int("meta", SpellSlots.MetaAny), Class = r.Int("class", -1),
             DomainLevel = r.Int("domain", 0), Spontaneous = r.Bool("spontaneous"), FromPlayer = true,
-            FormAbility = r.Bool("form"), TurnCostOverride = castCost,
+            FormAbility = r.Bool("form"),
         };
         // Current classic/modern HUD requests omit the domain argument. Resolve
         // that UI choice against the player's own prepared slots only; script
@@ -48,6 +37,18 @@ static class SpellRequests
         }
         else if (r.Element("pos") != null) action.TargetLocation = new Location(r.Player.Area.Id, r.Vec("pos"), 0);
         else action.Target = r.Player.Id;
+        // PnP 回合选项：一轮一个标准动作；瞬发（法术位自带、自动瞬发或突发瞬发）算迅捷动作；全力攻击中途不能再施法
+        int castCost = action.WouldQuicken(r.World, r.Player) ? Combat.TurnEconomy.Swift : Combat.TurnEconomy.Standard;
+        action.TurnCostOverride = castCost;
+        bool queued = false;
+        string? why = null;
+        if (Combat.TurnEconomy.Check(r.World, r.Player, castCost, pnp) is { } blocked)
+        {
+            // 本轮动作已用完 → 不拒绝，排队等下一轮开始再放（主人指定的口径）
+            if (!pnp) { r.World.Output?.SendMessage(r.Player, blocked); return; }
+            queued = true;
+            why = blocked;
+        }
         if (action.Queued(r.World, r.Player))
         {
             if (queued)

@@ -135,6 +135,12 @@ public static class SpellSlots
         meta == NwRules.MetaNone || (ForkMetaMagic.Base(meta) >= ForkMetaMagic.Persistent && ForkMetaMagic.Classic(w) ? false
             : (SpellTable.MetaMagicMask(w, spell) & ForkMetaMagic.Base(meta)) == ForkMetaMagic.Base(meta));
 
+    /// <summary>Tabletop rules: Quicken Spell can't be applied to a spell cast spontaneously.</summary>
+    static bool MayQuickenSpontaneously(World w, int meta) => (meta & NwRules.MetaQuicken) == 0 || !Combat.ForkClassRules.Pnp(w);
+
+    /// <summary>Tabletop rules: bard spells can't be enhanced by Silent Spell.</summary>
+    public static bool BardMayNotSilence(World w, int cls) => cls == NwRules.ClassBard && Combat.ForkClassRules.Pnp(w);
+
     static SpellSlot? FindMemorized(World w, Creature c, int ci, int spell, int meta, int domainLevel, bool spontaneous)
     {
         var cc = c.Classes[ci];
@@ -145,6 +151,7 @@ public static class SpellSlots
             int m = meta == MetaAny ? NwRules.MetaNone : meta;
             if (!AllowsMeta(w, spell, m)) return null;
             if (m != NwRules.MetaNone && !ForkMetaMagic.HasFeats(w, c, m)) return null;
+            if (!MayQuickenSpontaneously(w, m)) return null;
             int slotLevel = level + CreatureRules.MetaMagicCost(w, c, m);
             if (slotLevel > 9) return null;
             var list = cc.Memorized[slotLevel];
@@ -227,6 +234,8 @@ public static class SpellSlots
         int m = meta == MetaAny ? NwRules.MetaNone : meta;
         if (!AllowsMeta(w, spell, m)) return null;
         if (m != NwRules.MetaNone && !ForkMetaMagic.HasFeats(w, c, m)) return null;
+        if (!MayQuickenSpontaneously(w, m)) return null;
+        if ((m & NwRules.MetaSilent) != 0 && BardMayNotSilence(w, cc.Class)) return null;
         int slotLevel = level + CreatureRules.MetaMagicCost(w, c, m);
         if (slotLevel > 9) return null;
         // 无限戏法：自发型的 0 环池用完也能继续放

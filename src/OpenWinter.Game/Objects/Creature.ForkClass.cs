@@ -17,4 +17,7 @@ public sealed partial class Creature
     /// <summary>When this creature last walked (a 5-foot step doesn't count), and its 5-foot steps this round.</summary>
     public double LastWalkAt = double.NegativeInfinity, StepRoundStart = double.NegativeInfinity, StepRootUntil = double.NegativeInfinity;
     public int StepsThisRound;
+
+    /// <summary>When this creature last cast a quickened spell (tabletop rules allow one a round).</summary>
+    public double LastQuickCastAt = double.NegativeInfinity;
 }

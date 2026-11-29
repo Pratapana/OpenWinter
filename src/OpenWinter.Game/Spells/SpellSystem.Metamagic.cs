@@ -66,7 +66,7 @@ public sealed partial class SpellSystem
         if (!swap && !ctx.Chain && !ctx.Empower) return e;
         var copy = e.Clone();
         if (swap) copy.Ints[1] = ctx.Energy;
-        if (ctx.Empower) copy.Ints[0] += copy.Ints[0] / 2;
+        if (ctx.Empower) copy.Ints[0] += EmpowerShare(copy.Ints[0]);
         if (ctx.Chain)
         {
             copy.Ints[0] /= 2;
@@ -201,8 +201,21 @@ public sealed partial class SpellSystem
         var ctx = ContextFor(e.Creator, e.SpellId, target.Id);
         if (ctx is not { Empower: true }) return e;
         var copy = e.Clone();
-        copy.Ints[0] += copy.Ints[0] / 2;
+        copy.Ints[0] += EmpowerShare(copy.Ints[0]);
         return copy;
+    }
+
+    /// <summary>
+    /// The engine only empowers a spell whose script was shown Maximize (<see cref="ForkMetaMagic.EngineEmpowers"/>).
+    /// By the book that adds half of a normally rolled result, not half of the maximum.
+    /// </summary>
+    // ponytail: the script never rolls the normal result, so it is rolled here as one die from a sixth of the maximum to
+    // the maximum (the d6 average; fixed bonuses are scaled with it). Exact needs the scripts to report their dice.
+    int EmpowerShare(int maximum)
+    {
+        if (maximum <= 0 || !Combat.ForkClassRules.Pnp(_world)) return maximum / 2;
+        int low = (maximum + 5) / 6;
+        return (low - 1 + _world.System<Combat.CombatSystem>().Dice.Roll(maximum - low + 1)) / 2;
     }
 
     SpellCastInfo Retarget(GameObject caster, SpellCastInfo info, GameObject? target)
