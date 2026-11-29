@@ -167,4 +167,80 @@ public class ForkIncantatrixTests
         ForkIncantatrix.Use(w, pc, ForkIncantatrix.FeatSnatchSpell, 0, summon.Id, summon.Location);
         Assert.Equal(pc.Id, summon.Master);                                                    // 40 caster levels against a goblin's one
     }
+
+    // ------------------------------------------------------------------ the tabletop side of the added metamagic
+
+    [DataFact]
+    public void PersistentSpellTakesPersonalRangeOnly()
+    {
+        var rm = new ResMan(TestData.Paths);
+        rm.AddBaseGame(includeUserOverride: false);
+        var plain = new ResMan(TestData.Paths);
+        plain.AddBaseGame(includeUserOverride: false);
+        var stock = new World(plain);
+        var lines = Encoding.Latin1.GetString(plain.Read("spells", ResType.TwoDA)!).Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+        int head = lines.FindIndex(l => l.Contains("MetaMagic"));
+        var columns = lines[head].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).ToList();
+        int Row(string range) => Enumerable.Range(0, 400).First(r => SpellTable.Get(stock, r, "Range") == range && SpellTable.Exists(stock, r));
+        int personal = Row("P"), touch = Row("T");
+        foreach (int spell in new[] { personal, touch })
+        {
+            int line = lines.FindIndex(head + 1, l => l.TrimStart().Split((char[]?)null, 2)[0] == spell.ToString());
+            var cells = System.Text.RegularExpressions.Regex.Matches(lines[line], "\"[^\"]*\"|\\S+").Select(m => m.Value).ToArray();
+            cells[columns.IndexOf("MetaMagic") + 1] = "0x42";
+            lines[line] = string.Join(' ', cells);
+        }
+        var source = new MemorySource("persist");
+        source.Set(ResKey.Of("spells", ResType.TwoDA), Encoding.Latin1.GetBytes(string.Join("\n", lines) + "\n"));
+        rm.AddFirst(source);
+        var w = new World(rm);
+        Assert.Equal(0x42, SpellTable.MetaMagicMask(w, personal));
+        Assert.Equal(0x02, SpellTable.MetaMagicMask(w, touch));                               // Extend stays, Persistent goes
+    }
+
+    [Fact]
+    public void EnergySubstitutionChangesTheDescriptorWithTheDamage()
+    {
+        const int Fire = 0x400, Cold = 0x8, Sonic = 0x20000, Evil = 0x100;
+        Assert.Equal(Cold, ForkMetaMagic.SubstituteDescriptor(Fire, ForkMetaMagic.EnergyDamageType(2)));
+        Assert.Equal(Sonic | Evil, ForkMetaMagic.SubstituteDescriptor(Fire | Evil, ForkMetaMagic.EnergyDamageType(5)));
+        Assert.Equal(Evil, ForkMetaMagic.SubstituteDescriptor(Evil, ForkMetaMagic.EnergyDamageType(2)));   // no energy to change
+        Assert.Equal(Fire, ForkMetaMagic.SubstituteDescriptor(Fire, 0));
+    }
+
+    [DataFact]
+    public void ADelayedSpellGoesOffLaterUnlessDispelledOrOutOfRange()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        void Run(float seconds) { for (int i = 0; i < (int)(seconds * GameServer.TickRate); i++) fx.Server.Tick(1f / GameServer.TickRate); }
+        bool Armoured() => pc.Effects.Any(e => e.SpellId == MageArmor && !e.Tag.StartsWith("ZH_DELAY"));
+        SpellCastInfo Info(int spell, Creature target) => new()
+        {
+            SpellId = spell, CasterLevel = 5, MetaMagic = ForkMetaMagic.DelayMeta(1), Target = target.Id, TargetLocation = target.Location,
+            ClassType = NwRules.ClassInvalid, SpellLevel = 1,
+        };
+        var spells = w.System<SpellSystem>();
+        spells.RunImpact(pc, Info(MageArmor, pc));
+        Assert.Contains(pc.Effects, e => e.Tag.StartsWith("ZH_DELAY"));                       // it shows, and can be dispelled
+        Run(2);
+        Assert.False(Armoured());
+        Run(6);
+        Assert.True(Armoured());
+        Assert.DoesNotContain(pc.Effects, e => e.Tag.StartsWith("ZH_DELAY"));
+
+        w.System<EffectSystem>().RemoveWhere(pc, e => e.SpellId == MageArmor);
+        spells.RunImpact(pc, Info(MageArmor, pc));
+        w.System<EffectSystem>().RemoveWhere(pc, e => e.Tag.StartsWith("ZH_DELAY"));          // what Dispel Magic does
+        Run(8);
+        Assert.False(Armoured());
+
+        int ray = Enumerable.Range(0, 400).First(r => SpellTable.Exists(w, r) && SpellTable.Get(w, r, "Range") == "S" && SpellTable.Hostile(w, r));
+        var goblin = w.Creatures.FromBlueprint("nw_goblina")!;
+        w.AddToArea(goblin, pc.Area!, pc.Position + new Vector3(2, 0, 0), 0);
+        goblin.Plot = true;
+        spells.RunImpact(pc, Info(ray, goblin));
+        goblin.Position = pc.Position + new Vector3(30, 0, 0);                                 // out of a short spell's range
+        Run(8);
+        Assert.DoesNotContain(goblin.Effects, e => e.SpellId == ray);
+    }
 }

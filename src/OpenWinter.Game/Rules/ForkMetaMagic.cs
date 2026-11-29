@@ -49,6 +49,15 @@ public static class ForkMetaMagic
     public static int EnergyOf(int meta) => Base(meta) == EnergySub ? (meta >> EnergyShift) & 7 : 0;
     static readonly int[] EnergyDamage = { 0, 32, 64, 128, 256, 512 };   // DAMAGE_TYPE_ACID, COLD, ELECTRICAL, FIRE, SONIC
     public static int EnergyDamageType(int energy) => EnergyDamage[energy];
+    // PRC8's DESCRIPTOR_ACID, COLD, ELECTRICITY, FIRE and SONIC, in the same order.
+    static readonly int[] EnergyDescriptor = { 0, 0x1, 0x8, 0x80, 0x400, 0x20000 };
+    /// <summary>A spell's descriptors while Energy Substitution makes its damage <paramref name="damageType"/> (0: unchanged).</summary>
+    public static int SubstituteDescriptor(int descriptors, int damageType)
+    {
+        int to = Array.IndexOf(EnergyDamage, damageType);
+        int energies = EnergyDescriptor.Aggregate(0, (all, bit) => all | bit);
+        return to >= 1 && (descriptors & energies) != 0 ? (descriptors & ~energies) | EnergyDescriptor[to] : descriptors;
+    }
     public static bool IsEnergyDamage(int damageType) => Array.IndexOf(EnergyDamage, damageType, 1) >= 1;
     /// <summary>The metamagic that changes what a cast does beyond a slot level (the engine runs the impact in its own way).</summary>
     public static bool IsStaged(int meta) => (Base(meta) & (Chain | Twin | Repeat | SplitRay | Delay | EnergySub)) != 0;
