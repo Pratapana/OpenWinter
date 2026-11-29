@@ -12,7 +12,7 @@
 | 维护者 | |
 |---|---|
 | **飛天小古**（[@owenKu1010](https://github.com/owenKu1010)） | 本仓库维护者 |
-| 拳白 | |
+| 拳白（[@woodheader358](https://github.com/woodheader358)） | |
 | Pratapana | |
 | 巫师明 | |
 | 白夜 | |
