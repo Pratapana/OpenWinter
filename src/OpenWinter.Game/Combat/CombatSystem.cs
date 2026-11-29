@@ -55,11 +55,6 @@ public sealed partial class CombatSystem : IWorldSystem
         public double RoundStart = -1;
         public float RoundLength = RoundSeconds;
         public float PlayerMeleeExtra;
-        /// <summary>本场遭遇掷出的先攻总值（d20 + 敏捷 + 先攻专长 + 覆盖值）。</summary>
-        public int Initiative;
-        /// <summary>第一击落在本轮内的位置（秒）。原版实测 0.2–0.65 秒，由先攻高低决定。
-        /// 注：先攻没有更高就更快，只是把整轮的节奏错开（这是原版的「主动权」表现）。</summary>
-        public float SwingLead = 0.2f;
         // A cast's eligibility interval survives recovery and action-queue clearing.
         // It does not hold up movement, waits, or other noncombat actions.
         public double SpellRoundEnd;
@@ -202,10 +197,6 @@ public sealed partial class CombatSystem : IWorldSystem
         // 一进战斗（投完先攻）就开始 6 秒的轮时钟：即使这个生物只施法、从不平砍，
         // 回合进度条也要在走，动作也要每 6 秒刷新（DefenderRound 用这个起点）。
         State(attacker).DefenceStart = _world.Time;
-        // 先攻：一进战斗就掷（原版用它决定第一击在轮内的落点 0.2–0.65 秒）
-        var (roll, bonus) = RollInitiative(attacker);
-        State(attacker).Initiative = roll + bonus;
-        State(attacker).SwingLead = SwingLeadFor(roll + bonus);
         // A player going into combat: NWNX_ON_COMBAT_ENTER (players only).
         var ev = attacker.IsPC ? Nwnx.NwnxEvent.Begin(_world, "NWNX_ON_COMBAT_ENTER", attacker) : null;
         ev?.Before();
@@ -216,14 +207,11 @@ public sealed partial class CombatSystem : IWorldSystem
         TurnEconomy.ResetForEncounter(attacker);
         // 九剑：一场遭遇开始时，所有已准备的招式都是未消耗的
         OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, attacker);
-        if (attacker.IsPC) TellInitiative(attacker, roll, bonus);
+        if (attacker.IsPC) TellInitiative(attacker);
     }
 
-    /// <summary>
-    /// 先攻：d20 + 敏捷调整 + 先攻专长（精通先攻 +4、传奇超级先攻 +8、Blooded +2、Thug +2）+ 覆盖值。
-    /// 原版只用它决定「第一击在本轮内的落点」（0.2–0.65 秒，见 docs/STOCK_AI.md）。
-    /// </summary>
-    (int Roll, int Bonus) RollInitiative(Creature c)
+    /// <summary>A player going into combat sees an initiative roll, as in the original: d20 + Dexterity + initiative feats.</summary>
+    void TellInitiative(Creature c)
     {
         int bonus = CreatureRules.AbilityModifier(_world, c, NwRules.AbilityDex);
         if (HasFeat(c, FeatImprovedInitiative)) bonus += RI("IMPROVED_INITIATIVE_BONUS", 4);
@@ -231,16 +219,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (HasFeat(c, FeatBlooded)) bonus += RI("BLOODED_INITIATIVE_BONUS", 2);
         if (HasFeat(c, FeatThug)) bonus += RI("THUG_INITIATIVE_BONUS", 2);
         bonus += c.Overrides?.InitiativeModifier ?? 0;
-        return (Dice.Roll(20), bonus);
-    }
-
-    /// <summary>先攻总值 → 第一击相位：20 以上最早 0.2 秒，1 附近最晚约 0.63 秒（原版实测 0.2–0.65）。</summary>
-    static float SwingLeadFor(int total) =>
-        Math.Clamp(0.2f + (20 - total) * 0.0225f, 0.2f, 0.65f);
-
-    /// <summary>A player going into combat sees an initiative roll, as in the original: d20 + Dexterity + initiative feats.</summary>
-    void TellInitiative(Creature c, int roll, int bonus)
-    {
+        int roll = Dice.Roll(20);
         _world.Output?.SendFeedback(c, $"{Name(c)} : Initiative Roll : {roll + bonus} : ({roll} + {bonus} = {roll + bonus})", FeedbackKind.Initiative);
     }
 
@@ -549,10 +528,6 @@ public sealed partial class CombatSystem : IWorldSystem
             }
             if (s.Approach != null) { s.Approach.Cancel(_world, c); s.Approach = null; }
             var times = AttackTimes(s.Plan.Count);
-            // 先攻：整轮的攻击落点按 SwingLead 平移（原版 0.2 起步，慢的到 0.65）
-            float leadShift = s.SwingLead - 0.2f;
-            if (MathF.Abs(leadShift) > 1e-3f)
-                times = times.Select(t => MathF.Max(0.02f, t + leadShift)).ToArray();
             // Hasted, every swing comes 0.2 s earlier in the round: the first 0.13 s after the round's start, not 0.3
             // (nwserver round_clear re.2.haste, a one-attack bandit hasted: swings 0.0-0.2 s and 2.2-2.3 s into each
             // round).
