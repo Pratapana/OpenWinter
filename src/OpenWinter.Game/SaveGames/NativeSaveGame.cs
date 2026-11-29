@@ -94,7 +94,14 @@ public static class NativeSaveGame
             rm.AddFirst(new ErfSource(archive));
         }
 
-        var world = new World(rm) { GameDifficulty = current.GameDifficulty };
+        var world = new World(rm)
+        {
+            GameDifficulty = current.GameDifficulty,
+            UnlimitedCantrips = current.UnlimitedCantrips,
+            EpicAttackProgression = current.EpicAttackProgression,
+            ArchvAllSpells = current.ArchvAllSpells,
+            FiveESpellPrep = current.FiveESpellPrep,
+        };
         var oldPersistence = current.System<PersistenceSystem>();
         var persistence = world.System<PersistenceSystem>();
         persistence.RootOverride = oldPersistence.RootOverride;

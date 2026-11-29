@@ -379,7 +379,14 @@ public static class SaveGameService
         if (modulePath != null) rm = ResMan.ForModule(rm.Paths, modulePath);
         // TEMP: templates belong to the world being replaced; the save brings its own.
         foreach (var temp in rm.Sources.OfType<MemorySource>().Where(s => s.Description == "TEMP:").ToList()) rm.Remove(temp);
-        var world = new World(rm) { GameDifficulty = current.GameDifficulty };
+        var world = new World(rm)
+        {
+            GameDifficulty = current.GameDifficulty,
+            UnlimitedCantrips = current.UnlimitedCantrips,
+            EpicAttackProgression = current.EpicAttackProgression,
+            ArchvAllSpells = current.ArchvAllSpells,
+            FiveESpellPrep = current.FiveESpellPrep,
+        };
         var oldPersistence = current.System<PersistenceSystem>();
         var persistence = world.System<PersistenceSystem>();
         persistence.RootOverride = oldPersistence.RootOverride;

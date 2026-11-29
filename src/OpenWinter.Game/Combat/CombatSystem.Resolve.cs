@@ -124,8 +124,8 @@ public sealed partial class CombatSystem
         tState.LastAttacker = att.Id;
         tState.LastHostile = now;
         Society.SocietyService.SetLastHostileActor(_world, t, att);
-        if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); }
-        if (tc != null && !tc.InCombat) { tc.InCombat = true; _world.MarkChanged(tc); }
+        if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, att); }
+        if (tc != null && !tc.InCombat) { tc.InCombat = true; _world.MarkChanged(tc); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, tc); }
         BreakConcealingEffects(att);
         // OnPhysicalAttacked comes with the swing, before any damage lands (so it fires for a killing blow too).
         TellAttacked(att, t);
@@ -192,7 +192,7 @@ public sealed partial class CombatSystem
                 if (o.Dealt > 0 && !att.IsDead)
                 {
                     State(att).LastHostile = _world.Time;
-                    if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); }
+                    if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, att); }
                 }
             }
             if (!o.Killed && tc != null && !IsNetThrow(a))
@@ -252,8 +252,8 @@ public sealed partial class CombatSystem
         tState.LastAttacker = att.Id;
         tState.LastHostile = now;
         Society.SocietyService.SetLastHostileActor(_world, t, att);
-        if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); }
-        if (t is Creature { InCombat: false } tc) { tc.InCombat = true; _world.MarkChanged(tc); }
+        if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, att); }
+        if (t is Creature { InCombat: false } tc) { tc.InCombat = true; _world.MarkChanged(tc); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, tc); }
         BreakConcealingEffects(att);
         TellAttacked(att, t);
         // The original says who was killed (after the experience it gives) before it prints the attack.

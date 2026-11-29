@@ -27,7 +27,8 @@ public partial class Interaction
         if (!held) return;
         _mouseDriving = true;
         var at = PointerOverride ?? GetViewport().GetMousePosition();
-        if (GetViewport().GuiGetHoveredControl() != null && PointerOverride == null) return;
+        // 鼠标在界面上时不要开始「按住拖动走位」；快捷施法栏与聊天栏仍然允许（它们是穿透界面）。
+        if (UI.UiPointer.BlocksWorld(GetViewport().GuiGetHoveredControl(), PointerOverride)) return;
         if (!GroundWalkable || GroundPosition is not { } target) { DriveCursor = UI.HudParts.Cursors.Original.NoWalk; return; }
         var offset = at - Camera.UnprojectPosition(pc.GlobalPosition);
         MouseDriveWalk = PlayerInput.WalkHeld;

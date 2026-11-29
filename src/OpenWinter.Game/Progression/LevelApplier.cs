@@ -77,6 +77,13 @@ public static class LevelApplier
             foreach (var (lvl, list) in pick.Granted) Learn(lvl, list);
             foreach (var (lvl, list) in ch.Spells) Learn(lvl, list.Where(sp => pick.Choices.GetValueOrDefault(lvl)?.Contains(sp) == true));
         }
+        // 换招式：先把旧招式换成新的（不占名额）
+        if (ch.ManeuverSwapForget >= 0 && ch.ManeuverSwapLearn >= 0 && Rules.ManeuverLearning.Applies(w, cls))
+            Rules.ManeuverLearning.ApplySwap(w, c, cls, ch.ManeuverSwapForget, ch.ManeuverSwapLearn);
+
+        // 招式：法术书里记了法术，同时把招式专长补上（施放走 use-feat）
+        if (Rules.ManeuverLearning.Applies(w, cls)) Rules.ManeuverLearning.SyncFeats(w, c, cls);
+
         void Learn(int lvl, IEnumerable<int> spells)
         {
             foreach (var sp in spells)
@@ -93,14 +100,17 @@ public static class LevelApplier
         bool hadCompanion = c.Feats.Contains(NwRules.FeatAnimalCompanion) && !gained.Contains(NwRules.FeatAnimalCompanion);
         if (plan.PickFamiliar)
         {
-            c.FamiliarType = ch.Familiar >= 0 ? ch.Familiar : hadFamiliar ? c.FamiliarType : DefaultAssociate(w, c, ch, cls);
+            c.Locals.Ints[FamiliarTables.PnpLocal] = ch.PnpFamiliars ? 1 : 0;
+            c.FamiliarType = ch.Familiar >= 0 ? ch.Familiar : hadFamiliar ? c.FamiliarType : DefaultAssociate(w, c, ch, cls, ch.PnpFamiliars);
+            if (c.FamiliarType < 0 || c.FamiliarType == 255 || !FamiliarTables.Valid(w, ch.PnpFamiliars, c.FamiliarType))
+                c.FamiliarType = FamiliarTables.Default(w, ch.PnpFamiliars);
             if (ch.FamiliarName.Length > 0) c.FamiliarName = ch.FamiliarName;
             t.SetInt("FamiliarType", c.FamiliarType);
             t.SetString("FamiliarName", c.FamiliarName);
         }
         if (plan.PickCompanion)
         {
-            c.CompanionType = ch.Companion >= 0 ? ch.Companion : hadCompanion ? c.CompanionType : DefaultAssociate(w, c, ch, cls);
+            c.CompanionType = ch.Companion >= 0 ? ch.Companion : hadCompanion ? c.CompanionType : DefaultAssociate(w, c, ch, cls, false);
             if (ch.CompanionName.Length > 0) c.CompanionName = ch.CompanionName;
             t.SetInt("CompanionType", c.CompanionType);
             t.SetString("CompanionName", c.CompanionName);
@@ -134,13 +144,15 @@ public static class LevelApplier
         return hd;
     }
 
-    /// <summary>The package's associate (packages.2da Associate), else the first row.</summary>
-    static int DefaultAssociate(World w, Creature c, LevelChoice ch, int cls)
+    /// <summary>The package's associate (packages.2da Associate), else the first usable row.</summary>
+    static int DefaultAssociate(World w, Creature c, LevelChoice ch, int cls, bool pnp)
     {
         var packages = w.Resources.TwoDA("packages");
         int pkg = ch.Package >= 0 ? ch.Package : c.StartingPackage != 255 ? c.StartingPackage : -1;
-        if (PackageBuilder.Fits(w, pkg, cls) && packages.GetInt(pkg, "Associate", -1) is int a and >= 0) return a;
-        return 0;
+        if (PackageBuilder.Fits(w, pkg, cls) && packages.GetInt(pkg, "Associate", -1) is int a and >= 0
+            && FamiliarTables.Valid(w, pnp, a))
+            return a;
+        return FamiliarTables.Default(w, pnp);
     }
 
     static void SetShort(GffStruct s, string label, int v)

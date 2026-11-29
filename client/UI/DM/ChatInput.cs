@@ -32,6 +32,8 @@ public partial class ChatInput : HBoxContainer
     {
         AnchorTop = 1; AnchorBottom = 1;
         OffsetLeft = 16; OffsetRight = 424; OffsetTop = -50; OffsetBottom = -16;
+        // 聊天输入行跟聊天栏一样是穿透界面。
+        UiPointer.MarkPassThrough(this);
         AddThemeConstantOverride("separation", 4);
         _channel = new OptionButton { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(92, 0) };
         foreach (var (name, _) in Channels) _channel.AddItem(name);

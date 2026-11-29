@@ -115,6 +115,56 @@ public static class AbilityRequests
         return effect == null || effect.Ints[1] != 0 ? null : effect;
     }
 
+    /// <summary>同步客户端的 DND3R 规则集开关：{pnp = 回合动作, armor = 护甲/盾牌加值, powerAttack = 猛力攻击挡位}。</summary>
+    [ClientRequest("turn-rules")]
+    static void TurnRules(Request r)
+    {
+        bool pnp = r.Bool("pnp");
+        Combat.TurnEconomy.PnpMode = pnp;
+        Combat.RulesToggles.PnpTurnRules = pnp;
+        Combat.RulesToggles.PnpArmorBonus = r.Bool("armor");
+        Combat.RulesToggles.PnpPowerAttack = r.Bool("powerAttack");
+        Combat.RulesToggles.PnpExpertise = r.Bool("expertise");
+        Combat.RulesToggles.PnpCritNoStack = r.Bool("critNoStack");
+        Combat.RulesToggles.PnpFamiliars = r.Bool("pnpFamiliars");
+        Combat.RulesToggles.LooseManeuverRecovery = r.Bool("looseManeuverRecovery");
+        Combat.RulesToggles.ArchvFeatCleanup = r.Element("archvFeatCleanup") is { ValueKind: System.Text.Json.JsonValueKind.False } ? false : true;
+        Combat.RulesToggles.ManeuverFeatCleanup = r.Element("maneuverFeatCleanup") is { ValueKind: System.Text.Json.JsonValueKind.False } ? false : true;
+    }
+
+    /// <summary>设定寓守于攻挡位：{step}（0 = 关闭，上限 5）。</summary>
+    [ClientRequest("expertise")]
+    static void Expertise(Request r)
+    {
+        var w = r.World;
+        var pc = r.Player;
+        if (pc.IsDead) return;
+        int step = Math.Clamp(r.Int("step", 0), 0, 5);
+        Combat.RulesToggles.SetExpertiseStep(pc, step);
+        SetMode(w, pc, Combat.CombatK.ModeExpertise, step > 0);
+        if (step == 0) SetMode(w, pc, Combat.CombatK.ModeImprovedExpertise, false);
+        w.Output?.SendMessage(pc, step > 0 ? $"寓守于攻：-{step} 命中 / +{step} AC" : "寓守于攻：关闭");
+        w.System<AbilitiesFeed>().Soon(pc);
+    }
+
+    /// <summary>设定猛力攻击挡位：{step}（0 = 关闭）。HUD 上的「猛力攻击」标签点一下就发这个。</summary>
+    [ClientRequest("power-attack")]
+    static void PowerAttack(Request r)
+    {
+        var w = r.World;
+        var pc = r.Player;
+        if (pc.IsDead) return;
+        int bab = Math.Max(1, CreatureRules.BaseAttackBonus(w, pc));
+        int step = Math.Clamp(r.Int("step", 0), 0, bab);
+        Combat.RulesToggles.SetPowerAttackStep(pc, step);
+        SetMode(w, pc, Combat.CombatK.ModePowerAttack, step > 0);
+        if (step == 0) SetMode(w, pc, Combat.CombatK.ModeImprovedPowerAttack, false);
+        w.Output?.SendMessage(pc, step > 0
+            ? $"猛力攻击：-{step} 命中 / +{step} 伤害（双手或两用双手 +{step * 2}）"
+            : "猛力攻击：关闭");
+        w.System<AbilitiesFeed>().Soon(pc);
+    }
+
     /// <summary>Use a feat: {feat, sub (sub-radial spell or called-shot part), target (object id) or pos [x,y,z]}. Mode feats toggle their mode.</summary>
     [ClientRequest("use-feat")]
     static void UseFeat(Request r)
@@ -123,12 +173,33 @@ public static class AbilityRequests
         var pc = r.Player;
         int feat = r.Int("feat", -1);
         if (pc.IsDead || !pc.Commandable || pc.Area == null) return;
+        // DND3R：猛力攻击 / 精通猛力攻击变成「挡位循环」：0 → 1 → … → BAB → 0
+        if (Combat.RulesToggles.PnpPowerAttack && (feat == CombatK.FeatPowerAttack || feat == CombatK.FeatImprovedPowerAttack))
+        {
+            int bab = Math.Max(1, CreatureRules.BaseAttackBonus(w, pc));
+            int step = Combat.RulesToggles.PowerAttackStep(pc);
+            step = step >= bab ? 0 : step + 1;
+            Combat.RulesToggles.SetPowerAttackStep(pc, step);
+            SetMode(w, pc, ModePowerAttack, step > 0);
+            if (step == 0) SetMode(w, pc, ModeImprovedPowerAttack, false);
+            w.Output?.SendMessage(pc, step > 0
+                ? $"猛力攻击：-{step} 命中 / +{step} 伤害（双手或两用双手 +{step * 2}）"
+                : "猛力攻击：关闭");
+            w.System<AbilitiesFeed>().Soon(pc);
+            return;
+        }
         if (ModeFeats.TryGetValue(feat, out int mode))
         {
             SetMode(w, pc, mode, !pc.ActionModes.Contains(mode));
             return;
         }
         if (!IsActiveFeat(w, feat) || !CreatureRules.OwnsFeat(w, pc, feat)) return;
+        // 招式：必须在准配备里（十字军看本回合授予）、且本场遭遇没消耗过
+        if (!Rules.PrcManeuvers.CanUse(w, pc, feat, out string maneuverWhy))
+        {
+            if (maneuverWhy.Length > 0) w.Output?.SendMessage(pc, maneuverWhy);
+            return;
+        }
         if (!CreatureRules.HasFeat(w, pc, feat))
         {
             w.Output?.SendMessage(pc, $"You have no uses of {FeatName(w, feat)} left.");
@@ -136,8 +207,33 @@ public static class AbilityRequests
         }
         int sub = r.Int("sub", 0);
         if (sub != 0 && !SubOptions(w, feat).Any(s => s.Id == sub)) return; // only the feat's own sub-radial choices
+        // PnP 规则模式：按招式类型 + 例外表算动作消耗（整轮/移动/迅捷/立即/标准）
+        int turnCost = r.Int("turnCost", 0);
+        // 客户端没带消耗时，从招式目录推（Type 默认 + PrcManeuvers 的例外表），
+        // 这样从动作条、轮盘、快捷施法哪里点进来都一致。
+        if (turnCost == 0) turnCost = Rules.PrcManeuvers.TurnCostForFeat(w, pc, feat);
+        bool queueFeat = false;
+        string? featWhy = null;
+        if (Combat.TurnEconomy.Check(w, pc, turnCost, r.Bool("pnp")) is { } blockedFeat)
+        {
+            // 本轮动作已用完 → 排队等下一轮开始
+            if (!r.Bool("pnp")) { w.Output?.SendMessage(pc, blockedFeat); return; }
+            queueFeat = true;
+            featWhy = blockedFeat;
+        }
         if (!Aim(r, out var target, out var location)) return;
-        ActionQueues.EnqueuePlayerTask(w, pc, new Scripting.Functions.UseFeatAction { Feat = feat, SubFeat = sub, Target = target, TargetLocation = location });
+        var featAction = new Scripting.Functions.UseFeatAction
+        {
+            Feat = feat, SubFeat = sub, Target = target, TargetLocation = location,
+            // 这一下用的动作类型（标准/移动/迅捷/立即），由上面推导出来
+            CostOverride = turnCost,
+        };
+        if (queueFeat)
+        {
+            ActionQueues.EnqueuePlayerTask(w, pc, new WaitForNextRoundAction { Inner = featAction });
+            w.Output?.SendMessage(pc, (featWhy ?? "") + " 已排入队列，下一轮开始时使用。");
+        }
+        else ActionQueues.EnqueuePlayerTask(w, pc, featAction);
         w.System<AbilitiesFeed>().Soon(pc);
     }
 
@@ -350,6 +446,60 @@ public static class AbilityRequests
     // ------------------------------------------------------------------ what the player can use
 
     /// <summary>The "abilities" notify: feats, modes, skills and usable items, with names, icons and target types.</summary>
+    /// <summary>
+    /// 回合进度条的数据：当前这一轮从什么时候开始、多长，以及本回合已用掉哪些动作。
+    /// PRC 自己会用 <c>PRC_SwiftActionUsed</c> / <c>PRC_MoveActionUsed</c> 跟踪迅捷与移动动作（6 秒后自动清），
+    /// 我们另记标准/立即动作到 <c>OW_*ActionUsed</c>，两边的状态合起来给客户端。
+    /// </summary>
+    /// <summary>
+    /// 回合条的轮起点：优先攻击轮，其次防御轮；并且夹到「不超过一轮之前」，
+    /// 防止残留的旧起点让客户端的进度条瞬间跳到满格。
+    /// </summary>
+    static double RoundStartFor(Combat.CombatSystem.CombatState? s, double now)
+    {
+        if (s == null) return -1;
+        double len = RoundLengthFor(s);
+        double start = s.RoundStart >= 0 ? s.RoundStart : s.DefenceStart;
+        if (start < 0) return -1;
+        if (now - start > len) start = now - len;
+        return start;
+    }
+
+    static double RoundLengthFor(Combat.CombatSystem.CombatState? s) =>
+        s != null && s.RoundStart >= 0 && s.RoundLength > 0 ? s.RoundLength : Combat.CombatSystem.RoundSeconds;
+
+    static object TurnState(World w, Creature c)
+    {
+        var combat = w.System<Combat.CombatSystem>();
+        var s = combat.TryState(c);
+        int used = Combat.TurnEconomy.Standard;   // just to keep the namespace referenced
+        _ = used;
+        return new
+        {
+            inCombat = c.InCombat,
+            // 攻击轮进行中就用攻击轮；否则用防御轮时钟（进入战斗即开始，施法者也有 6 秒轮在走）
+            roundStart = RoundStartFor(s, w.Time),
+            roundLength = RoundLengthFor(s),
+            now = w.Time,
+            standard = Combat.TurnEconomy.Used(c, Combat.TurnEconomy.Standard),
+            
+            swift = Combat.TurnEconomy.Used(c, Combat.TurnEconomy.Swift)
+                    || c.Locals.Ints.GetValueOrDefault("PRC_SwiftActionUsed") != 0,
+            immediate = Combat.TurnEconomy.Used(c, Combat.TurnEconomy.Immediate),
+            free = false,
+            // 猛力攻击挡位（HUD 显示用）
+            powerAttackStep = Combat.RulesToggles.PnpPowerAttack ? Combat.RulesToggles.Info(w, c).Step : 0,
+            powerAttackDamage = Combat.RulesToggles.PnpPowerAttack ? Combat.RulesToggles.Info(w, c).Damage : 0,
+            powerAttackTwoHanded = Combat.RulesToggles.PnpPowerAttack && Combat.RulesToggles.Info(w, c).TwoHanded,
+            powerAttackMax = Combat.RulesToggles.PnpPowerAttack ? Math.Max(1, CreatureRules.BaseAttackBonus(w, c)) : 0,
+            expertiseStep = Combat.RulesToggles.PnpExpertise ? Combat.RulesToggles.ExpertiseStep(c) : 0,
+            expertiseMax = Combat.RulesToggles.PnpExpertise ? 5 : 0,
+            // 借机攻击：本「轮」已用 / 上限（上限 = NUM_ATTACKS_OF_OPPORTUNITY + 战斗反射的敏捷加值）
+            aooUsed = s?.AttacksOfOpportunity ?? 0,
+            aooMax = w.System<Combat.CombatSystem>().MaxAttacksOfOpportunity(c),
+        };
+    }
+
     public static object Describe(World w, Creature c, GameObject? target = null)
     {
         CreatureRules.EnsureInit(w, c);
@@ -359,6 +509,8 @@ public static class AbilityRequests
             modes = ModeList(w, c),
             skills = Skills(w, c),
             items = Items(w, c),
+            // 回合进度条：这一轮的开始时间/长度，以及本回合已经用掉的动作（PRC 的迅捷/移动标记也一起读）
+            turn = TurnState(w, c),
             target = target != null && (GameServer.Perceives(w, c, target) || target is Item i && w.Inventory.Owner(i) == c) ? DescribeTarget(w, c, target) : null,
         };
     }
@@ -693,9 +845,15 @@ public static class AbilityRequests
 public sealed class AbilitiesFeed : IWorldSystem
 {
     const float Interval = 1f;
+    /// <summary>法术书整体序列化较重（PRC 书有几百条），单独放慢检查频率。</summary>
+    const float BookInterval = 2f;
+    float _bookTimer = BookInterval;
+    bool _bookDue;
     readonly World _world;
     readonly Dictionary<uint, string> _sent = new();
     readonly Dictionary<uint, string> _spells = new();
+    /// <summary>上次建书时的轻量签名：相同就不重建（整本书 80~120 ms）。</summary>
+    readonly Dictionary<uint, string> _bookVer = new();
     float _timer;
 
     public AbilitiesFeed(World world) { _world = world; }
@@ -720,25 +878,42 @@ public sealed class AbilitiesFeed : IWorldSystem
     public void Step(float dt)
     {
         _timer -= dt;
+        _bookTimer -= dt;
         if (_timer > 0 || _sent.Count == 0) return;
         _timer = Interval;
+        _bookDue = _bookTimer <= 0;      // 先记下「这次该重建书」，再重置计时器
+        if (_bookDue) _bookTimer = BookInterval;
         if (_world.Output == null) return;
         foreach (var id in _sent.Keys.ToList())
         {
-            if (_world.Get<Creature>(id) is not { IsPC: true } pc || pc.IsDestroyed) { _sent.Remove(id); _spells.Remove(id); continue; }
+            if (_world.Get<Creature>(id) is not { IsPC: true } pc || pc.IsDestroyed) { _sent.Remove(id); _spells.Remove(id); _bookVer.Remove(id); continue; }
+            long t0 = Environment.TickCount64;
             var data = AbilityRequests.Describe(_world, pc);
             var json = System.Text.Json.JsonSerializer.Serialize(data);
+            long msData = Environment.TickCount64 - t0;
+            if (msData >= 20) OpenWinter.Game.Diagnostics.PerfLog.Append($"[abilities] {msData} ms / {pc.Name}");
             if (_sent[id] != json)
             {
                 _sent[id] = json;
                 _world.Output.Notify("abilities", pc, data, pc);
             }
-            // Explicit spellbook replies record their delivered payload; an abilities-only subscriber
-            // still waits for its first book request before relying on this baseline.
-            var book = SpellbookRequests.Describe(_world, pc);
-            var bookJson = System.Text.Json.JsonSerializer.Serialize(book);
-            if (_spells.TryGetValue(id, out var lastBook) && lastBook != bookJson) _world.Output.Notify("spellbook", pc, book, pc);
-            _spells[id] = bookJson;
+            // 法术书只在「客户端确实打开过书」时才重建，并且用单独的慢速计时器：
+            // 整本书的 JSON 序列化对 PRC 这种几百条法术的表很重，每秒做一次会造成明显卡顿。
+            if (_spells.ContainsKey(id) && _bookDue)
+            {
+                string ver = SpellbookRequests.Signature(_world, pc);
+                if (!_bookVer.TryGetValue(id, out var lastVer) || lastVer != ver)
+                {
+                    long t1 = Environment.TickCount64;
+                    var book = SpellbookRequests.Describe(_world, pc);
+                    var bookJson = System.Text.Json.JsonSerializer.Serialize(book);
+                    long msBook = Environment.TickCount64 - t1;
+                    if (msBook >= 20) OpenWinter.Game.Diagnostics.PerfLog.Append($"[spellbook] {msBook} ms / {pc.Name}");
+                    _bookVer[id] = ver;
+                    if (_spells[id] != bookJson) _world.Output.Notify("spellbook", pc, book, pc);
+                    _spells[id] = bookJson;
+                }
+            }
         }
     }
 }

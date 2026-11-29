@@ -35,6 +35,12 @@ public partial class Hud : CanvasLayer
     public CenterContainer ActionBarSlot = null!;
     /// <summary>The second and third quickbar rows (shown by their keys or the options).</summary>
     public CenterContainer QuickbarSlot2 = null!, QuickbarSlot3 = null!;
+    /// <summary>回合进度条（一轮 6 秒 + 本回合已用的动作）。</summary>
+    public CenterContainer TurnSlot = null!;
+    /// <summary>猛力攻击挡位（点一下关闭）。</summary>
+    public CenterContainer PowerAttackSlot = null!;
+    /// <summary>寓守于攻挡位（点一下关闭）。</summary>
+    public CenterContainer ExpertiseSlot = null!;
     const float RowStep = 66;
     int _extraRows;
     Label _area = null!, _clock = null!, _fps = null!;
@@ -109,6 +115,20 @@ public partial class Hud : CanvasLayer
         ActionBarSlot = new CenterContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -400, OffsetRight = 400, OffsetTop = -84, OffsetBottom = -12 };
         ActionBarSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
         AddChild(ActionBarSlot);
+        // 回合进度条：动作条的上一格，居中
+        TurnSlot = new CenterContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -98, OffsetRight = 98, OffsetTop = -112, OffsetBottom = -86 };
+        TurnSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
+        AddChild(TurnSlot);
+        UiLayout.Register("turn", "回合动作", TurnSlot);
+        // 猛力攻击挡位：回合条下方再上一格
+        PowerAttackSlot = new CenterContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -98, OffsetRight = 98, OffsetTop = -140, OffsetBottom = -114 };
+        PowerAttackSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
+        AddChild(PowerAttackSlot);
+        UiLayout.Register("powerattack", "猛力攻击", PowerAttackSlot);
+        ExpertiseSlot = new CenterContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -98, OffsetRight = 98, OffsetTop = -166, OffsetBottom = -140 };
+        ExpertiseSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
+        AddChild(ExpertiseSlot);
+        UiLayout.Register("expertise", "寓守于攻", ExpertiseSlot);
         QuickbarSlot2 = ExtraBarSlot(1);
         QuickbarSlot3 = ExtraBarSlot(2);
 

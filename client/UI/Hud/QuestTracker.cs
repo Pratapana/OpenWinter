@@ -7,67 +7,286 @@ using Godot;
 namespace OpenWinter.Client.UI.HudParts;
 
 /// <summary>
-/// Under the minimap: the quest most recently updated, with the start of its latest entry.
-/// Finished quests drop off; click to open the journal.
+/// 小地图下面的任务追踪。
+///
+/// <list type="bullet">
+/// <item>同时追踪多个任务，**最多 10 个**；任务更新时自动加入（除非玩家手动取消过、或者已经满了）；</item>
+/// <item>每条右边有「×」取消追踪；点标题旁的「管理」列出全部进行中的任务，「＋」加回来；</item>
+/// <item>标题行可**折叠**，折叠时只留标题（和「已追踪 n/10」）；</item>
+/// <item>折叠状态、追踪列表都存在 user://interface.cfg，重开游戏还在；</item>
+/// <item>点任务行打开日志（J）。</item>
+/// </list>
 /// </summary>
 public partial class QuestTracker : PanelContainer
 {
     public ClientSession Session = null!;
     public Action? OpenJournal;
-    Label _title = null!;
-    RichTextLabel _text = null!;
-    string _tag = "";
+
+    /// <summary>最多同时追踪几个任务。</summary>
+    public const int MaxTracked = 10;
+
+    sealed class Quest
+    {
+        public string Tag = "";
+        public string Name = "";
+        public string Text = "";
+        public int Priority;
+        public int Xp;
+        public int Day;
+        public int Time;
+        public bool End;
+        public long Order;
+    }
+
+    readonly Dictionary<string, Quest> _quests = new();
+    readonly List<string> _tracked = new();
+    VBoxContainer _body = null!, _manageList = null!;
+    Button _chevron = null!, _manage = null!;
+    Label _count = null!;
+    bool _manageMode;
     ulong _bulkUntil;
+    long _order;
 
     public override void _Ready()
     {
         Ui.Glass(this, Styles.Hud(10, Palette.Radius), 0.75f);
         MouseFilter = MouseFilterEnum.Stop;
-        TooltipText = "Journal (J)";
-        Visible = false;
+        TooltipText = "任务追踪（点任务打开日志，J）";
+        _tracked.AddRange(TrackerSettings.Tracked.Take(MaxTracked));
+
         var col = Ui.VBox(4);
         col.MouseFilter = MouseFilterEnum.Ignore;
         AddChild(col);
+
         var head = Ui.HBox(6);
         head.MouseFilter = MouseFilterEnum.Ignore;
         col.AddChild(head);
+
+        _chevron = Small("▾", "折叠 / 展开", ToggleCollapsed);
+        head.AddChild(_chevron);
         head.AddChild(Icons.Rect("journal", 14, Palette.Accent));
-        var caption = Ui.Text("CURRENT QUEST", Ui.TextStyle.Caption, Palette.AccentDim.Lightened(0.25f), 10);
+        var caption = Ui.Text("任务追踪", Ui.TextStyle.Caption, Palette.AccentDim.Lightened(0.25f), 10);
         caption.AddThemeFontOverride("font", Fonts.UiBold);
+        caption.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        caption.MouseFilter = MouseFilterEnum.Ignore;
         head.AddChild(caption);
-        _title = Ui.Text("", Ui.TextStyle.Strong, Palette.Text, 14);
-        _title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        col.AddChild(_title);
-        _text = new RichTextLabel { BbcodeEnabled = true, FitContent = true, ScrollActive = false, MouseFilter = MouseFilterEnum.Ignore };
-        _text.AddThemeFontOverride("normal_font", Fonts.Reading);
-        _text.AddThemeFontSizeOverride("normal_font_size", 15);
-        _text.AddThemeColorOverride("default_color", Palette.TextSecondary);
-        col.AddChild(_text);
-        GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) OpenJournal?.Invoke(); };
+        _count = Ui.Text("", Ui.TextStyle.Caption, Palette.TextMuted, 10);
+        _count.MouseFilter = MouseFilterEnum.Ignore;
+        head.AddChild(_count);
+        _manage = Small("管理", "选择要追踪的任务（最多 10 个）", ToggleManage);
+        head.AddChild(_manage);
+
+        _body = Ui.VBox(3);
+        _body.MouseFilter = MouseFilterEnum.Ignore;
+        col.AddChild(_body);
+
+        _manageList = Ui.VBox(2);
+        _manageList.MouseFilter = MouseFilterEnum.Ignore;
+        _manageList.Visible = false;
+        col.AddChild(_manageList);
+
         Session.NotifyReceived += OnNotify;
+        TrackerSettings.Changed += Refresh;
+        Refresh();
+    }
+
+    public override void _ExitTree()
+    {
+        Session.NotifyReceived -= OnNotify;
+        TrackerSettings.Changed -= Refresh;
+    }
+
+    static Button Small(string text, string tip, Action pressed)
+    {
+        var b = new Button
+        {
+            Text = text, Flat = true, TooltipText = tip, FocusMode = FocusModeEnum.None,
+            MouseFilter = MouseFilterEnum.Stop,
+        };
+        b.AddThemeFontSizeOverride("font_size", Palette.FontSmall);
+        b.AddThemeColorOverride("font_color", Palette.TextSecondary);
+        b.AddThemeColorOverride("font_hover_color", Palette.AccentBright);
+        b.Pressed += pressed;
+        return b;
+    }
+
+    void ToggleCollapsed()
+    {
+        TrackerSettings.Collapsed = !TrackerSettings.Collapsed;
+        Refresh();
+    }
+
+    void ToggleManage()
+    {
+        _manageMode = !_manageMode;
+        if (_manageMode) Session.Request("journal");   // 拉一遍全部进行中的任务
+        Refresh();
     }
 
     void OnNotify(NotifyMessage m)
     {
-        // Opening the journal re-sends every quest; that isn't news, so keep tracking the current one.
+        // 打开日志会把所有任务重发一遍：那是「同步」，不是「更新」，这段时间不自动加追踪。
         if (m.Kind == "journal-reset") { _bulkUntil = Time.GetTicksMsec() + 500; return; }
         if (m.Kind != "journal") return;
         using var doc = JsonDocument.Parse(m.Json);
         var d = doc.RootElement;
-        string tag = d.GetProperty("tag").GetString() ?? "";
-        bool removed = d.TryGetProperty("removed", out var r) && r.GetBoolean();
-        bool end = d.TryGetProperty("end", out var e) && (e.ValueKind == JsonValueKind.True || e.ValueKind == JsonValueKind.Number && e.GetInt32() != 0);
-        if (removed || end)
+        string tag = d.TryGetProperty("tag", out var t) ? t.GetString() ?? "" : "";
+        if (tag.Length == 0) return;
+        bool removed = d.TryGetProperty("removed", out var r) && r.ValueKind == JsonValueKind.True;
+        if (removed)
         {
-            if (tag == _tag) { Visible = false; _tag = ""; }
+            _quests.Remove(tag);
+            Untrack(tag);
+            Refresh();
             return;
         }
-        if (Time.GetTicksMsec() < _bulkUntil && _tag.Length > 0) return;
-        _tag = tag;
-        _title.Text = NwnText.Strip(d.GetProperty("name").GetString() ?? "");
-        var text = NwnText.Strip(d.GetProperty("text").GetString() ?? "").Trim();
-        if (text.Length > 150) { int cut = text.LastIndexOf(' ', 147); text = text[..(cut > 60 ? cut : 147)] + "…"; }
-        _text.Text = NwnText.ToBbcode(text);
-        Visible = true;
+        var q = _quests.TryGetValue(tag, out var old) ? old : new Quest { Tag = tag };
+        q.Name = NwnText.Strip(d.TryGetProperty("name", out var n) ? n.GetString() ?? tag : tag);
+        q.Text = NwnText.Strip(d.TryGetProperty("text", out var x) ? x.GetString() ?? "" : "");
+        if (d.TryGetProperty("priority", out var p) && p.TryGetInt32(out int priority)) q.Priority = priority;
+        if (d.TryGetProperty("xp", out var xpEl) && xpEl.TryGetInt32(out int xp)) q.Xp = xp;
+        if (d.TryGetProperty("day", out var dayEl) && dayEl.TryGetInt32(out int day)) q.Day = day;
+        if (d.TryGetProperty("time", out var timeEl) && timeEl.TryGetInt32(out int time)) q.Time = time;
+        q.End = d.TryGetProperty("end", out var e) && (e.ValueKind == JsonValueKind.True || e.ValueKind == JsonValueKind.Number && e.GetInt32() != 0);
+        q.Order = ++_order;
+        _quests[tag] = q;
+
+        if (q.End)
+        {
+            Untrack(tag);
+            Refresh();
+            return;
+        }
+
+        bool bulk = Time.GetTicksMsec() < _bulkUntil;
+        if (!bulk && !_tracked.Contains(tag) && !TrackerSettings.Hidden.Contains(tag) && _tracked.Count < MaxTracked)
+        {
+            _tracked.Add(tag);
+            PushTracked();
+        }
+        if (_tracked.Contains(tag) || _manageMode) Refresh();
+    }
+
+    /// <summary>取消追踪（记住这个选择，任务更新时不会又加回来）。返回是否真的移除了。</summary>
+    bool Untrack(string tag)
+    {
+        if (!_tracked.Remove(tag)) return false;
+        PushTracked();
+        var hidden = TrackerSettings.Hidden.ToList();
+        if (!hidden.Contains(tag)) { hidden.Add(tag); TrackerSettings.Hidden = hidden; }
+        return true;
+    }
+
+    void Track(string tag)
+    {
+        if (_tracked.Contains(tag) || _tracked.Count >= MaxTracked) return;
+        _tracked.Add(tag);
+        PushTracked();
+        var hidden = TrackerSettings.Hidden.ToList();
+        if (hidden.Remove(tag)) TrackerSettings.Hidden = hidden;
+        Refresh();
+    }
+
+    void PushTracked() => TrackerSettings.Tracked = _tracked.ToArray();
+
+    void Refresh()
+    {
+        if (!IsInsideTree()) return;
+        bool collapsed = TrackerSettings.Collapsed;
+        _chevron.Text = collapsed ? "▸" : "▾";
+        _count.Text = $"{_tracked.Count}/{MaxTracked}";
+        _manage.Text = _manageMode ? "完成" : "管理";
+        _manage.Disabled = !_manageMode && _quests.Values.All(q => q.End);
+
+        foreach (var c in _body.GetChildren()) { _body.RemoveChild(c); c.QueueFree(); }
+        foreach (var c in _manageList.GetChildren()) { _manageList.RemoveChild(c); c.QueueFree(); }
+
+        _body.Visible = !collapsed && !_manageMode;
+        _manageList.Visible = _manageMode && !collapsed;
+
+        if (!collapsed && !_manageMode)
+            foreach (var tag in _tracked)
+                if (_quests.TryGetValue(tag, out var q) && !q.End) _body.AddChild(QuestRow(q, tracked: true, showToggle: false));
+
+        if (_manageMode && !collapsed)
+        {
+            var active = _quests.Values.Where(q => !q.End)
+                .OrderByDescending(q => q.Priority).ThenByDescending(q => q.Order).ToList();
+            if (active.Count == 0)
+                _manageList.AddChild(Ui.Text("没有进行中的任务。", Ui.TextStyle.Caption, Palette.TextMuted));
+            foreach (var q in active)
+                _manageList.AddChild(QuestRow(q, _tracked.Contains(q.Tag), showToggle: true));
+        }
+
+        // 没有进行中的任务时整个面板收起（但玩家打开「管理」时仍显示，方便操作）。
+        Visible = _manageMode || _quests.Values.Any(q => !q.End);
+    }
+
+    /// <summary>
+    /// 一条任务：名字 + 最新进展；悬停弹出完整描述。
+    /// 只有「管理」模式才在右边放「×」（取消追踪）或「＋」（加回追踪），平时的追踪列表保持干净。
+    /// </summary>
+    Control QuestRow(Quest q, bool tracked, bool showToggle)
+    {
+        var card = new TipPanel { MouseFilter = MouseFilterEnum.Stop };
+        var normal = Styles.Box(new Color(1, 1, 1, 0.04f), Palette.RadiusSmall, Palette.Line with { A = 0.5f }, 1, 6, 4);
+        card.AddThemeStyleboxOverride("panel", normal);
+        card.MouseEntered += () => card.AddThemeStyleboxOverride("panel",
+            Styles.Box(new Color(1, 1, 1, 0.09f), Palette.RadiusSmall, Palette.AccentDim, 1, 6, 4));
+        card.MouseExited += () => card.AddThemeStyleboxOverride("panel", normal);
+
+        // 悬停卡片：完整的任务描述（正文由 Tip.Card 自动换行，最多 900 字）。
+        card.Tooltip = () => Tip.Card(
+            q.Name.Length > 0 ? q.Name : q.Tag,
+            JournalPanel.Stamp(q.Day, q.Time),
+            q.Text,
+            Icons.Get("journal", 40),
+            rows: new (string, string, Color?)[]
+            {
+                ("优先级", q.Priority.ToString(), null),
+                ("经验", q.Xp > 0 ? q.Xp.ToString() : "—", null),
+            },
+            footer: "点击打开日志（J）",
+            width: 420);
+
+        var h = Ui.HBox(6);
+        h.MouseFilter = MouseFilterEnum.Ignore;
+        card.AddChild(h);
+
+        var v = Ui.VBox(1);
+        v.MouseFilter = MouseFilterEnum.Ignore;
+        v.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        h.AddChild(v);
+
+        var name = Ui.Text(q.Name.Length > 0 ? q.Name : q.Tag, Ui.TextStyle.Strong, Palette.Text, 13);
+        name.MouseFilter = MouseFilterEnum.Ignore;
+        name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        v.AddChild(name);
+
+        var text = q.Text.Trim();
+        if (text.Length > 120) text = text[..Math.Max(30, text.LastIndexOf(' ', 117))] + "…";
+        if (text.Length > 0)
+        {
+            var body = Ui.Text(text, Ui.TextStyle.Caption, Palette.TextSecondary, 11);
+            body.MouseFilter = MouseFilterEnum.Ignore;
+            body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            v.AddChild(body);
+        }
+
+        if (showToggle)
+        {
+            var toggle = Small(tracked ? "×" : "＋",
+                tracked ? "取消追踪这个任务" : (_tracked.Count >= MaxTracked ? $"最多追踪 {MaxTracked} 个" : "追踪这个任务"),
+                () => { if (tracked) { Untrack(q.Tag); Refresh(); } else Track(q.Tag); });
+            toggle.Disabled = !tracked && _tracked.Count >= MaxTracked;
+            h.AddChild(toggle);
+        }
+
+        // 点行本身（不是按钮）打开日志。
+        card.GuiInput += e =>
+        {
+            if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) OpenJournal?.Invoke();
+        };
+        return card;
     }
 }

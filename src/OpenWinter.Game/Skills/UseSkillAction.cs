@@ -15,6 +15,11 @@ namespace OpenWinter.Game.Skills;
 /// </summary>
 public sealed partial class UseSkillAction : ApproachAction
 {
+    /// <summary>
+    /// D&amp;D 3.5：开锁 / 拆除陷阱是**整轮动作**（引擎里本来就耗时 ≥1 轮，这里按标准动作记账，
+    /// 因为整轮动作同时占掉标准+移动，而移动已经不做动作跟踪了）；其它技能按标准动作算。
+    /// </summary>
+    public override int TurnCost => Combat.TurnEconomy.Standard;
     public int Skill;
     public int SubSkill;
     public uint ItemId = GameObject.InvalidId;

@@ -363,6 +363,10 @@ Defensive	防御
 Attack bonus	攻击加值
 Base attack	基本攻击
 Off-hand attack	副手攻击
+Weapon attack bonus	武器攻击加值
+Weapon damage	武器伤害
+{0} - damage {1}	{0} — 伤害：{1}
+{0} deals this damage on a hit.	{0} 命中时造成这些伤害。
 Armor Class	护甲等级
 Armour class	护甲等级
 Armour	护甲
@@ -1347,6 +1351,39 @@ Loading failed: {0}	读取失败：{0}
 There is no quick save yet.	还没有快速存档。
 You cannot save during a conversation.	对话中无法存档。
 {0}  ·  saved {1}	{0}  ·  存档于 {1}
+# ---- 九剑（Tome of Battle）招式提示 ----
+You may not ready maneuvers at this time	现在不能准备招式
+All maneuvers are readied	所有招式都已准备
+Every readied maneuver slot is already filled.	可准备的招式位已经满了。
+You have recovered all expended maneuvers	所有已消耗的招式都恢复了
+You have recovered all expended Reth Dekala maneuvers	所有已消耗的瑞斯·德卡拉招式都恢复了
+Maneuver recovery initiated.	开始恢复招式
+Maneuver recovery completed.	恢复招式完成
+Readied maneuvers updated and recovered.	准备名单已更新并恢复
+The maneuver plan could not be applied. Your readied maneuvers were not changed.	准备方案无法应用，准备名单没有改变。
+That maneuver is no longer available for this plan.	那个招式已经不能放进准备方案了。
+That Swordsage maneuver is no longer available to recover.	那个贤者之剑招式已经无法恢复了。
+You cannot target yourself with this maneuver.	这个招式不能以自己为目标。
+You do not have an appropriate weapon to initiate this maneuver.	你没有合适的武器来发动这个招式。
+You must have a melee weapon equipped to use this maneuver	使用这个招式必须装备近战武器
+You must have two melee weapons equipped to use this maneuver	使用这个招式必须装备两把近战武器
+The target has too many hit points for this maneuver	目标的生命值太高，无法对它使用这个招式
+You have lost concentration on the maneuver you were attempting to initiate!	你失去了对正在发动的招式的专注！
+Forsakers cannot use supernatural maneuvers!	弃信者不能使用超自然招式！
+Master of Nine Dual Stance Activated	九剑宗师：双架势已激活
+You are not in Mountain Fortress Stance.	你不在「山岳堡垒」架势中。
+*Select a maneuver using the conversation before using ability*	＊先通过对话选择招式，再使用这个能力＊
+You have {0} seconds until maneuvers are recovered	还有 {0} 秒招式就会恢复
+{0} is not readied.	{0}：没有准备
+{0} is already expended.	{0}：已经消耗
+{0} is recovering Warblade maneuvers.	{0}：正在恢复军道之剑招式
+{0} is granted	{0}：已授予
+{0} recovered	{0}：已恢复
+*{0} Already Expended*	＊{0}：已经消耗＊
+You have already used your swift action this round.	你这轮已经用过迅捷动作了。
+You have already used your move action this round.	你这轮已经用掉移动动作了。
+You have already used your standard action this round.	你这轮已经用掉标准动作了。
+You have already used your free action this round.	你这轮已经用掉自由动作了。
 Loaded: Quick Save	已读取：快速存档
 Loaded: Auto Save	已读取：自动存档
 Game Saved	游戏已保存
@@ -1490,3 +1527,30 @@ Update code	更新代码
 Use code	使用代码
 Unknown code.	代码不对。
 For maintainers and testers: a code switches the update check to the dev builds.	给维护者和测试者：输入代码后，检查更新会改走开发版。
+Stop attacking (end this round)	停手（结束本轮攻击）
+# ---- 动作模式（AbilityRequests.Modes 的英文名；轮盘/快捷栏悬停显示）----
+Detect Mode	侦察模式
+Stealth Mode	潜行模式
+Parry	格挡
+Power Attack	猛力攻击
+Improved Power Attack	强力猛力攻击
+Flurry of Blows	疾风连击
+Rapid Shot	快速射击
+Expertise	精通
+Improved Expertise	高等精通
+Defensive Casting	防御式施法
+Dirty Fighting	阴招
+Total {0}	合计 {0}
+4d6 drop the lowest for each score ({0} rolls), assigned as you like; racial adjustments come on top.	每项掷 4d6 去最低（共 {0} 组），自行分配；种族调整额外叠加。
+This {0} is locked and I cannot open it!	这个{0}锁住了，我打不开！
+This {0} is locked.	这个{0}锁住了。
+In progress {0}	进行中 {0}
+Completed {0}	已完成 {0}
+Highest priority	最高优先级
+High priority	高优先级
+Medium priority	中优先级
+Low priority	低优先级
+Lowest priority	最低优先级
+{0} XP	{0} 经验
+Export Character	导出角色
+Character exported: {0}	角色已导出：{0}

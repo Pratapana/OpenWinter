@@ -42,6 +42,9 @@ public sealed partial class CombatSystem : IWorldSystem
     /// </summary>
     public const double HostilitySeconds = 8;
 
+    /// <summary>本 tick 里「仍是别人攻击目标」的生物 id（被追击时不脱战用）。</summary>
+    readonly HashSet<uint> _engaged = new();
+
     public sealed class CombatState
     {
         public uint Target = GameObject.InvalidId;
@@ -52,6 +55,11 @@ public sealed partial class CombatSystem : IWorldSystem
         public double RoundStart = -1;
         public float RoundLength = RoundSeconds;
         public float PlayerMeleeExtra;
+        /// <summary>本场遭遇掷出的先攻总值（d20 + 敏捷 + 先攻专长 + 覆盖值）。</summary>
+        public int Initiative;
+        /// <summary>第一击落在本轮内的位置（秒）。原版实测 0.2–0.65 秒，由先攻高低决定。
+        /// 注：先攻没有更高就更快，只是把整轮的节奏错开（这是原版的「主动权」表现）。</summary>
+        public float SwingLead = 0.2f;
         // A cast's eligibility interval survives recovery and action-queue clearing.
         // It does not hold up movement, waits, or other noncombat actions.
         public double SpellRoundEnd;
@@ -191,17 +199,31 @@ public sealed partial class CombatSystem : IWorldSystem
     {
         if (attacker.InCombat) return;
         State(attacker).LastHostile = _world.Time;
+        // 一进战斗（投完先攻）就开始 6 秒的轮时钟：即使这个生物只施法、从不平砍，
+        // 回合进度条也要在走，动作也要每 6 秒刷新（DefenderRound 用这个起点）。
+        State(attacker).DefenceStart = _world.Time;
+        // 先攻：一进战斗就掷（原版用它决定第一击在轮内的落点 0.2–0.65 秒）
+        var (roll, bonus) = RollInitiative(attacker);
+        State(attacker).Initiative = roll + bonus;
+        State(attacker).SwingLead = SwingLeadFor(roll + bonus);
         // A player going into combat: NWNX_ON_COMBAT_ENTER (players only).
         var ev = attacker.IsPC ? Nwnx.NwnxEvent.Begin(_world, "NWNX_ON_COMBAT_ENTER", attacker) : null;
         ev?.Before();
         using var after = new Nwnx.NwnxEvent.AfterScope(ev);
         attacker.InCombat = true;
         _world.MarkChanged(attacker);
-        if (attacker.IsPC) TellInitiative(attacker);
+        // 遭遇开始：动作记录清零（时间戳式过期，这里只需要清一次）
+        TurnEconomy.ResetForEncounter(attacker);
+        // 九剑：一场遭遇开始时，所有已准备的招式都是未消耗的
+        OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, attacker);
+        if (attacker.IsPC) TellInitiative(attacker, roll, bonus);
     }
 
-    /// <summary>A player going into combat sees an initiative roll, as in the original: d20 + Dexterity + initiative feats.</summary>
-    void TellInitiative(Creature c)
+    /// <summary>
+    /// 先攻：d20 + 敏捷调整 + 先攻专长（精通先攻 +4、传奇超级先攻 +8、Blooded +2、Thug +2）+ 覆盖值。
+    /// 原版只用它决定「第一击在本轮内的落点」（0.2–0.65 秒，见 docs/STOCK_AI.md）。
+    /// </summary>
+    (int Roll, int Bonus) RollInitiative(Creature c)
     {
         int bonus = CreatureRules.AbilityModifier(_world, c, NwRules.AbilityDex);
         if (HasFeat(c, FeatImprovedInitiative)) bonus += RI("IMPROVED_INITIATIVE_BONUS", 4);
@@ -209,7 +231,16 @@ public sealed partial class CombatSystem : IWorldSystem
         if (HasFeat(c, FeatBlooded)) bonus += RI("BLOODED_INITIATIVE_BONUS", 2);
         if (HasFeat(c, FeatThug)) bonus += RI("THUG_INITIATIVE_BONUS", 2);
         bonus += c.Overrides?.InitiativeModifier ?? 0;
-        int roll = Dice.Roll(20);
+        return (Dice.Roll(20), bonus);
+    }
+
+    /// <summary>先攻总值 → 第一击相位：20 以上最早 0.2 秒，1 附近最晚约 0.63 秒（原版实测 0.2–0.65）。</summary>
+    static float SwingLeadFor(int total) =>
+        Math.Clamp(0.2f + (20 - total) * 0.0225f, 0.2f, 0.65f);
+
+    /// <summary>A player going into combat sees an initiative roll, as in the original: d20 + Dexterity + initiative feats.</summary>
+    void TellInitiative(Creature c, int roll, int bonus)
+    {
         _world.Output?.SendFeedback(c, $"{Name(c)} : Initiative Roll : {roll + bonus} : ({roll} + {bonus} = {roll + bonus})", FeedbackKind.Initiative);
     }
 
@@ -265,6 +296,14 @@ public sealed partial class CombatSystem : IWorldSystem
     void StartRoundNow(Creature c, CombatState s)
     {
         s.RoundStart = _world.Time;
+        // 一轮开始 = 动作刷新（标准/迅捷/立即，以及 PRC 的迅捷/移动标记）
+        TurnEconomy.NewRound(c);
+        // 十字军：每轮开始再授予 1 个扣着的招式（原生，替代 PRC 的 tob_cru_*）
+        if (c.IsPC) OpenWinter.Game.Rules.PrcManeuvers.OnRoundStart(_world, c);
+        // PnP：借机攻击次数在「自己的一轮开始」时刷新（引擎原本是固定 6 秒一拍）
+        if (TurnEconomy.PnpMode) s.AttacksOfOpportunity = 0;
+        // 开启一轮攻击 = 这次攻击消耗本轮的标准动作（记住，别让「标」永远点不亮）
+        if (c.IsPC) TurnEconomy.Note(_world, c, TurnEconomy.Standard);
         s.Plan = Rules.PlanRound(c).ToList();
         // An attack of opportunity owed from a cast is this round's first swing, on top of its own attacks.
         if (_world.Get(s.OpportunityNextRound) is Creature owed && owed.Area == c.Area && !owed.IsDead)
@@ -354,9 +393,27 @@ public sealed partial class CombatSystem : IWorldSystem
     }
 
     /// <summary>A round of attacks ends: OnEndCombatRound.</summary>
+    /// <summary>
+    /// 强制结束这个人当前这一轮攻击（动作队列里插了别的动作时用）。
+    /// 结束之后如果它再次拿到攻击指令，会**重新开一轮**：攻击序列从第一击（最高 BAB）重新算，
+    /// 而不是接着旧轮的剩余攻击继续打。
+    /// </summary>
+    public void EndAttackRound(Creature c)
+    {
+        if (_states.TryGetValue(c.Id, out var s) && s.RoundStart >= 0) FinishRound(c, s);
+    }
+
     void FinishRound(Creature c, CombatState s)
     {
         s.RoundStart = -1;
+        // 攻击轮结束后，防御轮的 6 秒时钟从这一刻重新开始。
+        // 否则 DefenceStart 可能还停在很久以前（比如进战斗那一刻），
+        // 客户端算 now - DefenceStart 会瞬间超过一轮，进度条一跳就满。
+        s.DefenceStart = _world.Time;
+        // 一轮结束同样刷新动作（不攻击的防御方没有 StartRoundNow，靠这里）
+        TurnEconomy.NewRound(c);
+        if (c.IsPC) OpenWinter.Game.Rules.PrcManeuvers.OnRoundStart(_world, c);
+        if (TurnEconomy.PnpMode) s.AttacksOfOpportunity = 0;
         DropScriptedModes(c);
         EndRound(c);
     }
@@ -377,6 +434,9 @@ public sealed partial class CombatSystem : IWorldSystem
         if (now < s.SpellRoundEnd) return;
         if (now - s.DefenceStart < RoundSeconds) return;
         s.DefenceStart += RoundSeconds;
+        TurnEconomy.NewRound(c);
+        if (c.IsPC) OpenWinter.Game.Rules.PrcManeuvers.OnRoundStart(_world, c);
+        if (TurnEconomy.PnpMode) s.AttacksOfOpportunity = 0;
         EndRound(c);
     }
 
@@ -392,6 +452,12 @@ public sealed partial class CombatSystem : IWorldSystem
     public void Step(float dt)
     {
         double now = _world.Time;
+        // 谁还以别人为攻击目标（含跨区域追击）：被盯上的人在「目标失去你」之前不脱战。
+        // 一次扫描，避免每个生物都去遍历全场。
+        _engaged.Clear();
+        foreach (var (sid, st) in _states)
+            if (st.Target != GameObject.InvalidId && _world.Get(sid) is Creature { InCombat: true, IsDead: false })
+                _engaged.Add(st.Target);
         foreach (var (id, s) in _states.ToList())
         {
             var o = _world.Get(id);
@@ -424,7 +490,12 @@ public sealed partial class CombatSystem : IWorldSystem
                 // so the stock AI's next round keeps after it (interarea_pursuit).
                 if (target == null || target.IsDestroyed || HitPoints.IsDead(target)) s.SwingTarget = GameObject.InvalidId;
                 // Weapon hostility lasts a round; script hostility has its independently measured lifetime.
-                if (c.InCombat && now - s.LastHostile >= HostilitySeconds && now >= s.ScriptHostilityUntil) LeaveCombat(c);
+                if (c.InCombat && now - s.LastHostile >= HostilitySeconds && now >= s.ScriptHostilityUntil)
+                {
+                    // 还有生物在追/以你为目标 → 维持战斗（隐身、隐形术之类让它失去目标后才会真的脱战）
+                    if (_engaged.Contains(c.Id)) s.LastHostile = now;
+                    else LeaveCombat(c);
+                }
                 // A round of attacks in progress still ends on time (sooner when the target died with attacks left);
                 // then the creature defends while in combat.
                 if (s.Pursuing) { s.RoundStart = -1; continue; }
@@ -478,6 +549,10 @@ public sealed partial class CombatSystem : IWorldSystem
             }
             if (s.Approach != null) { s.Approach.Cancel(_world, c); s.Approach = null; }
             var times = AttackTimes(s.Plan.Count);
+            // 先攻：整轮的攻击落点按 SwingLead 平移（原版 0.2 起步，慢的到 0.65）
+            float leadShift = s.SwingLead - 0.2f;
+            if (MathF.Abs(leadShift) > 1e-3f)
+                times = times.Select(t => MathF.Max(0.02f, t + leadShift)).ToArray();
             // Hasted, every swing comes 0.2 s earlier in the round: the first 0.13 s after the round's start, not 0.3
             // (nwserver round_clear re.2.haste, a one-attack bandit hasted: swings 0.0-0.2 s and 2.2-2.3 s into each
             // round).

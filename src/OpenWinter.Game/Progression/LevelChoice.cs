@@ -20,9 +20,13 @@ public sealed class LevelChoice
     public Dictionary<int, List<int>> Spells = new();
     public int Domain1 = -1, Domain2 = -1, School = -1;
     public int Familiar = -1, Companion = -1;
+    /// <summary>Use PRC's PnP familiar table (prc_familiar) instead of NWN's hen_familiar.</summary>
+    public bool PnpFamiliars;
     public string FamiliarName = "", CompanionName = "";
     /// <summary>packages.2da row the build follows (recorded as StartingPackage at creation), or -1.</summary>
     public int Package = -1;
+    /// <summary>武术（军道/剑圣）：升级时用一个新招式换掉一个已知招式（法术 id，-1 = 不换）。</summary>
+    public int ManeuverSwapForget = -1, ManeuverSwapLearn = -1;
 
     public int SkillRanks(int skill) => Skills.GetValueOrDefault(skill);
 
@@ -37,7 +41,10 @@ public sealed class LevelChoice
         c.School = Int(e, "school", -1);
         c.Familiar = Int(e, "familiar", -1);
         c.Companion = Int(e, "companion", -1);
+        c.PnpFamiliars = e.ValueKind == JsonValueKind.Object && e.TryGetProperty("pnpFamiliars", out var pf) && pf.ValueKind == JsonValueKind.True;
         c.Package = Int(e, "package", -1);
+        c.ManeuverSwapForget = Int(e, "maneuverSwapForget", -1);
+        c.ManeuverSwapLearn = Int(e, "maneuverSwapLearn", -1);
         c.FamiliarName = Str(e, "familiarName");
         c.CompanionName = Str(e, "companionName");
         if (e.TryGetProperty("skills", out var skills))
@@ -88,8 +95,10 @@ public sealed class LevelChoice
         feats = Feats,
         spells = Spells.ToDictionary(k => k.Key.ToString(), k => k.Value),
         domain1 = Domain1, domain2 = Domain2, school = School,
-        familiar = Familiar, familiarName = FamiliarName, companion = Companion, companionName = CompanionName,
+        familiar = Familiar, familiarName = FamiliarName, pnpFamiliars = PnpFamiliars,
+        companion = Companion, companionName = CompanionName,
         package = Package,
+        maneuverSwapForget = ManeuverSwapForget, maneuverSwapLearn = ManeuverSwapLearn,
     };
 }
 
@@ -104,6 +113,8 @@ public sealed class NewCharacter
     public int PortraitId = -1;
     public string Portrait = "";
     public int LawChaos = 50, GoodEvil = 50;
+    /// <summary>开卡属性规则：0 = NWN 30 buy、1 = 掷骰（3.5）、2 = 28 buy、3 = 32 buy。</summary>
+    public int AbilityRule;
     /// <summary>Point-buy scores before racial adjustments (STR, DEX, CON, INT, WIS, CHA).</summary>
     public int[] Abilities = { 8, 8, 8, 8, 8, 8 };
     /// <summary>appearance.2da row; -1 uses the race's (racialtypes.2da Appearance).</summary>
@@ -125,6 +136,7 @@ public sealed class NewCharacter
         n.LastName = LevelChoice.Str(e, "lastName").Trim();
         n.Gender = LevelChoice.Int(e, "gender", 0);
         n.Race = LevelChoice.Int(e, "race", -1);
+        n.AbilityRule = LevelChoice.Int(e, "abilityRule", 0);
         n.Subrace = LevelChoice.Str(e, "subrace");
         n.Deity = LevelChoice.Str(e, "deity");
         n.Description = LevelChoice.Str(e, "description");
@@ -158,7 +170,7 @@ public sealed class NewCharacter
     {
         firstName = FirstName, lastName = LastName, gender = Gender, race = Race, subrace = Subrace, deity = Deity,
         description = Description, age = Age, portraitId = PortraitId, portrait = Portrait, lawChaos = LawChaos, goodEvil = GoodEvil,
-        abilities = Abilities, appearance = Appearance, phenotype = Phenotype, bodyParts = BodyParts, colors = Colors,
+        abilities = Abilities, abilityRule = AbilityRule, appearance = Appearance, phenotype = Phenotype, bodyParts = BodyParts, colors = Colors,
         wings = Wings, tail = Tail, soundSet = SoundSet, level = Level.ToJson(),
     };
 }

@@ -28,6 +28,8 @@ public partial class ChatLog : PanelContainer
         OffsetLeft = 16; OffsetRight = 424; OffsetTop = -300; OffsetBottom = -56; // the chat entry line sits below
         Ui.Glass(this, Styles.Hud(8, Palette.Radius), 0.8f);
         MouseFilter = MouseFilterEnum.Pass;
+        // 聊天栏是允许穿透的界面之一：点它不触发地面走位。
+        UiPointer.MarkPassThrough(this);
 
         var col = Ui.VBox(4);
         col.MouseFilter = MouseFilterEnum.Pass;

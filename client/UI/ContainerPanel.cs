@@ -26,6 +26,11 @@ public partial class ContainerPanel : UiTheme.Window
     Label _count = null!;
     Button _takeAll = null!;
     List<ItemEntry> _items = new();
+    // 队友窗口：它身上穿着的装备（槽位索引 → 物品），以及纸娃娃要显示的槽位
+    readonly Dictionary<int, ItemEntry> _equipped = new();
+    int[] _bodySlots = Array.Empty<int>();
+    VBoxContainer _wear = null!;
+    string _wearName = "";
     uint _container;
     GridSpec _spec = new(6, 6, 0);
     bool _serverClosed, _placed;
@@ -57,7 +62,16 @@ public partial class ContainerPanel : UiTheme.Window
         well.AddChild(_grid);
         classicScroll.AddChild(well);
         _classic = classicScroll;
-        Body.AddChild(classicScroll);
+        // 左右两栏：左边是（队友窗口才有的）人物纸娃娃 + 装备槽，右边是背包格子
+        var columns = Ui.HBox(16);
+        columns.SizeFlagsVertical = SizeFlags.ExpandFill;
+        Body.AddChild(columns);
+
+        // 队友的装备：纸娃娃在左、槽位绕着它（和自己背包面板同一套排布）
+        _wear = Ui.VBox(0);
+        _wear.Visible = false;
+        columns.AddChild(_wear);
+        columns.AddChild(classicScroll);
 
         // Modern: uniform slots.
         var area = new ItemDropArea();
@@ -71,7 +85,7 @@ public partial class ContainerPanel : UiTheme.Window
         _uniform.AddThemeConstantOverride("v_separation", 6);
         scroll.AddChild(_uniform);
         _modern = area;
-        Body.AddChild(area);
+        columns.AddChild(area);
 
         var foot = Ui.HBox(8);
         _count = Ui.Text("", Ui.TextStyle.Caption, Palette.TextMuted);
@@ -118,6 +132,19 @@ public partial class ContainerPanel : UiTheme.Window
                 _container = d.TryGetProperty("container", out var c) ? c.GetUInt32() : m.Subject;
                 _spec = GridSpec.From(d, "grid", _spec);
                 _items = d.GetProperty("items").EnumerateArray().Select(e => ItemEntry.From(e)).ToList();
+                // 队友窗口额外带上的装备（其它容器没有这一段）
+                _equipped.Clear();
+                _bodySlots = Array.Empty<int>();
+                if (d.TryGetProperty("equipment", out var eq) && eq.ValueKind == JsonValueKind.Object)
+                {
+                    if (eq.TryGetProperty("slots", out var sl) && sl.ValueKind == JsonValueKind.Array)
+                        _bodySlots = sl.EnumerateArray().Select(x => x.GetInt32()).ToArray();
+                    if (eq.TryGetProperty("items", out var it) && it.ValueKind == JsonValueKind.Array)
+                        foreach (var e in it.EnumerateArray())
+                            if (e.TryGetProperty("slot", out var s) && s.TryGetInt32(out int slotIndex))
+                                _equipped[slotIndex] = ItemEntry.From(e);
+                    _wearName = d.TryGetProperty("name", out var wn) && wn.ValueKind == JsonValueKind.String ? wn.GetString() ?? "" : "";
+                }
                 Fill();
                 Visible = true;
                 Inventory.PutHandler = item => Session.Request("container-put", new { item = item.Id });
@@ -172,7 +199,99 @@ public partial class ContainerPanel : UiTheme.Window
         }
         _count.Text = _items.Count == 0 ? "Empty" : _items.Count == 1 ? "1 item" : $"{_items.Count} items";
         _takeAll.Disabled = _items.Count == 0;
+        FillWear();
         Callable.From(() => { if (IsInsideTree()) ResetSize(); }).CallDeferred();
+    }
+
+    /// <summary>槽位索引（EquipSlot 位序）→ 中文名。</summary>
+    static readonly (int Slot, string Icon, string Label)[] WearLeft =
+        [(0, "helm", "头部"), (9, "amulet", "项链"), (6, "cloak", "斗篷"), (1, "armor", "身体"), (10, "belt", "腰带")];
+    static readonly (int Slot, string Icon, string Label)[] WearRight =
+        [(3, "gloves", "护臂"), (8, "ring", "右戒"), (7, "ring", "左戒"), (2, "boots", "靴子")];
+    static readonly (int Slot, string Icon, string Label)[] WearWeapons =
+        [(4, "weapon", "右手"), (5, "offhand", "左手")];
+    static readonly (int Slot, string Icon, string Label)[] WearAmmo =
+        [(11, "arrows", "箭袋"), (13, "bolts", "弩矢"), (12, "bullets", "子弹")];
+
+    /// <summary>
+    /// 队友的纸娃娃：和自己背包面板同一套排布（中列 3D 模型，左右两列装备槽，下面武器/弹药两行）。
+    /// 槽里有东西点一下卸下；空槽从背包拖一件上去就是换上。
+    /// </summary>
+    void FillWear()
+    {
+        foreach (var c in _wear.GetChildren()) { _wear.RemoveChild(c); c.QueueFree(); }
+        _wear.Visible = _bodySlots.Length > 0;
+        if (_bodySlots.Length == 0) return;
+
+        var card = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        var style = Styles.Card(14);
+        style.BgColor = Palette.Bg2 with { A = 0.7f };
+        card.AddThemeStyleboxOverride("panel", style);
+        var v = Ui.VBox(10);
+        card.AddChild(v);
+
+        var title = Ui.Text(_wearName, Ui.TextStyle.Title, Palette.AccentBright, 18);
+        title.HorizontalAlignment = HorizontalAlignment.Center;
+        title.ClipText = true;
+        v.AddChild(title);
+
+        var middle = Ui.HBox(10);
+        middle.SizeFlagsVertical = SizeFlags.ExpandFill;
+        v.AddChild(middle);
+        middle.AddChild(SlotColumn(WearLeft));
+        middle.AddChild(new PaperDollPreview
+        {
+            Session = Session, Subject = _container,
+            CustomMinimumSize = new Vector2(170, 280),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill,
+        });
+        middle.AddChild(SlotColumn(WearRight));
+
+        var bottom = Ui.HBox(8);
+        bottom.Alignment = BoxContainer.AlignmentMode.Center;
+        foreach (var (slot, icon, label) in WearWeapons) bottom.AddChild(Slot(slot, icon, label, 46));
+        bottom.AddChild(new Control { CustomMinimumSize = new Vector2(10, 0), MouseFilter = MouseFilterEnum.Ignore });
+        var ammo = Ui.HBox(6);
+        ammo.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+        foreach (var (slot, icon, label) in WearAmmo) ammo.AddChild(Slot(slot, icon, label, 40));
+        bottom.AddChild(ammo);
+        v.AddChild(bottom);
+
+        _wear.AddChild(card);
+
+        Control SlotColumn((int Slot, string Icon, string Label)[] slots)
+        {
+            var col = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+            col.AddThemeConstantOverride("separation", 8);
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (i > 0) col.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+                var (slot, icon, label) = slots[i];
+                col.AddChild(Slot(slot, icon, label, 46));
+            }
+            return col;
+        }
+
+        ItemSlot Slot(int slot, string icon, string label, int size)
+        {
+            var s = ItemSlot.Create(size, icon, label);
+            s.EquipSlot = slot;
+            if (_equipped.TryGetValue(slot, out var item))
+            {
+                s.SetItem(item, Session.Content);
+                s.Clicked = worn => Session.Request("container-unequip", new { item = worn.Id });
+                s.DoubleClicked = worn => Session.Request("container-unequip", new { item = worn.Id });
+                s.TooltipExtra = _ => new ItemTooltip.Extra { Hint = label + "：点击卸下" };
+            }
+            else
+            {
+                s.SetItem(null, Session.Content);
+                s.CanAccept = d => d.Source is "container";
+                s.Accept = d => Session.Request("container-equip", new { item = d.Item.Id, slot });
+                s.TooltipExtra = _ => new ItemTooltip.Extra { Hint = label + "：空（从背包拖一件上来）" };
+            }
+            return s;
+        }
     }
 
     void OnViewChanged() { if (Visible) Fill(); }

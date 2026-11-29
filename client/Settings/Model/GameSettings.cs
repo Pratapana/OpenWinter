@@ -24,6 +24,8 @@ public sealed class GameSettings
     public InterfaceSettings Interface { get; set; } = new();
     public GameplaySettings Gameplay { get; set; } = new();
     public ProfileSettings Profile { get; set; } = new();
+    /// <summary>便利性调整（本项目的"mod"）：默认全关，在选项的二级菜单里开关。</summary>
+    public ConvenienceSettings Convenience { get; set; } = new();
 
     static readonly JsonSerializerOptions Json = new()
     {
@@ -59,6 +61,7 @@ public sealed class GameSettings
         Interface ??= new();
         Gameplay ??= new();
         Profile ??= new();
+        Convenience ??= new();
         Graphics.Normalize();
         Audio.Normalize();
         Controls.Normalize();
@@ -221,6 +224,10 @@ public sealed class InterfaceSettings
     public int QuickCastTip { get; set; }
     /// <summary>快捷施法窗口底图的不透明度（0 = 全透明，1 = 不透明）。</summary>
     public float QuickCastOpacity { get; set; } = 0.72f;
+    /// <summary>角色面板：主手伤害行是否展开（点击攻击加值切换，记住上次状态）。</summary>
+    public bool SheetMainDamage { get; set; }
+    /// <summary>角色面板：副手伤害行是否展开。</summary>
+    public bool SheetOffDamage { get; set; }
     /// <summary>The modern interface shows the second (Shift) and third (Ctrl) quickbar above the first.</summary>
     public bool QuickbarRow2 { get; set; }
     public bool QuickbarRow3 { get; set; }
@@ -234,11 +241,29 @@ public sealed class InterfaceSettings
     public int TurnRules { get; set; }
     /// <summary>Which releases the update check follows: "" the finished ones, "dev" the maintainers' pre-releases (switched on by a code on the Updates page).</summary>
     public string UpdateChannel { get; set; } = "";
+    /// <summary>放宽的军道恢复：不要求本轮做过近战攻击，有迅捷动作就能迅捷恢复。</summary>
+    public bool LooseManeuverRecovery { get; set; } = true;
     /// <summary>The main menu's backdrop: "" the default scene, "module" the configured module, "none", or a named scene id.</summary>
     public string MenuScene { get; set; } = "";
-    /// <summary>"classic" (the default): the original game's interface, drawn from its own art; or "modern". Takes effect on the next menu or game.</summary>
-    public string Style { get; set; } = "classic";
+    /// <summary>"modern" (the default): OpenWinter's redesigned interface; or "classic", the original game's, drawn from its own art. Takes effect on the next menu or game.</summary>
+    public string Style { get; set; } = "modern";
     public bool Classic => Style == "classic";
+    /// <summary>
+    /// 右键轮盘用原版（NWN:EE）的样式：原版的 gui_ra_* 图、56 px 圆盘、8 个方位，即使整体界面是 Modern。
+    /// 界面风格选 Classic 时本来就是原版轮盘，这一项只影响 Modern。
+    /// </summary>
+    public bool ClassicRadial { get; set; } = true;
+
+    /// <summary>
+    /// 清理旧存档里已经迁移到原生法术书的卷宗法术专长（PRC 把法术做成专长）。
+    /// 开：专长表变干净、存档变小；关：不动旧专长。
+    /// </summary>
+    public bool ArchvFeatCleanup { get; set; } = true;
+
+    /// <summary>
+    /// 清理旧引擎的武术数据：招式专长去重 + 删掉已不存在于原生法术书的残留专长。
+    /// </summary>
+    public bool ManeuverFeatCleanup { get; set; } = true;
     /// <summary>The classic chat window's menu (right-click its bar): split into two windows side by side (server messages, combat and dice rolls in the right one).</summary>
     public bool ChatSplit { get; set; }
     /// <summary>Lines shown by the classic chat window (the left one when split) and by the right one when split; 0 leaves just the bar (the original saves both heights).</summary>
@@ -257,7 +282,8 @@ public sealed class InterfaceSettings
         OverheadTextSize = OverheadTextSize <= 0 ? 16 : Math.Clamp(OverheadTextSize, 11, 30);
         TextBubbleMode = Math.Clamp(TextBubbleMode, 0, 2);
         MenuScene ??= "";
-        Style = Style == "modern" ? "modern" : "classic";
+        // 未知值一律按现代（新的默认）；玩家明确选过 classic 的照旧是 classic
+        Style = Style == "classic" ? "classic" : "modern";
     }
 
     /// <summary>The automatic interface scale: 1 up to 1080 lines, then in quarter steps (1440 → 1.25, 2160 → 2).</summary>
@@ -304,6 +330,21 @@ public sealed class GameplaySettings
     /// <summary>Single player's game difficulty (GAME_DIFFICULTY_*): 1 Easy (the original's default), 2 Normal,
     /// 3 D&amp;D Hardcore Rules, 4 Very Difficult. A server uses its own setting.</summary>
     public int Difficulty { get; set; } = 1;
+    /// <summary>DND3R 护甲/盾牌加值修正：装备基础 AC 与附魔合成一个护甲（盾牌）加值，同类型取最高。</summary>
+    public bool PnpArmorBonus { get; set; }
+    /// <summary>DND3R PnP 魔宠：使用 PRC 的 prc_familiar（3.5 标准魔宠）；关闭时用 NWN 的 hen_familiar（皮克精等）。</summary>
+    public bool PnpFamiliars { get; set; }
+    /// <summary>DND3R 原生猛力攻击：可选挡位，-N 命中 / +N 伤害（双手 +2N，轻型武器无加成）。</summary>
+    public bool PnpPowerAttack { get; set; }
+    /// <summary>DND3R 寓守于攻：可选挡位，-N 命中 / +N AC（上限 5）。</summary>
+    public bool PnpExpertise { get; set; }
+    /// <summary>DND3R 重击范围扩大不叠加（锐锋/冲击武器/精通重击只算一次，武器大师的 Ki Critical 仍叠加）。</summary>
+    public bool PnpCritNoStack { get; set; }
+    /// <summary>
+    /// 开卡属性规则：0 = NWN 经典 30 buy（默认）、1 = 掷骰（4d6 去最低，自行分配）、
+    /// 2 = 28 buy、3 = 32 buy。见「选项 → 游戏玩法 → DND3R 规则集」。
+    /// </summary>
+    public int PnpCharGenRule { get; set; }
     /// <summary>Party invitations open a window (the original's ui.party.invite-popup.enabled; "Never show this again." turns it off).</summary>
     public bool PartyInvitePopup { get; set; } = true;
 
@@ -317,9 +358,39 @@ public sealed class GameplaySettings
 }
 
 /// <summary>Remembered between sessions: player name and the servers joined lately.</summary>
-public sealed class ProfileSettings
+/// <summary>
+/// 便利性调整：本项目自带的一小组「mod」式规则开关。默认全关，进去（选项 → 便利性调整）才生效。
+/// </summary>
+public sealed class ConvenienceSettings
 {
-    public string PlayerName { get; set; } = "";
+    /// <summary>
+    /// 戏法（0 环）无限次：0 环法术位只限制「能准备/学会几种」，不限制施放次数。
+    /// 走本作施法系统的施法者（PC）都适用；超魔戏法仍按原规则吃高环位并消耗；
+    /// 准备型仍要先记忆；0 环栏位不允许放两个相同的戏法（去重）；自发型的 0 环池不再递减。
+    /// </summary>
+    public bool UnlimitedCantrips { get; set; }
+
+    /// <summary>
+    /// 传奇攻击次数：传奇等级给的 BAB 也计入迭代攻击，武僧不再走 3 点快速进程（无冬之夜 2 的成长方式）。
+    /// 装了 mods/nwn2-epic-attacks.txt 才在「便利性调整」里出现这个开关，开关本身默认关。
+    /// </summary>
+    public bool EpicAttacks { get; set; }
+
+    /// <summary>
+    /// 卷宗学者升级时从 cls_spell_archv 的全部条目选（含 Advanced Learning/纯奥术），
+    /// 不再只列 AL=0 的牧师/普通表。默认关。
+    /// </summary>
+    public bool ArchvAllSpells { get; set; }
+
+    /// <summary>
+    /// 5 版风格准备：准备型职业只准备法术种类（同环不重复），施放时按环位扣法术位，
+    /// 不消耗某个具体准备的次数。默认关。
+    /// </summary>
+    public bool FiveESpellPrep { get; set; }
+}
+
+public sealed class ProfileSettings
+{    public string PlayerName { get; set; } = "";
     public List<RecentServer> RecentServers { get; set; } = new();
     public const int MaxRecent = 8;
 

@@ -247,6 +247,9 @@ static class CreatureAbilityFunctions
 public sealed class UseFeatAction : GameAction
 {
     public int Feat, SubFeat;
+    /// <summary>这个专长消耗哪类回合动作（0 = 用默认的标准动作；1 标准 / 3 迅捷 / 4 立即…）。</summary>
+    public int CostOverride;
+    public override int TurnCost => CostOverride != 0 ? CostOverride : 1;
     public uint Target = GameObject.InvalidId;
     public Location TargetLocation = Location.Invalid;
     // ACTION_CASTSPELL, or ACTION_ATTACKOBJECT once a combat feat has turned into an attack.

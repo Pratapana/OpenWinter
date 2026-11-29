@@ -126,6 +126,8 @@ public sealed class SpellCasting
     public void UseFeat(int feat, int turnCost = 0)
     {
         if (feat < 0) return;
+        // PnP 猛力攻击：点专长弹挡位窗，不发 use-feat
+        if (UI.PowerAttackWindow.Intercept(Session, feat)) return;
         bool pnp = Settings.Current.Interface.TurnRules == 1;
         if (FeatTargetsSelf(feat)) { Session.Request("use-feat", new { feat, turnCost, pnp }); return; }
         if (ShowsAoeCursor(feat)) ShowAoeFor(feat);

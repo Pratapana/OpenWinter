@@ -201,6 +201,23 @@ public partial class Main : Node3D
             var world = new World(rm);
             // Single player's difficulty is the player's option (--difficulty for captures and the visual harness).
             world.GameDifficulty = int.TryParse(_args.GetValueOrDefault("difficulty"), out var difficulty) ? Math.Clamp(difficulty, 1, 4) : Settings.Current.Gameplay.Difficulty;
+            // 便利性调整（mod 包）：整包装上才出现开关，包里的开关各自默认关。
+            world.UnlimitedCantrips = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.UnlimitedCantrips;
+            world.EpicAttackProgression = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.EpicAttacks;
+            world.ArchvAllSpells = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.ArchvAllSpells;
+            world.FiveESpellPrep = Mods.Enabled(Mods.Convenience) && Settings.Current.Convenience.FiveESpellPrep;
+            {
+                void Convenience(Preferences.GameSettings s)
+                {
+                    if (_server == null) return;
+                    _server.World.UnlimitedCantrips = Mods.Enabled(Mods.Convenience) && s.Convenience.UnlimitedCantrips;
+                    _server.World.EpicAttackProgression = Mods.Enabled(Mods.Convenience) && s.Convenience.EpicAttacks;
+                    _server.World.ArchvAllSpells = Mods.Enabled(Mods.Convenience) && s.Convenience.ArchvAllSpells;
+                    _server.World.FiveESpellPrep = Mods.Enabled(Mods.Convenience) && s.Convenience.FiveESpellPrep;
+                }
+                Settings.Changed += Convenience;
+                TreeExiting += () => Settings.Changed -= Convenience;
+            }
             if (!_args.ContainsKey("difficulty"))
             {
                 void Difficulty(Preferences.GameSettings s) { if (_server != null) _server.World.GameDifficulty = s.Gameplay.Difficulty; }
@@ -314,6 +331,10 @@ public partial class Main : Node3D
         // Action bar, radial (right-click) menu and abilities window (K).
         ActionBar = new ActionBar { Session = _session, Casting = Casting };
         hud.ActionBarSlot.AddChild(ActionBar);
+        hud.TurnSlot.AddChild(new TurnBar { Session = _session });
+        hud.PowerAttackSlot.AddChild(new PowerAttackChip { Session = _session });
+        hud.ExpertiseSlot.AddChild(new PowerAttackChip { Session = _session, Kind = "ea" });
+        PowerAttackWindow.Layer = hud;
         hud.QuickbarSlot2.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 1 });
         hud.QuickbarSlot3.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 2 });
         Spellbook.AddToQuickbar = ActionBar.Add;
@@ -412,6 +433,8 @@ public partial class Main : Node3D
             Casting.Info.Clear();
         };
         if (Settings.Current.Interface.Classic) UI.Classic.ClassicGame.Attach(_classic);
+        // Modern 界面也可以只用原版轮盘（Options → Interface → 原版轮盘）；Classic 时由上面的 Attach 接管。
+        UI.Classic.ClassicHud.ApplyModernRadial(_classic);
         if (_args.TryGetValue("capture-frontend", out var frontDir)) _ = CaptureFrontEnd(frontDir);
         client.Send(new HelloMessage
         {
@@ -447,6 +470,7 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
+        OpenWinter.Client.Diag.FrameLog.Sample(delta);
         if (_session == null) return; // still on the main menu
         // A loaded game (or area change) replaces the player's view: follow the new one.
         if (_attached && _session.Controlled is { } now && (_cameraControlledId != _session.ControlledId || _camera.Target == null || !IsInstanceValid(_camera.Target))) { _cameraControlledId = _session.ControlledId; _camera.Target = now; _camera.Snap(); }

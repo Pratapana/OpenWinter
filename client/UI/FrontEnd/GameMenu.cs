@@ -12,6 +12,8 @@ namespace OpenWinter.Client.UI.FrontEnd;
 public partial class GameMenu : Control
 {
     public Action? SaveGame, LoadGame, Options, ExitToMenu;
+    /// <summary>导出当前角色到 userdata/localvault（覆盖同名 .bic，给别的玩家拿去用）。</summary>
+    public Action? ExportCharacter;
     /// <summary>Runs before the menu appears (the save thumbnail is taken of the game without the menu).</summary>
     public Func<Task>? BeforeOpen;
     bool _opening;
@@ -102,6 +104,7 @@ public partial class GameMenu : Control
         _rows.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         column.AddChild(_rows);
         _rows.AddChild(MenuEntry.Create("Resume", null, Close, 22, HorizontalAlignment.Center));
+        _rows.AddChild(MenuEntry.Create("Export Character", null, () => Then(ExportCharacter), 22, HorizontalAlignment.Center));
         _save = MenuEntry.Create("Save Game", null, () => Then(SaveGame), 22, HorizontalAlignment.Center);
         _rows.AddChild(_save);
         _load = MenuEntry.Create("Load Game", null, () => Then(LoadGame), 22, HorizontalAlignment.Center);

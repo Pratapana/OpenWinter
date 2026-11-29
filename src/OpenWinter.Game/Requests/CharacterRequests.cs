@@ -54,6 +54,10 @@ public static class CharacterRequests
         var featTable = res.TwoDA("feat");
         var enc = res.TwoDA("encumbrance");
         int str = Math.Clamp(CreatureRules.AbilityScore(w, c, NwRules.AbilityStr), 0, Math.Max(0, enc.RowCount - 1));
+        // 本轮每一击的命中加值：主手一条链、副手一条链（顺序与真正出招一致）
+        var (attackSeq, attackSeqOff) = w.System<Combat.CombatSystem>().Rules is CreatureCombatRules combatRules
+            ? AttackSequence(w, c, combatRules)
+            : (Array.Empty<int>(), Array.Empty<int>());
         return new
         {
             creature = c.Id,
@@ -93,7 +97,12 @@ public static class CharacterRequests
                 natural = ac.Natural, deflection = ac.Deflection, dodge = ac.Dodge, penalty = ac.Penalty,
             },
             bab = CreatureRules.BaseAttackBonus(w, c),
-            attacks = CreatureRules.AttacksPerRound(w, c),
+            // 每轮实际挥击次数：BAB 迭代 + 急速/额外攻击 + 副手（和一轮真正打出去的次数一致）
+            attacks = w.System<Combat.CombatSystem>().Rules.PlanRound(c).Count,
+            // 每一击的实际命中加值（主手，顺序与出招一致；面板直接显示这个，别再自己按 -5 推算）
+            attackSequence = attackSeq,
+            // 副手那条链（没有副手时为空）
+            attackSequenceOff = attackSeqOff,
             saves = new
             {
                 fortitude = CreatureRules.SavingThrow(w, c, 1),
@@ -149,6 +158,36 @@ public static class CharacterRequests
     }
 
     /// <summary>Main and off-hand weapon summaries (name, attack bonus, damage range, critical); null where there is none.</summary>
+    /// <summary>
+    /// 本轮主手与副手的命中加值序列（顺序与出招一致）。
+    /// 额外攻击（急速 / EffectModifyAttacks / 寿之门徒）落在最高 BAB，
+    /// 疾风连击这类「全程 -2」由 <see cref="CreatureCombatRules.AttackBonus"/> 自己带进来。
+    /// </summary>
+    static (int[] Main, int[] Off) AttackSequence(World w, Creature c, CreatureCombatRules rules)
+    {
+        try
+        {
+            var main = new List<int>();
+            var off = new List<int>();
+            foreach (var planned in rules.PlanRound(c))
+            {
+                var st = rules.Stats(planned.Weapon);
+                var a = new AttackContext
+                {
+                    World = w, Attacker = c, Target = c, Dice = new FixedDice(false),
+                    Weapon = planned.Weapon, Ranged = st.Ranged, Thrown = st.Thrown, CreatureWeapon = st.Creature,
+                    Penalty = planned.Penalty, OffHand = planned.OffHand,
+                };
+                (planned.OffHand ? off : main).Add(rules.AttackBonus(a));
+            }
+            return (main.ToArray(), off.ToArray());
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            return (Array.Empty<int>(), Array.Empty<int>());
+        }
+    }
+
     static object Weapons(World w, Creature c)
     {
         try

@@ -673,9 +673,21 @@ public sealed partial class InventorySystem : IWorldSystem
     // ------------------------------------------------------------------ equipment
 
     /// <summary>Equips an item the creature possesses into a slot (INVENTORY_SLOT_*). Fires OnPlayerEquipItem for players.</summary>
+    /// <summary>DND3R：换武器 / 装脱盾牌会改变「双手持用」的判定，所以猛力攻击挡位一律清掉重设。</summary>
+    void ResetPowerAttack(Creature c)
+    {
+        if (!Combat.RulesToggles.PnpPowerAttack) return;
+        if (Combat.RulesToggles.PowerAttackStep(c) == 0) return;
+        Combat.RulesToggles.SetPowerAttackStep(c, 0);
+        Requests.AbilityRequests.SetMode(_world, c, Combat.CombatK.ModePowerAttack, false);
+        _world.Output?.SendMessage(c, "换装：猛力攻击已关闭。");
+    }
+
     public bool Equip(Creature c, Item item, int slot)
     {
         EnsureLoaded();
+        // DND3R：换武器（含盾牌）会改变双手/两用的判定，猛力攻击挡位一律清空重设
+        if (slot is 4 or 5) ResetPowerAttack(c);
         if (slot < 0 || slot > 17 || item.IsDestroyed) return false;
         // Nothing can be equipped while polymorphed.
         if (c.PolymorphForm != null) return false;
@@ -759,6 +771,7 @@ public sealed partial class InventorySystem : IWorldSystem
     {
         int slot = SlotOf(c, item);
         if (slot < 0 || c.PolymorphForm != null) return false; // nor unequipped
+        if (slot is 4 or 5) ResetPowerAttack(c);
         (int X, int Y)? place = cell is { } at && FitsAt(c, item, at.X, at.Y) ? at : FirstFit(c, item);
         if (place == null && !force) { InventoryFull(c); return false; }
         c.Equipment.Remove(EquipSlot.Bit(slot));
@@ -845,6 +858,15 @@ public sealed partial class InventorySystem : IWorldSystem
 
     /// <summary>The "inventory-open" payload: gold, equipped items and carried items (with their bag).</summary>
     public object InventoryView(Creature target)
+    {
+        long perfStart = Environment.TickCount64;
+        var view = InventoryViewCore(target);
+        long ms = Environment.TickCount64 - perfStart;
+        if (ms >= 20) OpenWinter.Game.Diagnostics.PerfLog.Append($"[inventory] {ms} ms / {target.Name}");
+        return view;
+    }
+
+    object InventoryViewCore(Creature target)
     {
         var tlk = _world.Resources.Talk;
         // Carrying capacity (encumbrance.2da by strength, tenths of a pound).

@@ -14,6 +14,9 @@ namespace OpenWinter.Client.UI;
 public partial class PaperDollPreview : Control
 {
     public ClientSession Session = null!;
+
+    /// <summary>要显示哪个生物（0 = 当前操控的角色）。队友背包窗口用它显示队友本人。</summary>
+    public uint Subject { get; set; }
     SubViewportContainer _container = null!;
     SubViewport _viewport = null!;
     Node3D _pivot = null!;
@@ -73,7 +76,11 @@ public partial class PaperDollPreview : Control
     public override void _Process(double delta)
     {
         if (!IsVisibleInTree() || Session.Content is not { } content) return;
-        if (Session.Controlled is not CreatureView me || me.CurrentAppearance is not { } look) return;
+        // Subject 指定了就看那个生物（队友窗口），否则看当前操控的角色。
+        CreatureView? who = Subject != 0
+            ? (Session.Objects.TryGetValue(Subject, out var other) ? other as CreatureView : null)
+            : Session.Controlled as CreatureView;
+        if (who?.CurrentAppearance is not { } look) return;
         if (ReferenceEquals(look, _shown)) return;
         _shown = look;
         if (_view != null) { _view.Rebuild(look, content); return; }

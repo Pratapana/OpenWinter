@@ -54,7 +54,9 @@ public sealed partial class CreatureCombatRules
         }
         parts.Dodge = dodge;
         int ac = parts.Total;
-        if (InMode(t, CombatK.ModeImprovedExpertise) && Has(t, CombatK.FeatImprovedExpertise)) ac += RI("IMPROVED_EXPERTISE_AC_BONUS", 10);
+        int eaStep = RulesToggles.PnpExpertise ? RulesToggles.ExpertiseStep(t) : 0;
+        if (eaStep > 0) ac += eaStep;
+        else if (InMode(t, CombatK.ModeImprovedExpertise) && Has(t, CombatK.FeatImprovedExpertise)) ac += RI("IMPROVED_EXPERTISE_AC_BONUS", 10);
         else if (InMode(t, CombatK.ModeExpertise) && Has(t, CombatK.FeatExpertise)) ac += RI("EXPERTISE_AC_BONUS", 5);
         if (a.Attacker.IsRace(CombatK.RaceGiant) && Has(t, CombatK.FeatBattleTrainingGiants)) ac += RI("DEFENSIVE_TRAINING_MODIFIER", 4);
         return ac;
@@ -94,7 +96,16 @@ public sealed partial class CreatureCombatRules
         var c = a.Attacker;
         int range = s.CritThreat;
         bool keen = a.Weapon != null && a.Weapon.Properties.Any(p => p.Valid && p.Type == CombatK.IpKeen);
-        range += (keen ? s.CritThreat : 0) + (HasWeaponFeat(c, s, WeaponFeat.ImprovedCritical) ? s.CritThreat : 0);
+        bool improved = HasWeaponFeat(c, s, WeaponFeat.ImprovedCritical);
+        if (RulesToggles.PnpCritNoStack)
+        {
+            // 3.5：锐锋 / 冲击武器 / 精通重击都是「范围翻倍」，彼此不叠加，只保留一次
+            range += keen || improved ? s.CritThreat : 0;
+        }
+        else
+        {
+            range += (keen ? s.CritThreat : 0) + (improved ? s.CritThreat : 0);
+        }
         int mult = s.CritMult;
         if (WeaponOfChoice(c, s))
         {

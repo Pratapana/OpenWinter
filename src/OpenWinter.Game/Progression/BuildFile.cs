@@ -51,7 +51,8 @@ public static class BuildFile
             ["feats"] = Rows("feat", ch.Feats),
             ["spells"] = new JsonObject(ch.Spells.OrderBy(s => s.Key).Select(s => KeyValuePair.Create(s.Key.ToString(), (JsonNode?)Rows("spells", s.Value)))),
             ["domain1"] = Row("domains", ch.Domain1), ["domain2"] = Row("domains", ch.Domain2), ["school"] = Row("spellschools", ch.School),
-            ["familiar"] = ch.Familiar, ["familiarName"] = ch.FamiliarName, ["companion"] = ch.Companion, ["companionName"] = ch.CompanionName,
+            ["familiar"] = ch.Familiar, ["familiarName"] = ch.FamiliarName, ["pnpFamiliar"] = ch.PnpFamiliars,
+            ["companion"] = ch.Companion, ["companionName"] = ch.CompanionName,
         };
         if (abilities is { Length: 6 })
         {
@@ -118,6 +119,7 @@ public static class BuildFile
             ch.Domain2 = At("domain2", "domains", "domain");
             ch.School = At("school", "spellschools", "school");
             ch.Familiar = Math.Clamp(LevelChoice.Int(root, "familiar", -1), -1, 255);
+            ch.PnpFamiliars = root.TryGetProperty("pnpFamiliar", out var pf) && pf.ValueKind == JsonValueKind.True;
             ch.Companion = Math.Clamp(LevelChoice.Int(root, "companion", -1), -1, 255);
             ch.FamiliarName = Short(LevelChoice.Str(root, "familiarName"));
             ch.CompanionName = Short(LevelChoice.Str(root, "companionName"));

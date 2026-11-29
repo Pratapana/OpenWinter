@@ -9,6 +9,9 @@ namespace OpenWinter.Game.Combat;
 /// </summary>
 public sealed class AttackAction : GameAction
 {
+    // 标准动作由「新一轮开始」统一记（见 CombatSystem.StartRoundNow）：
+    // 攻击入队 → 同一 tick 里 StartRoundNow 会先清标记，在队列里记会被立刻清掉。
+    public override int TurnCost => 0;
     /// <summary>The target; a new attack order given while this one is current retargets it (see <see cref="Retarget"/>).</summary>
     public required uint Target;
     /// <summary>

@@ -124,9 +124,22 @@ public sealed class LocalConfig
         // A config may set only some keys (e.g. just "language"): the folders it leaves out are found as without one.
         if (string.IsNullOrEmpty(c.GameRoot)) c.GameRoot = GameFolderCandidates().FirstOrDefault(IsGameFolder) ?? "";
         if (string.IsNullOrEmpty(c.UserRoot)) c.UserRoot = DefaultUserFolder();
+        c.SourcePath = path;
         return WithSandbox(c, path);
     }
 
     /// <summary>The user-data root writes should go to: the sandbox unless live data was enabled.</summary>
     public string? WriteRoot => LiveUserData ? null : SandboxFolder;
+
+    /// <summary>Where this config was read from (the file the options screen writes back to).</summary>
+    public string? SourcePath { get; private set; }
+
+    /// <summary>Writes this config as JSON (the options screen saves the NWN:EE folder here).</summary>
+    public void SaveTo(string path)
+    {
+        var dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        File.WriteAllText(path, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+        SourcePath = path;
+    }
 }

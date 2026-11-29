@@ -96,7 +96,10 @@ public static class LegalCharacterCheck
             bool spellbook = ProgressionRules.HasSpellbook(w, cc.Class);
             for (int lvl = 0; lvl < 10; lvl++)
                 foreach (var sp in cc.KnownSpells[lvl])
-                    if (replayed?.KnownSpells[lvl].Contains(sp) != true && !(spellbook && CreatureRules.SpellLevelForClass(w, cc.Class, sp) == lvl))
+                    if (replayed?.KnownSpells[lvl].Contains(sp) != true
+                        && !(spellbook && CreatureRules.SpellLevelForClass(w, cc.Class, sp) == lvl)
+                        // 武术职业的招式也是「已知法术」（存 spell id），没有 spells.2da 职业列，按招式目录认。
+                        && !(Rules.PrcManeuvers.Exists(w, cc.Class) && Rules.ManeuverLearning.Entry(w, cc.Class, sp) is { } me && me.Level == lvl))
                         errors.Add(new("spells", $"{ProgressionRules.SpellName(w, sp)} wasn't learnt by levelling.", Spell: sp));
         }
         long hp = template.GetInt("HitPoints"), maxDice = history.Sum(e => ProgressionRules.HitDie(w, (int)e.GetInt("LvlStatClass")));

@@ -122,7 +122,8 @@ public static class PackageBuilder
         if (ch.Familiar < 0 && packages.GetInt(pkg, "Associate", -1) is int assoc and >= 0)
         {
             plan = ProgressionRules.Plan(w, c, ch, player, checkVariables: player);
-            if (plan.PickFamiliar) ch.Familiar = assoc;
+            if (plan.PickFamiliar) ch.Familiar = FamiliarTables.Valid(w, ch.PnpFamiliars, assoc)
+                ? assoc : FamiliarTables.Default(w, ch.PnpFamiliars);
             if (plan.PickCompanion) ch.Companion = assoc;
         }
         return ch;

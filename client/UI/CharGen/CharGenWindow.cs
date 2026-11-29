@@ -1,6 +1,7 @@
 using System.Text.Json;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Client.Gameplay;
+using OpenWinter.Client.Preferences;
 using OpenWinter.Client.UI.Kit;
 using OpenWinter.Game.Progression;
 using OpenWinter.Net;
@@ -49,6 +50,24 @@ public partial class CharGenWindow : UiTheme.Window
     public LevelPlanView? Plan => _plan;
     List<(string Code, string Message)> _identity = new();
     int _pointsSpent, _budget;
+
+    // 属性规则：NWN 点购 / D&D 3.5 掷骰（4d6 去最低，掷 6 组自行分配）
+    /// <summary>0 = NWN 30 buy、1 = 掷骰、2 = 28 buy、3 = 32 buy（选项 → DND3R 规则集）。</summary>
+    static int CharGenRule
+    {
+        get
+        {
+            int rule = Settings.Current.Gameplay.PnpCharGenRule;
+            // 掷骰是选装 mod：没装就按 NWN 30 buy 处理（选项里也不会出现这一档）
+            return rule == 1 && !Client.Mods.Enabled(Client.Mods.CharGenRoll) ? 0 : rule;
+        }
+    }
+    bool _rollMode;
+    bool _ruleDirty;
+    readonly List<int> _rollPool = new();
+    readonly int[] _rollAssigned = new int[6];
+    bool RollReady => _rollAssigned.All(v => v > 0);
+    bool AbilitiesDone(int left) => !_rollMode ? left == 0 : RollReady;
     Step _step = Step.Gender;
     public Step Current => _step;
     readonly List<(int Id, string ResRef)> _portraits = new();
@@ -69,8 +88,7 @@ public partial class CharGenWindow : UiTheme.Window
     {
         var w = Create<CharGenWindow>("New character", new Vector2(1240, 700));
         w.Session = session;
-        // Opaque: these windows sit over the selection screen and the character sheet.
-        w.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Bg1, Palette.RadiusLarge, Palette.LineStrong, 1, 0, 0, shadow: 22, shadowAlpha: 0.5f));
+        // 统一的金色双线框（Styles.Window，和角色卡/背包/对话窗口同一套皮）；框本身不透明，直接盖在选人/角色卡上。
         w.Material = null;
         w.AnchorLeft = w.AnchorRight = w.AnchorTop = w.AnchorBottom = 0.5f;
         w.OffsetLeft = -620; w.OffsetRight = 620; w.OffsetTop = -350; w.OffsetBottom = 350;
@@ -105,7 +123,7 @@ public partial class CharGenWindow : UiTheme.Window
     {
         Visible = true;
         _creating = false;
-        if (_model == null) Session.Request("chargen-data");
+        if (_model == null) Session.Request("chargen-data", new { pnpFamiliars = Settings.Current.Gameplay.PnpFamiliars });
         else Render();
     }
 
@@ -116,6 +134,7 @@ public partial class CharGenWindow : UiTheme.Window
         {
             case "chargen-data":
                 _model = ChargenModel.Parse(m.Json);
+                _n.Level.PnpFamiliars = _model.PnpFamiliarsDefault && _model.PnpFamiliars.Count > 0;
                 _steps = new LevelSteps
                 {
                     Model = _model, Content = Session.Content, Choice = () => _n.Level, Plan = () => _plan,
@@ -201,8 +220,11 @@ public partial class CharGenWindow : UiTheme.Window
     // ------------------------------------------------------------------ server round trips
 
     /// <summary>Asks the server for the plan of the build so far.</summary>
-    void Validate(bool auto = false) =>
+    void Validate(bool auto = false)
+    {
+        _n.AbilityRule = CharGenRule;
         Session.Request("chargen-validate", new { character = _n.ToJson(), auto });
+    }
 
     /// <summary>Fills one part (skills, feats, spells, or "all") from the class package.</summary>
     public void Recommend(string part)
@@ -384,7 +406,7 @@ public partial class CharGenWindow : UiTheme.Window
         _f.Import.Visible = _step >= Step.Class;
         _f.Export.Visible = _step >= Step.Class && _n.Level.Class >= 0;
         _f.Next.Text = _step == Step.Finish ? "Create character" : "Next";
-        _f.Next.Disabled = _creating;
+        _f.Next.Disabled = _creating || (_step == Step.Abilities && _rollMode && !RollReady);
         _f.Recommend.Visible = _model.Recommended && _step is Step.Abilities or Step.Package or Step.Skills or Step.Feats or Step.Spells
             || _model.Recommended && _step == Step.Options;
         // The stage is tall where looks are the point and shorter where the description matters;
@@ -745,14 +767,100 @@ public partial class CharGenWindow : UiTheme.Window
         "Skill points, wizard spells", "Will, divine spells, Spot and Listen", "Social skills, sorcerer and bard spells",
     };
 
+    /// <summary>掷 6 组 4d6 去最低（3.5 标准），从高到低摆进池子。</summary>
+    void RollAbilities()
+    {
+        _rollPool.Clear();
+        Array.Clear(_rollAssigned);
+        var rng = Random.Shared;
+        var vals = new int[6];
+        for (int i = 0; i < 6; i++)
+        {
+            int a = rng.Next(1, 7), b = rng.Next(1, 7), c = rng.Next(1, 7), d = rng.Next(1, 7);
+            vals[i] = a + b + c + d - Math.Min(Math.Min(a, b), Math.Min(c, d));
+        }
+        _rollPool.AddRange(vals.OrderByDescending(v => v));
+        SyncRoll();
+    }
+
+    /// <summary>把掷骰结果同步成角色数值（未分配的先按最低值占位）。</summary>
+    void SyncRoll()
+    {
+        var m = _model!;
+        for (int i = 0; i < 6; i++) _n.Abilities[i] = _rollAssigned[i] > 0 ? _rollAssigned[i] : m.AbilityMin;
+        ResetLevelPicks();
+        Validate();
+    }
+
+    void AssignRoll(int ability)
+    {
+        if (!_rollMode) return;
+        if (_rollAssigned[ability] > 0)
+        {
+            _rollPool.Add(_rollAssigned[ability]);
+            _rollAssigned[ability] = 0;
+            _rollPool.Sort((x, y) => y.CompareTo(x));
+        }
+        else if (_rollPool.Count > 0)
+        {
+            _rollAssigned[ability] = _rollPool[0];
+            _rollPool.RemoveAt(0);
+        }
+        SyncRoll();
+        Render();
+    }
+
+    /// <summary>属性点预算：种族的 budget（NWN 默认 30）或 28 / 32 档；掷骰模式不看预算。</summary>
+    public static int BudgetFor(ChargenModel m, int race)
+    {
+        int baseBudget = m.Races.GetValueOrDefault(race)?.Int("budget", 30) ?? 30;
+        return CharGenRule switch { 2 => 28, 3 => 32, _ => baseBudget };
+    }
+
     void RenderAbilities()
     {
         var m = _model!;
         var race = m.Races.GetValueOrDefault(_n.Race);
         var adj = race?.Ints("adjust") ?? new int[6];
-        int budget = race?.Int("budget", 30) ?? 30;
+        int budget = BudgetFor(m, _n.Race);
         int spent = Enumerable.Range(0, 6).Sum(i => m.CostOf(_n.Abilities[i]));
         int left = budget - spent;
+
+        bool roll = CharGenRule == 1;
+        if (roll != _rollMode) { _ruleDirty = true; _rollMode = roll; }
+        if (!_rollMode) _rollPool.Clear();
+        if (_rollMode && (_rollPool.Count == 0 || _ruleDirty) && !RollReady) { _ruleDirty = false; RollAbilities(); }
+
+        // 当前规则 + 掷骰池（规则本身在「选项 → 游戏玩法 → DND3R 规则集」里切换）
+        var ruleRow = Ui.HBox(8);
+        ruleRow.AddChild(Ui.Text(_rollMode ? "属性规则：掷骰（3.5）" : $"属性规则：点购 {BudgetFor(_model!, _n.Race)} 点", Ui.TextStyle.Caption, Palette.TextSecondary));
+        if (_rollMode)
+        {
+            ruleRow.AddChild(Ui.Ghost("重掷", () => { RollAbilities(); Render(); }));
+            foreach (int v in _rollPool.ToList())
+            {
+                int value = v;
+                var chip = Ui.Button(value.ToString(), () =>
+                {
+                    int target = Array.FindIndex(_rollAssigned, x => x == 0);
+                    if (target < 0) return;
+                    _rollPool.Remove(value);
+                    _rollAssigned[target] = value;
+                    SyncRoll();
+                    Render();
+                });
+                chip.TooltipText = "放到第一个空着的属性（按 力量→魅力 顺序）";
+                ruleRow.AddChild(chip);
+            }
+            // 末端：这 6 个掷骰值的合计（分配前后不变）
+            ruleRow.AddChild(new VSeparator());
+            int rolledTotal = _rollAssigned.Sum() + _rollPool.Sum();
+            var totalLabel = Ui.Text(UiLanguage.F("Total {0}", rolledTotal), Ui.TextStyle.Caption, Palette.AccentBright);
+            totalLabel.TooltipText = "六项掷骰值之和（分配前后不变）";
+            ruleRow.AddChild(totalLabel);
+            if (_rollPool.Count == 0) ruleRow.AddChild(Ui.Text("6 个值都放好了", Ui.TextStyle.Caption, Palette.Success));
+        }
+        _f.Content.AddChild(ruleRow);
 
         // Points remaining.
         var top = new PanelContainer();
@@ -761,11 +869,15 @@ public partial class CharGenWindow : UiTheme.Window
         top.AddChild(tr);
         var tl = Ui.VBox(0);
         tl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        tl.AddChild(Ui.Text("POINTS REMAINING", Ui.TextStyle.Caption, Palette.TextSecondary));
-        tl.AddChild(Ui.Text(UiLanguage.F("Scores start at {0} and go up to {1} before racial adjustments.", m.AbilityMin, m.AbilityMax), Ui.TextStyle.Small));
+        tl.AddChild(Ui.Text(_rollMode ? "ROLLED SCORES" : "POINTS REMAINING", Ui.TextStyle.Caption, Palette.TextSecondary));
+        tl.AddChild(Ui.Text(_rollMode
+            ? UiLanguage.F("4d6 drop the lowest for each score ({0} rolls), assigned as you like; racial adjustments come on top.", 6)
+            : UiLanguage.F("Scores start at {0} and go up to {1} before racial adjustments.", m.AbilityMin, m.AbilityMax), Ui.TextStyle.Small));
         tr.AddChild(tl);
-        tr.AddChild(Ui.Text(left.ToString(), Ui.TextStyle.Display, left == 0 ? Palette.Success : left < 0 ? Palette.Danger : Palette.AccentBright, 34));
-        var of = Ui.Text($"/ {budget}", Ui.TextStyle.Secondary);
+        int shown = _rollMode ? _rollAssigned.Count(v => v == 0) : left;
+        tr.AddChild(Ui.Text(shown.ToString(), Ui.TextStyle.Display,
+            (_rollMode ? shown == 0 : left == 0) ? Palette.Success : left < 0 ? Palette.Danger : Palette.AccentBright, 34));
+        var of = Ui.Text(_rollMode ? "/ 6 待分配" : $"/ {budget}", Ui.TextStyle.Secondary);
         of.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         tr.AddChild(of);
         _f.Content.AddChild(top);
@@ -791,14 +903,20 @@ public partial class CharGenWindow : UiTheme.Window
             names.AddChild(Ui.Text(AbilityBlurbs[i], Ui.TextStyle.Caption));
             row.AddChild(names);
             int nextCost = m.CostOf(_n.Abilities[i] + 1) - m.CostOf(_n.Abilities[i]);
-            var minus = RoundButton("−", _n.Abilities[i] <= m.AbilityMin, () => SetAbility(a, _n.Abilities[a] - 1), "Lower");
+            bool unassigned = _rollMode && _rollAssigned[i] == 0;
+            var minus = RoundButton("−", _rollMode ? unassigned : _n.Abilities[i] <= m.AbilityMin,
+                () => { if (_rollMode) AssignRoll(a); else SetAbility(a, _n.Abilities[a] - 1); },
+                _rollMode ? "把这个掷骰值退回池子" : "Lower");
             row.AddChild(minus);
-            var bas = Ui.Text(_n.Abilities[i].ToString(), Ui.TextStyle.Display, Palette.Text, 26);
+            var bas = Ui.Text(unassigned ? "—" : _n.Abilities[i].ToString(), Ui.TextStyle.Display,
+                unassigned ? Palette.TextMuted : Palette.Text, 26);
             bas.HorizontalAlignment = HorizontalAlignment.Center;
             bas.CustomMinimumSize = new Vector2(44, 0);
             row.AddChild(bas);
-            var plus = RoundButton("+", _n.Abilities[i] >= m.AbilityMax || spent + nextCost > budget, () => SetAbility(a, _n.Abilities[a] + 1),
-                _n.Abilities[i] >= m.AbilityMax ? "At the maximum" : UiLanguage.F("Raise (costs {0} points)", nextCost));
+            var plus = RoundButton("+", _rollMode ? _rollAssigned[i] > 0 || _rollPool.Count == 0
+                    : _n.Abilities[i] >= m.AbilityMax || spent + nextCost > budget,
+                () => { if (_rollMode) AssignRoll(a); else SetAbility(a, _n.Abilities[a] + 1); },
+                _rollMode ? "把池子里最高的值放到这个属性" : _n.Abilities[i] >= m.AbilityMax ? "At the maximum" : UiLanguage.F("Raise (costs {0} points)", nextCost));
             row.AddChild(plus);
             var racial = Ui.HBox(0);
             racial.CustomMinimumSize = new Vector2(64, 0);
@@ -809,7 +927,8 @@ public partial class CharGenWindow : UiTheme.Window
             var arrow = Ui.Text("→", Ui.TextStyle.Secondary, Palette.TextMuted);
             arrow.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             row.AddChild(arrow);
-            var total = Ui.Text(score.ToString(), Ui.TextStyle.Display, Palette.AccentBright, 26);
+            var total = Ui.Text(unassigned ? "—" : score.ToString(), Ui.TextStyle.Display,
+                unassigned ? Palette.TextMuted : Palette.AccentBright, 26);
             total.HorizontalAlignment = HorizontalAlignment.Center;
             total.CustomMinimumSize = new Vector2(44, 0);
             row.AddChild(total);
@@ -861,7 +980,7 @@ public partial class CharGenWindow : UiTheme.Window
         var c = m.Classes.GetValueOrDefault(_n.Level.Class);
         var rec = c?.Ints("recommended") is { Length: 6 } r ? r : Enumerable.Repeat(10, 6).ToArray();
         var scores = rec.Select(v => Math.Clamp(v, m.AbilityMin, m.AbilityMax)).ToArray();
-        int budget = m.Races.GetValueOrDefault(_n.Race)?.Int("budget", 30) ?? 30;
+        int budget = BudgetFor(m, _n.Race);
         while (scores.Sum(m.CostOf) > budget)
         {
             int hi = Array.IndexOf(scores, scores.Max());
@@ -1279,6 +1398,7 @@ public partial class CharGenWindow : UiTheme.Window
         if (errors.Count > 0) { _f.ShowErrors(errors); return; }
         _creating = true;
         _f.Next.Disabled = true;
+        _n.AbilityRule = CharGenRule;
         Session.Request("chargen-create", new { character = _n.ToJson() });
     }
 }

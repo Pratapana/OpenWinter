@@ -284,11 +284,14 @@ public partial class ClassicCharGen
         var m = Model;
         SetHelp(A.Tlk(261), A.Tlk(457));
         _abilitySelected = -1;
+        _rollMode = (Settings.Current.Gameplay.PnpCharGenRule == 1);
+        if (_rollMode && _rollPool.Count == 0 && !RolledAllAssigned()) RollNow();
+        EnsureRollUi(p);
         int Spent() => Enumerable.Range(0, 6).Sum(i => m.CostOf(_n.Abilities[i]));
         int Left() => Budget() - Spent();
         int NextCost(int a) => m.CostOf(_n.Abilities[a] + 1) - m.CostOf(_n.Abilities[a]);
         // OK opens once every point is spent (c19: greyed with 27 left; c21: open at 0).
-        WireMain(MainStep.Abilities, () => Left() == 0);
+        WireMain(MainStep.Abilities, () => AbilitiesReady(Left()));
         var racial = RacialAdjustments;
         void Info(int a) => SetHelp(A.Tlk(AbilityTitles[a]), AbilityInfo(a, _n.Abilities[a], racial[a], 0));
         for (int i = 0; i < 6; i++)
@@ -297,6 +300,7 @@ public partial class ClassicCharGen
             if (p.Get<GuiButton>(AbilityTagsCg[i] + "Label") is { } label) label.Pressed += () => { _abilitySelected = a; Info(a); RefreshScreen?.Invoke(); };
             On(AbilityTagsCg[i] + "UpButton", () =>
             {
+                if (_rollMode) { _abilitySelected = a; AssignRoll(a); return; }
                 if (_n.Abilities[a] >= m.AbilityMax || NextCost(a) > Left()) return;
                 _n.Abilities[a]++;
                 _abilitySelected = a;
@@ -306,6 +310,7 @@ public partial class ClassicCharGen
             });
             On(AbilityTagsCg[i] + "DownButton", () =>
             {
+                if (_rollMode) { _abilitySelected = a; AssignRoll(a); return; }
                 if (_n.Abilities[a] <= m.AbilityMin) return;
                 _n.Abilities[a]--;
                 _abilitySelected = a;
@@ -319,13 +324,16 @@ public partial class ClassicCharGen
         {
             for (int i = 0; i < 6; i++)
             {
+                if (p.Get<GuiLabel>(AbilityTagsCg[i] + "Edit") is not { } edit) continue;
+                if (_rollMode && _rollAssigned[i] == 0) { edit.Text = "—"; continue; }
                 int score = _n.Abilities[i] + racial[i];
-                if (p.Get<GuiLabel>(AbilityTagsCg[i] + "Edit") is { } edit) edit.Text = $"{score} ({Signed(Mod(score))})";
+                edit.Text = $"{score} ({Signed(Mod(score))})";
             }
-            if (p.Get<GuiButton>("PointsEdit") is { } pts) pts.Caption = Left().ToString();
+            if (p.Get<GuiButton>("PointsEdit") is { } pts) pts.Caption = _rollMode ? "掷骰" : Left().ToString();
             // The cost of raising the ability last pressed (c20: 1); empty before (c19). Not refreshed by Recommended (c21).
             if (p.Get<GuiButton>("CostEdit") is { } cost) cost.Caption = _abilitySelected >= 0 ? NextCost(_abilitySelected).ToString() : "";
-            Enable("OkButton", Left() == 0);
+            Enable("OkButton", AbilitiesReady(Left()));
+            RefreshRollUi();
         };
         RefreshScreen();
     }

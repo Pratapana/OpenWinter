@@ -18,6 +18,9 @@ namespace OpenWinter.Game.Spells;
 /// </summary>
 public sealed partial class CastSpellAction : GameAction
 {
+    /// <summary>瞬发（超魔位 8）是迅捷动作，其余施法是标准动作。</summary>
+    public int TurnCostOverride;
+    public override int TurnCost => TurnCostOverride != 0 ? TurnCostOverride : 1;
     public int Spell = -1;
     public uint Target = GameObject.InvalidId;
     public Location TargetLocation = Location.Invalid;
@@ -626,6 +629,13 @@ public sealed partial class CastSpellAction : GameAction
         if (_presentationId != 0)
             world.System<SpellSystem>().Notify("spell-release", owner, new { spell = Spell, presentation = _presentationId });
         if (Fake || _info == null) return;
+        // 架势：施放的是武术架势就把 TOBStanceOne/Two 写掉（原生，替代 PRC 的架势脚本）
+        if (!IsItem && owner is Creature stanceCaster)
+        {
+            OpenWinter.Game.Rules.PrcManeuvers.NoteStanceCast(world, stanceCaster, Spell);
+            // 招式：放出去的这一刻算「已消耗」（架势除外，NoteManeuverCast 自己跳过）
+            OpenWinter.Game.Rules.PrcManeuvers.NoteManeuverCast(world, stanceCaster, Spell);
+        }
         if (!CastEvent(world, owner)) return;
         // "X casts <spell>" at the release, before the impact's own lines (castlines).
         if (_castingLines != null) CastingLines.Release(world, owner, Spell, _castingLines);

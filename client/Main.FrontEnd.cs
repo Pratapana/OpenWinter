@@ -95,6 +95,8 @@ public partial class Main
         if (_classic == null) return;
         if (classic && UI.Classic.ClassicGame.Current == null) UI.Classic.ClassicGame.Attach(_classic);
         else if (!classic && UI.Classic.ClassicGame.Current != null) UI.Classic.ClassicGame.Remove();
+        // 现代界面下「原版轮盘」这一项也可能刚被改：重新挂一次皮肤。
+        UI.Classic.ClassicHud.ApplyModernRadial(_classic);
     }
 
     void ShowMainMenu()
@@ -175,6 +177,8 @@ public partial class Main
         _gameMenu.Options = () => _options.Open();
         _gameMenu.BeforeOpen = saves.TakeScreenshot;
         _gameMenu.SaveGame = () => saves.Open(SaveLoadPanel.Mode.Save, keepScreenshot: true);
+        // 导出角色：服务端把当前角色写成 BIC 丢进 userdata/localvault（同名覆盖），结果用聊天行回报。
+        _gameMenu.ExportCharacter = () => _session.Request("export-character");
         _gameMenu.LoadGame = () => saves.Open(SaveLoadPanel.Mode.Load);
         _gameMenu.ExitToMenu = ExitToMainMenu;
         _input.OpenGameMenu = _gameMenu.Toggle;

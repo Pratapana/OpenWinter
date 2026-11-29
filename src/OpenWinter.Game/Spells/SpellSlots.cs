@@ -22,6 +22,8 @@ public sealed class SpellSlot
     public int SpellLevel;
     public int Meta;
     public bool Spontaneous, Domain;
+    /// <summary>5 版风格准备：这次消耗的是同环法术位，不是某个具体准备的次数。</summary>
+    public bool FiveE;
     public SpellAbility? Ability;
     public int CasterLevel;
 }
@@ -120,6 +122,14 @@ public static class SpellSlots
 
     static bool MetaMatches(int wanted, int have) => wanted == MetaAny || wanted == have;
 
+    /// <summary>
+    /// 便利性调整（mod）：这次施法算不算「无限戏法」。
+    /// 条件：宿主开了开关（<see cref="World.UnlimitedCantrips"/>）、施法者是 PC、法术本体 0 环、
+    /// 没有超魔（超魔戏法吃更高环位，仍按原规则消耗）、不是法术能力。
+    /// </summary>
+    public static bool FreeCantrip(World w, Creature c, int spellLevel, int meta) =>
+        w.UnlimitedCantrips && c.IsPC && spellLevel == 0 && meta == NwRules.MetaNone;
+
     // SetMemorizedSpell can store unsupported combinations. The original rejects them when casting.
     static bool AllowsMeta(World w, int spell, int meta) =>
         meta == NwRules.MetaNone || (ForkMetaMagic.Base(meta) >= ForkMetaMagic.Persistent && ForkMetaMagic.Classic(w) ? false
@@ -159,13 +169,45 @@ public static class SpellSlots
             level = domainLevel;
         }
         if (level < 0) return null;
+        // 5 版风格准备：已准备的是「种类」；施放时按法术实际占用的环位扣一个法术位，
+        // 不再寻找某个具体已准备/未用的格子。
+        if (w.FiveESpellPrep && !domain)
+        {
+            int m = meta == MetaAny ? NwRules.MetaNone : meta;
+            if (!AllowsMeta(w, spell, m)) return null;
+            if (m != NwRules.MetaNone && !CreatureRules.HasFeat(w, c, MetaFeat(m), ignoreUses: true)) return null;
+            int slotLevel = level + CreatureRules.MetaMagicCost(w, m);
+            if (slotLevel > 9) return null;
+            bool free = FreeCantrip(w, c, level, m);
+            if (!free && CreatureRules.SlotsLeft(w, c, ci, slotLevel) <= 0) return null;
+            bool prepared = false;
+            for (int lvl = 0; lvl < 10 && !prepared; lvl++)
+            {
+                var preparedList = cc.Memorized[lvl];
+                for (int i = 0; i < preparedList.Count; i++)
+                    if (preparedList[i].Spell == spell && preparedList[i].Ready && !c.DomainSlots.Contains((ci, lvl, i)))
+                    {
+                        prepared = true;
+                        break;
+                    }
+            }
+            if (!prepared) return null;
+            return new SpellSlot
+            {
+                Kind = SlotKind.Memorized, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SlotIndex = -1,
+                SpellLevel = level, Meta = m, FiveE = true,
+            };
+        }
+        // 无限戏法：0 环普通戏法即使这个位已经用过也能再放（准备型仍要先记忆过这一条）
+        bool freeCantrip = FreeCantrip(w, c, level, NwRules.MetaNone) && !domain;
         for (int lvl = 0; lvl < 10; lvl++)
         {
             var list = cc.Memorized[lvl];
             for (int i = 0; i < list.Count; i++)
             {
                 var m = list[i];
-                if (m.Spell != spell || !m.Ready || !MetaMatches(meta, m.Meta) || !AllowsMeta(w, spell, m.Meta)) continue;
+                if (m.Spell != spell || !MetaMatches(meta, m.Meta) || !AllowsMeta(w, spell, m.Meta)) continue;
+                if (!m.Ready && !(freeCantrip && m.Meta == NwRules.MetaNone)) continue;
                 if (lvl != level + CreatureRules.MetaMagicCost(w, c, m.Meta)) continue;
                 return new SpellSlot
                 {
@@ -186,17 +228,27 @@ public static class SpellSlots
         if (!AllowsMeta(w, spell, m)) return null;
         if (m != NwRules.MetaNone && !ForkMetaMagic.HasFeats(w, c, m)) return null;
         int slotLevel = level + CreatureRules.MetaMagicCost(w, c, m);
-        if (slotLevel > 9 || CreatureRules.SlotsLeft(w, c, ci, slotLevel) <= 0) return null;
+        if (slotLevel > 9) return null;
+        // 无限戏法：自发型的 0 环池用完也能继续放
+        if (CreatureRules.SlotsLeft(w, c, ci, slotLevel) <= 0 && !FreeCantrip(w, c, level, m)) return null;
         return new SpellSlot { Kind = SlotKind.Known, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SpellLevel = level + ForkMetaMagic.HeightenBy(m), Meta = m };
     }
 
     /// <summary>Uses up a slot found by <see cref="Find"/>.</summary>
     public static void Spend(World w, Creature c, SpellSlot slot)
     {
+        // 无限戏法：0 环普通戏法不消耗（超魔戏法、法术能力照常消耗）
+        if (slot.Kind != SlotKind.Ability && FreeCantrip(w, c, slot.SpellLevel, slot.Meta)) return;
         switch (slot.Kind)
         {
             case SlotKind.Memorized:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
+                if (slot.FiveE)
+                {
+                    int fiveLeft = CreatureRules.SlotsLeft(w, c, slot.ClassIndex, slot.SlotLevel);
+                    c.SpellSlotsLeft[(slot.ClassIndex, slot.SlotLevel)] = Math.Max(0, fiveLeft - 1);
+                    break;
+                }
                 var list = c.Classes[slot.ClassIndex].Memorized[slot.SlotLevel];
                 if (slot.SlotIndex >= 0 && slot.SlotIndex < list.Count)
                     list[slot.SlotIndex] = (list[slot.SlotIndex].Spell, list[slot.SlotIndex].Meta, false);
@@ -219,6 +271,12 @@ public static class SpellSlots
         {
             case SlotKind.Memorized:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
+                if (slot.FiveE)
+                {
+                    int fiveLeft = CreatureRules.SlotsLeft(w, c, slot.ClassIndex, slot.SlotLevel);
+                    c.SpellSlotsLeft[(slot.ClassIndex, slot.SlotLevel)] = fiveLeft + 1;
+                    break;
+                }
                 var list = c.Classes[slot.ClassIndex].Memorized[slot.SlotLevel];
                 if (slot.SlotIndex >= 0 && slot.SlotIndex < list.Count)
                     list[slot.SlotIndex] = (list[slot.SlotIndex].Spell, list[slot.SlotIndex].Meta, true);

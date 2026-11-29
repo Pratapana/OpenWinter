@@ -21,11 +21,11 @@ public sealed class ChargenModel
     public static readonly string[] AbilityShort = { "STR", "DEX", "CON", "INT", "WIS", "CHA" };
 
     public readonly Dictionary<int, ChargenEntry> Races = new(), Classes = new(), Skills = new(), Feats = new(), Spells = new(),
-        Packages = new(), Domains = new(), Schools = new(), Familiars = new(), Companions = new(), Phenotypes = new(), SoundSets = new(), MasterFeats = new();
+        Packages = new(), Domains = new(), Schools = new(), Familiars = new(), PnpFamiliars = new(), Companions = new(), Phenotypes = new(), SoundSets = new(), MasterFeats = new();
     public readonly List<(int LawChaos, int GoodEvil, string Name)> Alignments = new();
     public int AbilityMin = 8, AbilityMax = 18, PrimaryMin = 8;
     public int[] Cost = Array.Empty<int>();
-    public bool CustomPortraits, Recommended;
+    public bool CustomPortraits, Recommended, PnpFamiliarsDefault;
     public int Wings, Tails;
     readonly JsonDocument _doc;
 
@@ -47,7 +47,9 @@ public sealed class ChargenModel
         }
         Fill("races", m.Races); Fill("classes", m.Classes); Fill("skills", m.Skills); Fill("feats", m.Feats); Fill("spells", m.Spells);
         Fill("packages", m.Packages); Fill("domains", m.Domains); Fill("schools", m.Schools); Fill("familiars", m.Familiars);
+        Fill("pnpFamiliars", m.PnpFamiliars);
         Fill("companions", m.Companions); Fill("phenotypes", m.Phenotypes); Fill("soundsets", m.SoundSets); Fill("masterfeats", m.MasterFeats);
+        m.PnpFamiliarsDefault = root.TryGetProperty("pnpFamiliarsDefault", out var pfd) && pfd.ValueKind == JsonValueKind.True;
         foreach (var a in root.GetProperty("alignments").EnumerateArray())
             m.Alignments.Add((a.GetProperty("lawChaos").GetInt32(), a.GetProperty("goodEvil").GetInt32(), S(a, "name")));
         var pb = root.GetProperty("pointBuy");
@@ -150,6 +152,9 @@ public sealed class ChargenModel
 }
 
 /// <summary>The server's level plan ("chargen-plan" / "levelup-plan"): options for each step and what's still wrong.</summary>
+/// <summary>一个招式候选（全列；不可选的 enabled=false，界面置灰并在提示里显示 why）。</summary>
+public sealed record ManeuverEntry(int Spell, int Level, bool Stance, bool Enabled, string Why);
+
 public sealed class LevelPlanView
 {
     public bool Ok;
@@ -161,6 +166,16 @@ public sealed class LevelPlanView
     public int GeneralSlots, BonusSlots;
     public List<int> Granted = new(), GeneralChoices = new(), BonusChoices = new();
     public List<SpellPickView> Spells = new();
+    /// <summary>武术（ToB）：这一级的招式/架势名额，0 表示不是招式职业。</summary>
+    public int ManeuverSlots, StanceSlots;
+    /// <summary>可选里哪些是架势（其余是普通招式），用来分别限制名额并置灰。</summary>
+    public HashSet<int> StanceSpells = new();
+    /// <summary>招式表全量条目（含不可选的），界面全列出来、不可选的置灰。</summary>
+    public List<ManeuverEntry> ManeuverEntries = new();
+    /// <summary>已学招式（换招式界面用）。</summary>
+    public List<ManeuverEntry> KnownManeuvers = new();
+    /// <summary>这一级能不能换一个已知招式。</summary>
+    public bool CanSwapManeuvers;
     public int[] Abilities = Array.Empty<int>();
     public int Bab, Fortitude, Reflex, Will;
     public JsonElement? Auto;
@@ -207,6 +222,29 @@ public sealed class LevelPlanView
         v.Granted = Ints(f.GetProperty("granted"));
         v.GeneralChoices = Ints(f.GetProperty("generalChoices"));
         v.BonusChoices = Ints(f.GetProperty("bonusChoices"));
+        if (p.TryGetProperty("maneuvers", out var man))
+        {
+            v.ManeuverSlots = man.TryGetProperty("slots", out var mSlots) ? mSlots.GetInt32() : 0;
+            v.StanceSlots = man.TryGetProperty("stances", out var stn) ? stn.GetInt32() : 0;
+            if (man.TryGetProperty("stanceSpells", out var ssp) && ssp.ValueKind == JsonValueKind.Array)
+                foreach (var v2 in ssp.EnumerateArray()) if (v2.TryGetInt32(out int s2)) v.StanceSpells.Add(s2);
+            v.CanSwapManeuvers = man.TryGetProperty("canSwap", out var cs2) && cs2.ValueKind == JsonValueKind.True;
+            if (man.TryGetProperty("known", out var kn) && kn.ValueKind == JsonValueKind.Array)
+                foreach (var k2 in kn.EnumerateArray())
+                    v.KnownManeuvers.Add(new ManeuverEntry(
+                        k2.TryGetProperty("spell", out var ksp) ? ksp.GetInt32() : -1,
+                        k2.TryGetProperty("level", out var klv) ? klv.GetInt32() : 1,
+                        k2.TryGetProperty("stance", out var kst) && kst.ValueKind == JsonValueKind.True,
+                        true, ""));
+            if (man.TryGetProperty("entries", out var ens) && ens.ValueKind == JsonValueKind.Array)
+                foreach (var e3 in ens.EnumerateArray())
+                    v.ManeuverEntries.Add(new ManeuverEntry(
+                        e3.TryGetProperty("spell", out var sp3) ? sp3.GetInt32() : -1,
+                        e3.TryGetProperty("level", out var lv3) ? lv3.GetInt32() : 1,
+                        e3.TryGetProperty("stance", out var st3) && st3.ValueKind == JsonValueKind.True,
+                        e3.TryGetProperty("enabled", out var en3) && en3.ValueKind == JsonValueKind.True,
+                        e3.TryGetProperty("why", out var wh3) ? wh3.GetString() ?? "" : ""));
+        }
         foreach (var s in p.GetProperty("spells").EnumerateArray())
         {
             var pick = new SpellPickView { Class = s.GetProperty("class").GetInt32(), AnyLevel = s.GetProperty("anyLevel").GetInt32(), MaxLevel = s.GetProperty("maxLevel").GetInt32() };

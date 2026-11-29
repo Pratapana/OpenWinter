@@ -1,3 +1,4 @@
+using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
 
@@ -143,7 +144,10 @@ public static class ChargenData
                 name = Tlk(w, "spellschools", s, "StringRef"),
                 description = Tlk(w, "spellschools", s, "Description"),
             }).ToArray(),
-            familiars = Associates(w, "hen_familiar"),
+            familiars = Associates(w, FamiliarTables.Classic),
+            pnpFamiliars = Associates(w, FamiliarTables.Pnp),
+            pnpFamiliarsAvailable = FamiliarTables.PnpAvailable(w),
+            pnpFamiliarsDefault = Combat.RulesToggles.PnpFamiliars,
             companions = Associates(w, "hen_companion"),
             phenotypes = Enumerable.Range(0, Math.Min(31, phenotypes.RowCount)).Where(p => (mask & (1 << p)) != 0)
                 .Select(p => new { id = p, name = Tlk(w, "phenotype", p, "Name") is { Length: > 0 } n ? n : phenotypes.Get(p, "Label") }).ToArray(),
@@ -282,6 +286,17 @@ public static class ChargenData
                 choices = s.Choices.ToDictionary(k => k.Key.ToString(), k => k.Value),
                 granted = s.Granted.ToDictionary(k => k.Key.ToString(), k => k.Value),
             }).ToArray(),
+            // 武术（ToB）：这一级的招式/架势名额（招式走上面 spells 那个 pick，这里只给界面显示用）
+            maneuvers = new
+            {
+                slots = p.ManeuverSlots,
+                stances = p.StanceSlots,
+                maneuverSpells = p.ManeuverChoices,   // 可选招式（界面用来区分名额）
+                stanceSpells = p.StanceChoices,       // 可选架势
+                entries = p.ManeuverEntries.Select(e => new { spell = e.Spell, level = e.Level, stance = e.Stance, enabled = e.Enabled, why = e.Why }),
+                canSwap = p.CanSwapManeuvers,
+                known = p.KnownManeuvers.Select(k => new { spell = k.Spell, level = k.Level, stance = k.Stance }),
+            },
             pickDomains = p.PickDomains, pickSchool = p.PickSchool, pickFamiliar = p.PickFamiliar, pickCompanion = p.PickCompanion,
             stats = hasClass ? new
             {

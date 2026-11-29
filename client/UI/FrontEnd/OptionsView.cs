@@ -444,6 +444,8 @@ public partial class OptionsView : VBoxContainer
         var i = _work.Interface;        Section("Layout");
         Choice("Interface style", "Classic is the original game's interface, drawn from its own art; Modern is OpenWinter's redesigned one. Takes effect from the next menu or game.",
             new List<(string, string)> { ("classic", "Classic"), ("modern", "Modern") }, i.Style, v => i.Style = v);
+        Toggle("右键轮盘：用原版样式", "打开 = 右键菜单用原版 NWN:EE 的样子（gui_ra_* 图、8 个方位、56 px 圆盘）；关闭 = 用 OpenWinter 自己的现代轮盘（扇形 + 文字标签）。其余界面两边都不变，改完立刻生效。",
+            i.ClassicRadial, v => i.ClassicRadial = v);
         int auto = (int)MathF.Round(InterfaceSettings.AutoScale((int)GetTree().Root.Size.Y) * 100);
         Choice("Interface scale", "Automatic follows the window height (100% up to 1080 lines).",
             new[] { 0f, 0.75f, 0.85f, 1f, 1.1f, 1.25f, 1.5f, 1.75f, 2f }.Select(s => (s, s == 0 ? UiLanguage.F("Automatic ({0}%)", auto) : $"{s * 100:0}%")).ToList(),
@@ -482,6 +484,75 @@ public partial class OptionsView : VBoxContainer
     {
         _sub = () => { Section(title); build(); };
         Rebuild();
+    }
+
+    /// <summary>DND3R 规则集：按 D&amp;D 3.5 重做的几项行为，各自独立开关。</summary>
+    void BuildDnd3r()
+    {
+        var i = _work.Interface;
+        var g = _work.Gameplay;
+        if (Mods.Enabled(Mods.CharGenRoll))
+            Choice("开卡属性规则", "NWN 经典是 30 点购买；28 / 32 点是桌面团常用的购点档次；掷骰是 3.5 的 4d6 去最低，掷 6 组自行分配，种族加值另算。",
+                new List<(int, string)> { (0, "NWN 经典（30 购点）"), (1, "掷骰（4d6 去最低）"), (2, "28 购点"), (3, "32 购点") },
+                g.PnpCharGenRule, v => g.PnpCharGenRule = v);
+        else
+            Choice("开卡属性规则", "NWN 经典是 30 点购买；28 / 32 点是桌面团常用的购点档次。掷骰规则是选装 mod（mods/chargen-roll.txt），默认不提供。",
+                new List<(int, string)> { (0, "NWN 经典（30 购点）"), (2, "28 购点"), (3, "32 购点") },
+                g.PnpCharGenRule == 1 ? 0 : g.PnpCharGenRule, v => g.PnpCharGenRule = v);
+        Choice("回合动作规则", "NWN 经典：一轮里可以随意打断攻击去施法，进度条只做提示。PnP（试验）：按 D&D 3.5 拦——一轮只有一次标准/迅捷/立即动作，开始全力攻击后本轮不能再做标准动作（会被排到下一轮）。战斗外不做任何限制。",
+            new List<(int, string)> { (0, "NWN 经典（只提示）"), (1, "PnP（试验）") }, i.TurnRules, v => i.TurnRules = v);
+        Toggle("放宽的军道恢复", "开启时：只要还有迅捷动作就能用迅捷动作恢复军道招式（不再要求本轮先做一次近战攻击）。关闭则按 PnP：必须本轮攻击过才能走迅捷，否则只能花标准动作停下。", i.LooseManeuverRecovery, v => i.LooseManeuverRecovery = v);
+        Toggle("护甲 / 盾牌加值修正", "装备的基础 AC 和它的附魔算作同一个护甲（盾牌）加值，同类型只取最高。例：+1 全身甲 = 护甲加值 9，法师护甲（+4）不再额外叠加。",
+            g.PnpArmorBonus, v => g.PnpArmorBonus = v);
+        Toggle("PnP 魔宠（3.5）", "开：魔宠选择使用 PRC 的 prc_familiar 表（蝙蝠、猫、鹰、猫头鹰、老鼠、渡鸦、蛇、黄鼠狼），按 3.5 魔宠处理。关：用 NWN 经典 hen_familiar（皮克精、小恶魔、火/冰魔蝠等）。",
+            g.PnpFamiliars, v => g.PnpFamiliars = v);
+        Toggle("重击范围扩大不叠加", "3.5：锐锋术、冲击武器（钝器版锐锋）、精通重击都是「范围翻倍」，只算一次；武器大师的 Ki Critical（+2 范围）属于加值，仍与它们叠加。关闭时按原版，全部叠加（20/x2 会变成 14-20）。",
+            g.PnpCritNoStack, v => g.PnpCritNoStack = v);
+        Toggle("寓守于攻（可选挡位）", "按 3.5 规则：每 -1 命中换 +1 AC，上限 5。关闭时用原版固定 -5/+5（精通 -10/+10）。",
+            g.PnpExpertise, v => g.PnpExpertise = v);
+        Toggle("猛力攻击（可选挡位）", "按 3.5 规则：每 -1 命中换 +1 伤害，上限 BAB；双手持用（含两用武器两手握）+2，轻型武器不加伤害。关闭时用原版固定 -5/+5（精通 -10/+10）。",
+            g.PnpPowerAttack, v => g.PnpPowerAttack = v);
+    }
+
+    /// <summary>便捷调整（选装 mod）：默认全关，逐项开关。</summary>
+    /// <summary>清理旧引擎（PRC）留下的数据：卷宗的法术专长、武术的招式专长。每个角色只跑一次。</summary>
+    void BuildLegacyCleanup()
+    {
+        var i = _work.Interface;
+        Toggle("卷宗：清理已迁移的法术专长",
+            "开：旧存档里那些已经迁移到原生法术书的卷宗法术专长（Archivist_*）会从专长表删掉，法术本身不受影响；关：不动。",
+            i.ArchvFeatCleanup, v => i.ArchvFeatCleanup = v);
+        Toggle("武术：清理旧招式专长",
+            "开：招式专长去重，并删掉已经不在你原生法术书里的残留招式专长（降级、换招式后的废数据）；关：不动。",
+            i.ManeuverFeatCleanup, v => i.ManeuverFeatCleanup = v);
+        _content.AddChild(Ui.Text("下次进游戏生效；已清理过的角色不会重复扫。", Ui.TextStyle.Small));
+    }
+
+
+    void BuildConvenience()
+    {
+        var c = _work.Convenience;
+        Toggle("戏法（0 环）无限次",
+            "0 环法术位只限制「能准备/学会几种」，不限制施放次数。只作用于玩家角色，用的是本作的施法系统。"
+            + "超魔戏法仍按原规则吃更高环位并消耗；准备型仍要先记忆；0 环栏位不能放两个相同的戏法；"
+            + "自发型的 0 环池不再递减，数量显示为 ∞。",
+            c.UnlimitedCantrips, v => c.UnlimitedCantrips = v);
+        Toggle("传奇攻击次数（无冬之夜 2）",
+            "传奇等级给的 BAB 也计入攻击次数：总 BAB 每 +5 多一次攻击，不再卡在 4 次。"
+            + "例：40 级纯战士 BAB 30 → 6 次（+30/+25/+20/+15/+10/+5）。"
+            + "武僧取消 1 代的 3 点快速进程，与所有人一样按 5 点步长迭代。"
+            + "不含专长、法术、急速等给出的额外攻击；弩的攻击次数上限照旧。",
+            c.EpicAttacks, v => c.EpicAttacks = v);
+        Toggle("卷宗：全表选法术",
+            "卷宗学者升级时从 cls_spell_archv 的全部条目选（含 Advanced Learning 与纯奥术），"
+            + "不再只列 AL=0 的牧师/普通表。只影响升级选择；抄录卷轴仍按「只能学神术」的规则。"
+            + "默认关；打开后旧存档里已经学过的非目录法术不会因此被清掉。",
+            c.ArchvAllSpells, v => c.ArchvAllSpells = v);
+        Toggle("5 版风格准备",
+            "准备型职业（法师/牧师/德鲁伊/圣武士/游侠/卷宗等）只准备法术「种类」，同一环不能重复准备；"
+            + "施放任意已准备的法术时，按该法术实际占用的环位扣一次法术位，"
+            + "而不是消耗某个具体准备的次数。超魔按施放时占用的环位扣位；准备时仍可用超魔筛选可用法术。",
+            c.FiveESpellPrep, v => c.FiveESpellPrep = v);
     }
 
     /// <summary>快捷施法窗口的四项设置（从「界面」页 → 快捷施法进入）。</summary>
@@ -565,6 +636,7 @@ public partial class OptionsView : VBoxContainer
         row.AddChild(check);
         _content.AddChild(row);
         AddChannelRow(dev);
+        GameFolderSection();
     }
 
     /// <summary>
@@ -686,6 +758,14 @@ public partial class OptionsView : VBoxContainer
         Section("Difficulty");
         Choice("Game difficulty", DifficultyNote,
             new List<(int, string)> { (1, "Easy"), (2, "Normal"), (3, "D&D Hardcore Rules"), (4, "Very Difficult") }, g.Difficulty, v => g.Difficulty = v);
+        Row("DND3R 规则集", "回合动作、护甲/盾牌加值、猛力攻击——按 D&D 3.5 规则重做的那批行为，各自可开关",
+            Ui.Ghost("打开设置…", () => SubPage("DND3R 规则集", BuildDnd3r)));
+        // 便利性调整（选装 mod 包）：装了 mods/convenience.txt 才出现这一行，包里的开关默认全关
+        if (OpenWinter.Client.Mods.Enabled(OpenWinter.Client.Mods.Convenience))
+            Row("便利性调整", "本项目自带的一组便利性规则（mod），开关都在二级页里，默认全关",
+                Ui.Ghost("打开设置…", () => SubPage("便利性调整", BuildConvenience)));
+        Row("清理旧引擎数据", "旧存档（PRC 引擎）把每个法术 / 招式都做成了专长，专长表会很大。这里把已经迁移到原生系统的那些清掉。",
+            Ui.Ghost("打开设置…", () => SubPage("清理旧引擎数据", BuildLegacyCleanup)));
         Section("Camera");
         var modeKey = InputBindings.KeyText(ActionCatalog.CameraMode);
         Choice("Camera mode", "Top down stays where you turn it; chase swings round behind you as you move; driving stays right behind you."

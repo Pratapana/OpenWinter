@@ -14,6 +14,14 @@ public static class ChatPhrases
     static readonly Regex Scribed = new(@"^(.+) has been scribed into the (.+) spellbook\.$");
     static readonly Regex LoreFailed = new(@"^Lore check failed \(DC (\d+)\); you cannot learn this spell yet\.$");
     static readonly Regex SavedGame = new(@"^(Loaded|Game saved|Saving failed|Loading failed): (.+)$");
+    // 九剑（Tome of Battle）招式：PRC 脚本拼出来的句子，名字不能被改写
+    static readonly Regex ManeuverSeconds = new(@"^You have (\d+) seconds? until maneuvers are recovered$");
+    static readonly Regex ManeuverNotReadied = new(@"^(.+?) is not readied\.?$");
+    static readonly Regex ManeuverExpendedAlready = new(@"^(.+?) is already expended\.?$");
+    static readonly Regex ManeuverRecovering = new(@"^(.+?) is recovering Warblade maneuvers\.?$");
+    static readonly Regex ManeuverGranted = new(@"^(.+?) is granted$");
+    static readonly Regex ManeuverRecovered = new(@"^(.+?) (?:is )?recovered$");
+    static readonly Regex ManeuverStarExpended = new(@"^\*(.+?)\s+(?:[Aa]lready\s+)?[Ee]xpended\s*(?:already)?\*$");
     // 豁免/技能检定播报：服务端拼的是 "名字 : 强韧豁免 : *成功* : (12 + 5 = 17 vs. DC: 15)"
     static readonly Regex CheckLine = new(@"^(.+?) : (.+?) : \*(immune|success|failure)\*( : \((.+?) \+ (.+?) = (.+?) vs\. DC: (\d+)\))?$");
     // 命中/未命中播报：服务端拼的是 "甲 attacks 乙 : *miss* : (7 + 14 = 21)"
@@ -26,6 +34,9 @@ public static class ChatPhrases
     static readonly Regex Absorb = new(@"^(.+?) : (Damage Reduction|Damage Resistance|Damage Immunity) absorbs (.+)$");
     // PRC 的整句星号提示："*Sneak Attack*"、"*Coup De Grace!*"
     static readonly Regex StarWord = new(@"^\*(.+?)\*$");
+    // 模组脚本拼的「This <物件名> is locked and I cannot open it!」：物件名是中文（例如「门」），整句查表查不到，
+    // 只能按模板翻。
+    static readonly Regex LockedLine = new(@"^This (.+?) is locked(?: and I cannot open it)?[.!]?$", RegexOptions.IgnoreCase);
     /// <summary>检定标签里的词（"Fortitude Save vs. Death" 这种），逐词翻。</summary>
     static readonly string[] CheckLabelWords =
     {
@@ -53,6 +64,24 @@ public static class ChatPhrases
         // "X killed Y" only where the table has it: an unchanged template gives the line back as it was.
         if (Kill.Match(line) is { Success: true } k && t("{0} killed {1}") is var template && template != "{0} killed {1}")
             return string.Format(template, k.Groups[1].Value, k.Groups[2].Value);
+        // 九剑招式：倒计时和「X 没准备/已消耗/已恢复/被授予」这类，模板在翻译表里
+        if (ManeuverSeconds.Match(line) is { Success: true } ms)
+            return string.Format(t("You have {0} seconds until maneuvers are recovered"), ms.Groups[1].Value);
+        if (ManeuverNotReadied.Match(line) is { Success: true } nr)
+            return string.Format(t("{0} is not readied."), nr.Groups[1].Value);
+        if (ManeuverExpendedAlready.Match(line) is { Success: true } me)
+            return string.Format(t("{0} is already expended."), me.Groups[1].Value);
+        if (ManeuverRecovering.Match(line) is { Success: true } mr)
+            return string.Format(t("{0} is recovering Warblade maneuvers."), mr.Groups[1].Value);
+        if (ManeuverGranted.Match(line) is { Success: true } mg)
+            return string.Format(t("{0} is granted"), mg.Groups[1].Value);
+        if (ManeuverStarExpended.Match(line) is { Success: true } se)
+            return string.Format(t("*{0} Already Expended*"), se.Groups[1].Value.Trim());
+        if (ManeuverRecovered.Match(line) is { Success: true } mrec)
+            return string.Format(t("{0} recovered"), mrec.Groups[1].Value);
+        // 「This 门 is locked and I cannot open it!」：物件名原样保留，只翻模板
+        if (LockedLine.Match(line) is { Success: true } lk)
+            return string.Format(t("This {0} is locked and I cannot open it!"), lk.Groups[1].Value);
         // 命中/未命中
         if (AttackLine.Match(line) is { Success: true } atk)
         {
