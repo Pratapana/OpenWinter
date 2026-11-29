@@ -11,7 +11,7 @@ namespace OpenWinter.Game.Rules;
 /// <see cref="Persistent"/> spells last a day (see SpellSystem.PersistEffects); the others are read by spell scripts through
 /// GetMetaMagicFeat.
 /// </summary>
-public static class ForkMetaMagic
+public static partial class ForkMetaMagic
 {
     /// <summary>METAMAGIC_PERSISTENT: the spell lasts 24 hours. The slot is six levels higher.</summary>
     public const int Persistent = 64;
@@ -38,8 +38,10 @@ public static class ForkMetaMagic
     /// </summary>
     public const int Chain = 1 << 14, Twin = 1 << 15, Repeat = 1 << 16, SplitRay = 1 << 17, Delay = 1 << 18, EnergySub = 1 << 22;
     public const int DelayShift = 19, EnergyShift = 23;
+    /// <summary>Sculpt Spell: bit 26, the shape (1–5) above it (see <see cref="SculptMeta"/>).</summary>
+    public const int Sculpt = 1 << 26, SculptShift = 27;
     /// <summary>The bits that carry a number or a choice instead of saying which metamagic it is.</summary>
-    const int ArgMask = (0xF << HeightenShift) | (7 << DelayShift) | (7 << EnergyShift);
+    const int ArgMask = (0xF << HeightenShift) | (7 << DelayShift) | (7 << EnergyShift) | (7 << SculptShift);
 
     public static int Base(int meta) => meta & ~ArgMask;
     public static int DelayMeta(int rounds) => Delay | (rounds << DelayShift);
@@ -71,6 +73,7 @@ public static class ForkMetaMagic
                 Heighten => Heighten | (meta & (0xF << HeightenShift)),
                 Delay => Delay | (meta & (7 << DelayShift)),
                 EnergySub => EnergySub | (meta & (7 << EnergyShift)),
+                Sculpt => Sculpt | (meta & (7 << SculptShift)),
                 _ => bit,
             };
         }
@@ -154,6 +157,8 @@ public static class ForkMetaMagic
         foreach (var m in Extra(w))
             if (m.Meta == Heighten)
                 for (int n = 1; n <= 9; n++) yield return (HeightenMeta(n), m.Feat, $" +{n}");
+            else if (m.Meta == Sculpt)
+                for (int n = 1; n <= 5; n++) yield return (SculptMeta(n), m.Feat, SculptNames[n]);
             else if (m.Meta == Delay)
                 for (int n = 1; n <= 5; n++) yield return (DelayMeta(n), m.Feat, $" {n}轮");
             else yield return (m.Meta, m.Feat, "");

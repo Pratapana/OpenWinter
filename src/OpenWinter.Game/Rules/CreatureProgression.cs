@@ -196,6 +196,7 @@ public static partial class CreatureRules
         // A polymorph that resting ended changes the creature back at once.
         w.System<EffectSystem>().FinishPolymorphEnd(c);
         SyncHitPoints(w, c);
+        Nonlethal.Clear(w, c);
         // Full hit points: the maximum (a creature over it, as a polymorph can leave one, comes down to it).
         c.CurrentHitPoints = c.MaxHitPoints;
         RestoreSpells(w, c);
