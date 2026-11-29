@@ -421,6 +421,28 @@ public static class ForkClassRules
     }
 
     /// <summary>
+    /// The creature local that says a character is psionically focused. The module's psionics own it (PRC8's Psionic
+    /// Focus feat sets it after a Concentration check, and its psionic feats and resting clear it); the rules here only
+    /// read it, so a character has one focus.
+    /// </summary>
+    public const string PsionicFocusLocal = "PRC_PsionicFocus";
+
+    public const int FeatCerebralBlind = 27078, FeatBreachPowerResistance = 27079, FeatCerebralImmunity = 27080;
+
+    /// <summary>Focused, and awake and alive to hold it.</summary>
+    public static bool PsionicallyFocused(Creature c) =>
+        c.Locals.Ints.GetValueOrDefault(PsionicFocusLocal) != 0 && !c.IsDead && !c.Effects.Any(e => e.Type == CombatK.EffectSleep);
+
+    /// <summary>Cerebral Immunity: while focused, nothing that affects the mind does.</summary>
+    public static bool CerebralImmunity(World w, Creature c, int immunity) =>
+        immunity == NwRules.ImmunityMind && PsionicallyFocused(c) && CreatureRules.HasFeat(w, c, FeatCerebralImmunity, ignoreUses: true);
+
+    /// <summary>Breach Power Resistance: while focused, a melee hit, or a ranged one within 30 feet, wears the target's resistance down.</summary>
+    public static bool BreachesResistance(World w, Creature attacker, bool ranged, float distance) =>
+        PsionicallyFocused(attacker) && (!ranged || distance <= 30 * MetresPerFoot)
+        && CreatureRules.HasFeat(w, attacker, FeatBreachPowerResistance, ignoreUses: true);
+
+    /// <summary>
     /// fork_commonfeat.2da (Feat): feats every creature with a class level has (the tabletop's actions that need no feat, such as
     /// sunder). Added when a creature is built, so they show up on its sheet and bar.
     /// </summary>
