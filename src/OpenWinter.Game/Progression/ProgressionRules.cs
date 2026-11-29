@@ -123,6 +123,9 @@ public static partial class ProgressionRules
                 case "SPELL":
                     if (HighestSpellLevel(w, c, arcaneOnly: false) < i1) errors.Add(new("prereq", $"Requires the ability to cast level {i1} spells."));
                     break;
+                case "NOBARRED":
+                    if (ForkIncantatrix.GaveUp(w, c, i1)) errors.Add(new("prereq", "Cannot have given up that school of magic."));
+                    break;
                 case "CLASSNOT":
                     if (CreatureRules.ClassLevel(c, i1) > 0) errors.Add(new("prereq", $"Cannot be taken by a {ClassName(w, i1)}."));
                     break;

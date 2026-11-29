@@ -206,7 +206,7 @@ public static class AbilityRequests
             return;
         }
         int sub = r.Int("sub", 0);
-        if (sub != 0 && !SubOptions(w, feat).Any(s => s.Id == sub)) return; // only the feat's own sub-radial choices
+        if (sub != 0 && !SubOptions(w, feat, pc).Any(s => s.Id == sub)) return; // only the feat's own sub-radial choices
         // PnP 规则模式：按招式类型 + 例外表算动作消耗（整轮/移动/迅捷/立即/标准）
         int turnCost = r.Int("turnCost", 0);
         // 客户端没带消耗时，从招式目录推（Type 默认 + PrcManeuvers 的例外表），
@@ -227,6 +227,8 @@ public static class AbilityRequests
             Combat.FiveFootStep.Take(w, pc, w.Get(target) is { } at ? at.Position : location.Position);
             return;
         }
+        // Abilities that choose a metamagic happen at once.
+        if (ForkIncantatrix.Use(w, pc, feat, sub, target, location)) { w.System<AbilitiesFeed>().Soon(pc); return; }
         var featAction = new Scripting.Functions.UseFeatAction
         {
             Feat = feat, SubFeat = sub, Target = target, TargetLocation = location,
@@ -548,7 +550,7 @@ public static class AbilityRequests
                 master,
                 masterName = master >= 0 ? Tlk(w, masters.GetInt(master, "STRREF", -1)) : "",
                 masterIcon = master >= 0 ? Lower(masters.Get(master, "ICON")) : "",
-                subs = SubOptions(w, feat).Select(s => new { id = s.Id, name = s.Name, icon = s.Icon, targetType = s.TargetType }).ToArray(),
+                subs = SubOptions(w, feat, c).Select(s => new { id = s.Id, name = s.Name, icon = s.Icon, targetType = s.TargetType }).ToArray(),
             });
         }
         return list;
@@ -751,9 +753,17 @@ public static class AbilityRequests
     }
 
     /// <summary>The choices a feat offers on its sub-ring: its spell's SubRadSpell1..5 (wild shapes), or called shot's leg and arm.</summary>
-    public static List<(int Id, string Name, string Icon, int TargetType)> SubOptions(World w, int feat)
+    public static List<(int Id, string Name, string Icon, int TargetType)> SubOptions(World w, int feat, Creature? who = null)
     {
         var list = new List<(int, string, string, int)>();
+        if (ForkIncantatrix.NeedsMetamagic(feat))
+        {
+            // The sub-radial is the character's own metamagic; each is aimed as the ability is.
+            if (who != null)
+                foreach (var m in ForkIncantatrix.Choices(w, who, feat))
+                    list.Add((ForkIncantatrix.SubMeta | m.Meta, FeatName(w, m.Feat) + m.Suffix, Lower(w.Resources.TwoDA("feat").Get(m.Feat, "ICON")), FeatTargetType(w, feat)));
+            return list;
+        }
         if (feat == CombatK.FeatCalledShot)
         {
             list.Add((CombatK.SpecialCalledShotLeg, "Leg", "", TargetCreature));

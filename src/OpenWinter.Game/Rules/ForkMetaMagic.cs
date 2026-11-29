@@ -85,7 +85,7 @@ public static class ForkMetaMagic
             int i = Array.IndexOf(Original, comp);
             int cost = i >= 0 ? Ruleset.Int(w, i switch { 0 => "SPELL_METAMAGIC_EMPOWER_COST", 1 => "SPELL_METAMAGIC_EXTEND_COST", 2 => "SPELL_METAMAGIC_MAXIMIZE_COST", 3 => "SPELL_METAMAGIC_QUICKEN_COST", 4 => "SPELL_METAMAGIC_SILENT_COST", _ => "SPELL_METAMAGIC_STILL_COST" }, OriginalCost[i])
                 : Cost(w, comp);
-            if (cost > 0 && c != null) cost = Math.Max(1, cost - Cut(w, c, Base(comp)));
+            if (cost > 0 && c != null) cost = ForkIncantatrix.Improve(w, c, Math.Max(1, cost - Cut(w, c, Base(comp))));
             total += cost;
         }
         return total;

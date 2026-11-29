@@ -103,7 +103,7 @@ public sealed partial class SpellSystem : IWorldSystem
     /// item activation path once charges are checked. Item spells use a fixed save DC of
     /// 10 + spell level + the minimum ability bonus for that level.
     /// </summary>
-    public void CastFromItem(GameObject user, Item item, int iprpSpell, GameObject? target, Location location)
+    public void CastFromItem(GameObject user, Item item, int iprpSpell, GameObject? target, Location location, int metaMagic = 0)
     {
         var iprp = _world.Resources.TwoDA("iprp_spells");
         int spell = iprp.GetInt(iprpSpell, "SpellIndex", -1);
@@ -116,6 +116,7 @@ public sealed partial class SpellSystem : IWorldSystem
             ClassType = NwRules.ClassInvalid,
             SaveDC = 10 + level + level / 2,
             SpellLevel = level,
+            MetaMagic = metaMagic,
             CastItem = item.Id,
             Target = target?.Id ?? GameObject.InvalidId,
             TargetLocation = target != null ? TargetLocationOf(target) : location,

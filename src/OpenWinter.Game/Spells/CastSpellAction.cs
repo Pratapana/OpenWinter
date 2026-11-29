@@ -382,7 +382,16 @@ public sealed partial class CastSpellAction : GameAction
 
     /// <summary>The Sudden metamagic waiting for this cast (not used up until it conjures): it already counts for reach and silence.</summary>
     int Sudden(World world, GameObject owner) =>
-        _slot != null && FeatId < 0 && !IsItem && owner is Creature c ? Rules.ForkMetaMagic.PendingSudden(world, c, Spell, _slot.Meta) : 0;
+        _slot != null && FeatId < 0 && !IsItem && owner is Creature c
+            ? Rules.ForkMetaMagic.PendingSudden(world, c, Spell, _slot.Meta) | Rules.ForkIncantatrix.PendingInstant(world, c, Spell, _slot.Class, OwnLevel(world), _slot.Meta)
+            : 0;
+
+    /// <summary>The spell's own level for the class whose slot casts it.</summary>
+    int OwnLevel(World world)
+    {
+        int level = _slot != null && _slot.Class != NwRules.ClassInvalid ? CreatureRules.SpellLevelForClass(world, _slot.Class, Spell) : -1;
+        return level >= 0 ? level : SpellTable.Innate(world, Spell);
+    }
 
     /// <summary>Whether the cast has this metamagic, from its slot or for free.</summary>
     bool Has(World world, GameObject owner, int meta) =>
@@ -419,6 +428,12 @@ public sealed partial class CastSpellAction : GameAction
         int meta = _slot?.Meta ?? NwRules.MetaNone;
         int sudden = _slot != null && FeatId < 0 && !IsItem && owner is Creature sc ? Rules.ForkMetaMagic.TakeSudden(world, sc, Spell, meta) : 0;   // the Sudden ... feats
         meta |= sudden;
+        if (_slot != null && FeatId < 0 && !IsItem && owner is Creature incant)
+        {
+            int own = OwnLevel(world);
+            meta |= Rules.ForkIncantatrix.TakeInstant(world, incant, Spell, _slot.Class, own, meta);
+            meta |= Rules.ForkIncantatrix.TakeCooperative(world, incant, Spell, own, meta);
+        }
         int slotMeta = meta;
         meta |= AutoMeta(world, owner);   // free metamagic from the Automatic ... Spell feats; scripts still see the slot's own
         int cls = _slot?.Class ?? (Class >= 0 && !Cheat ? Class : NwRules.ClassInvalid);
