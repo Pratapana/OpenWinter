@@ -1821,3 +1821,5 @@ This maneuver was already used in this encounter and needs to be recovered.	这�
 {0} learned · {1} readied	已学 {0} 个 · 已准备 {1}
 Readied in the game now: {0}	当前游戏内已准备：{0}
 Initiator level {0}	武术家等级 {0}
+Check for updates at start-up	启动时检查更新
+Looks for a newer release when the main menu opens (one request to GitHub) and asks whether to install it. Nothing is downloaded without your answer.	打开主菜单时检查有没有新版本（向 GitHub 发一次请求），并询问是否安装；没有你的确认不会下载任何东西。
