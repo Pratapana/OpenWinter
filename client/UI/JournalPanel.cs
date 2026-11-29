@@ -61,8 +61,8 @@ public partial class JournalPanel : UiTheme.Window
         seg.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0, 0, 0, 0.3f), Palette.RadiusSmall + 2, Palette.Line, 1, 3, 3));
         var segRow = Ui.HBox(2);
         seg.AddChild(segRow);
-        _activeTab = SegmentButton("In progress", () => SetTab(false));
-        _doneTab = SegmentButton("Completed", () => SetTab(true));
+        _activeTab = SegmentButton(UiLanguage.T("In progress"), () => SetTab(false));
+        _doneTab = SegmentButton(UiLanguage.T("Completed"), () => SetTab(true));
         segRow.AddChild(_activeTab);
         segRow.AddChild(_doneTab);
         HeaderExtras.AddChild(seg);
@@ -195,8 +195,8 @@ public partial class JournalPanel : UiTheme.Window
     {
         if (_list == null) return;
         int active = _quests.Values.Count(q => !q.End), done = _quests.Count - active;
-        _activeTab.Text = active > 0 ? $"In progress  {active}" : "In progress";
-        _doneTab.Text = done > 0 ? $"Completed  {done}" : "Completed";
+        _activeTab.Text = active > 0 ? UiLanguage.F("In progress {0}", active) : UiLanguage.T("In progress");
+        _doneTab.Text = done > 0 ? UiLanguage.F("Completed {0}", done) : UiLanguage.T("Completed");
         _activeTab.SetPressedNoSignal(!_completedTab);
         _doneTab.SetPressedNoSignal(_completedTab);
         _split.Visible = _quests.Count > 0;
@@ -214,7 +214,7 @@ public partial class JournalPanel : UiTheme.Window
         }
         if (shown.Count == 0)
         {
-            var none = Ui.Text(_completedTab ? "No completed quests yet." : "Nothing in progress.", Ui.TextStyle.Small, Palette.TextMuted);
+            var none = Ui.Text(UiLanguage.T(_completedTab ? "No completed quests yet." : "Nothing in progress."), Ui.TextStyle.Small, Palette.TextMuted);
             none.HorizontalAlignment = HorizontalAlignment.Center;
             _list.AddChild(Ui.Pad(none, 8, 18, 8, 8));
         }
@@ -236,10 +236,10 @@ public partial class JournalPanel : UiTheme.Window
         _detail.AddChild(title);
 
         var chips = Ui.HBox(Palette.Space2);
-        chips.AddChild(q.End ? Chip("Completed", Palette.Success) : Chip("In progress", Palette.Info));
-        if (unread) chips.AddChild(Chip(q.End ? "Just completed" : "Updated", Palette.AccentBright, filled: true));
-        if (PriorityName(q.Priority) is { } pr) chips.AddChild(Chip(pr + " priority", q.Priority <= 1 ? Palette.Warning : Palette.TextSecondary));
-        if (q.Xp > 0) chips.AddChild(Chip($"{q.Xp:N0} XP", Palette.Xp));
+        chips.AddChild(q.End ? Chip(UiLanguage.T("Completed"), Palette.Success) : Chip(UiLanguage.T("In progress"), Palette.Info));
+        if (unread) chips.AddChild(Chip(UiLanguage.T(q.End ? "Just completed" : "Updated"), Palette.AccentBright, filled: true));
+        if (PriorityName(q.Priority) is { } pr) chips.AddChild(Chip(UiLanguage.T(pr + " priority"), q.Priority <= 1 ? Palette.Warning : Palette.TextSecondary));
+        if (q.Xp > 0) chips.AddChild(Chip(UiLanguage.F("{0} XP", q.Xp.ToString("N0")), Palette.Xp));
         _detail.AddChild(Ui.Pad(chips, 0, 8, 0, 14));
         _detail.AddChild(new Divider { Fade = Divider.FadeMode.End, Color = Palette.AccentDim, CustomMinimumSize = new Vector2(0, 1) });
 
@@ -304,7 +304,7 @@ public partial class JournalPanel : UiTheme.Window
         if (day <= 0 && time <= 0) return "";
         int year = day / (12 * 28), month = day / 28 % 12 + 1, d = day % 28 + 1;
         int minutes = time / 60000;
-        return $"Day {d}, month {month}, {year}  ·  {minutes / 60:00}:{minutes % 60:00}";
+        return $"{year} 年 {month} 月 {d} 日  ·  {minutes / 60:00}:{minutes % 60:00}";
     }
 
     static Control Chip(string text, Color color, bool filled = false)
@@ -373,8 +373,8 @@ public partial class JournalPanel : UiTheme.Window
             name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             col.AddChild(name);
             var meta = new List<string>();
-            if (_q.End) meta.Add("Completed");
-            else if (PriorityName(_q.Priority) is { } p && _q.Priority <= 1) meta.Add(p + " priority");
+            if (_q.End) meta.Add(UiLanguage.T("Completed"));
+            else if (PriorityName(_q.Priority) is { } p && _q.Priority <= 1) meta.Add(UiLanguage.T(p + " priority"));
             var stamp = Stamp(_q.Day, _q.Time);
             if (stamp.Length > 0) meta.Add(stamp.Split("  ·  ")[0]);
             if (meta.Count > 0) col.AddChild(Ui.Text(string.Join("  ·  ", meta), Ui.TextStyle.Caption));

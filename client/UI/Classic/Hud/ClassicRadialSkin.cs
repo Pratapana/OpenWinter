@@ -1,4 +1,5 @@
 using Godot;
+using OpenWinter.Client.UI.Kit;
 
 namespace OpenWinter.Client.UI.Classic;
 
@@ -133,7 +134,8 @@ public sealed class ClassicRadialSkin : RadialMenu.ISkin
         // Native labels sit outside the hovered icon; the centre remains clear.
         if (menu.Hovered >= 0 && menu.Hovered < shown.Count && !shown[menu.Hovered].Hidden)
         {
-            var title = shown[menu.Hovered].Label;
+            // 原版轮盘的悬停标签也走翻译表（现代轮盘在 RadialMenu.Draw 里已经这么做了）
+            var title = UiLanguage.T(shown[menu.Hovered].Label);
             var direction = Hook(menu.Hovered).Normalized();
             var at = centre + Hook(menu.Hovered) * 1.65f;
             at.X -= direction.X < -0.2f ? font.Measure(title) : direction.X > 0.2f ? 0 : font.Measure(title) / 2;

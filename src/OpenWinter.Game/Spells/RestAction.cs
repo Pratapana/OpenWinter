@@ -48,6 +48,7 @@ public sealed class RestAction : GameAction
                 _ended = true;
                 world.RunEvent(c, "ScriptRested", new EventContext().Set("Rester", c.Id).Set("RestEventType", RestFinished));
                 CreatureRules.Rest(world, c);
+                OpenWinter.Game.Rules.PrcManeuvers.ClearStances(c);   // 休息后架势结束
                 c.IsResting = false;
                 return ActionStatus.Done;
             }

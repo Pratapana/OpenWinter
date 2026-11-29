@@ -123,6 +123,9 @@ public static partial class ProgressionRules
                 case "SPELL":
                     if (HighestSpellLevel(w, c, arcaneOnly: false) < i1) errors.Add(new("prereq", $"Requires the ability to cast level {i1} spells."));
                     break;
+                case "NOBARRED":
+                    if (ForkIncantatrix.GaveUp(w, c, i1)) errors.Add(new("prereq", "Cannot have given up that school of magic."));
+                    break;
                 case "CLASSNOT":
                     if (CreatureRules.ClassLevel(c, i1) > 0) errors.Add(new("prereq", $"Cannot be taken by a {ClassName(w, i1)}."));
                     break;
@@ -352,6 +355,9 @@ public static partial class ProgressionRules
             Fail($"requires the ability to cast level {t.GetInt(feat, "MINSPELLLVL")} spells.");
         foreach (var col in new[] { "PREREQFEAT1", "PREREQFEAT2" })
             if (t.GetInt(feat, col, -1) is int p and >= 0 && !have.Contains(p)) Fail($"requires {FeatName(w, p)}.");
+        // A fork column for feats that need more than two others (Sudden Quicken needs six): "29;27440;...", every one of them.
+        foreach (var part in t.Get(feat, "ForkAllFeats").Split(';', StringSplitOptions.RemoveEmptyEntries))
+            if (int.TryParse(part, out int need) && !have.Contains(need)) Fail($"requires {FeatName(w, need)}.");
         var or = Enumerable.Range(0, 5).Select(i => t.GetInt(feat, $"OrReqFeat{i}", -1)).Where(f => f >= 0).ToList();
         if (or.Count > 0 && !or.Any(have.Contains)) Fail($"requires one of {string.Join(", ", or.Select(f => FeatName(w, f)))}.");
         foreach (var (skillCol, rankCol) in new[] { ("REQSKILL", "ReqSkillMinRanks"), ("REQSKILL2", "ReqSkillMinRanks2") })
@@ -414,6 +420,13 @@ public static partial class ProgressionRules
         if (col.Length == 0)
         {
             // PRC classes carry their list in cls_spell_<class>.2da (no spells.2da column): use it.
+            // Archivist's table also holds the Advanced Learning pool (AL=1, mixed arcane spells);
+            // the normal level-up list is the AL=0 part only, as in PRC's own level-up UI.
+            if (cls == ArchvSpellbook.ClassArchivist)
+            {
+                foreach (int archv in ArchvSpellbook.LevelUpSpellsOfLevel(w, level)) yield return archv;
+                yield break;
+            }
             foreach (int prc in PrcSpellLists.SpellsOfLevel(w, cls, level)) yield return prc;
             yield break;
         }

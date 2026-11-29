@@ -279,6 +279,8 @@ public sealed class TransferItemAction : ItemAction
 /// <summary>ActionUseItemOnObject / ActionUseItemAtLocation: activates one of an item's cast-spell properties.</summary>
 public sealed class UseItemAction : ItemAction
 {
+    // 使用物品（喝药、卷轴、法杖、激活物品）在 D&D 3.5 里是标准动作
+    public override int TurnCost => Combat.TurnEconomy.Standard;
     public uint ItemId;
     public required ItemProperty Property;
     public uint Target = GameObject.InvalidId;

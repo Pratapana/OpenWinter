@@ -38,10 +38,24 @@ public sealed class LevelPlan
     public readonly List<int> GrantedFeats = new();
     /// <summary>Every feat the class grants at the level, with those the creature already has.</summary>
     public readonly List<int> AllGrantedFeats = new();
+    /// <summary>武术（ToB）这一级能新学的招式 / 架势名额（来自 cls_mvkn 的累计差）。</summary>
+    public int ManeuverSlots, StanceSlots;
+    /// <summary>可选招式专长 id（已排除会了的、超武术家等级上限的、同流派前置不够的）。</summary>
+    public readonly List<int> ManeuverChoices = new();
+    /// <summary>可选架势专长 id。</summary>
+    public readonly List<int> StanceChoices = new();
+    /// <summary>已知招式（供「换招式」界面）：法术 id、环位、是否架势。</summary>
+    public readonly List<(int Spell, int Level, bool Stance)> KnownManeuvers = new();
+    /// <summary>这个职业这一级能不能换招式（军道 236 / 剑圣 235）。</summary>
+    public bool CanSwapManeuvers;
+    /// <summary>招式表全量条目（界面全列出来，不满足条件的置灰）：招式法术 id、环位、是否架势、可选、原因。</summary>
+    public readonly List<(int Spell, int Level, bool Stance, bool Enabled, string Why)> ManeuverEntries = new();
     public readonly List<int> GeneralFeatChoices = new();
     public readonly List<int> BonusFeatChoices = new();
     public readonly List<SpellPick> Spells = new();
     public bool PickDomains, PickSchool, PickFamiliar, PickCompanion;
+    /// <summary>How many schools a specialist of the chosen school must give up at this level (0: none).</summary>
+    public int BarredSchools;
     public readonly List<RuleError> Errors = new();
     /// <summary>A copy of the creature after the level (not part of the world).</summary>
     public Creature After = new();
@@ -108,6 +122,12 @@ public static partial class ProgressionRules
             var schools = w.Resources.TwoDA("spellschools");
             if (ch.School < 0 || ch.School >= schools.RowCount || schools.Get(ch.School, "Label").Length == 0) plan.Errors.Add(new("school", "Choose a school of magic."));
             else cc.School = ch.School;
+            plan.BarredSchools = ch.NoBarred ? 0 : ForkSchools.BarredNeeded(w, cc.School);
+            if (plan.BarredSchools > 0)
+            {
+                if (ForkSchools.BarredError(w, cc.School, ch.Barred) is { } why) plan.Errors.Add(new("school", why));
+                else cc.Barred.AddRange(ch.Barred);
+            }
         }
 
         PlanSkills(w, c, s, ch, plan, carriedSkillPoints);
@@ -119,7 +139,8 @@ public static partial class ProgressionRules
         // capture; a cleric level of the same character doesn't).
         plan.PickFamiliar = AssociatePick(w, c, s, cls, cc.Level, NwRules.FeatSummonFamiliar);
         plan.PickCompanion = AssociatePick(w, c, s, cls, cc.Level, NwRules.FeatAnimalCompanion);
-        if (plan.PickFamiliar && ch.Familiar >= 0 && (ch.Familiar >= w.Resources.TwoDA("hen_familiar").RowCount || w.Resources.TwoDA("hen_familiar").Get(ch.Familiar, "BASERESREF").Length == 0))
+        string familiarTable = FamiliarTables.Resolve(w, ch.PnpFamiliars);
+        if (plan.PickFamiliar && ch.Familiar >= 0 && (ch.Familiar >= w.Resources.TwoDA(familiarTable).RowCount || w.Resources.TwoDA(familiarTable).Get(ch.Familiar, "BASERESREF").Length == 0))
             plan.Errors.Add(new("familiar", "That familiar is not available."));
         if (plan.PickCompanion && ch.Companion >= 0 && (ch.Companion >= w.Resources.TwoDA("hen_companion").RowCount || w.Resources.TwoDA("hen_companion").Get(ch.Companion, "BASERESREF").Length == 0))
             plan.Errors.Add(new("companion", "That animal companion is not available."));
@@ -193,6 +214,8 @@ public static partial class ProgressionRules
         // level takes no Combat Casting), at a new character as it will be (a first-level wizard can: menu capture c27).
         var spellsFrom = before.TotalLevel > 0 ? before : null;
         var chosen = new List<int>();
+        // 招式不走进专长（PRC 用专长只是没别的办法）；这里按「已知法术」的模型处理，见下方 SpellPick。
+        var maneuverFeats = new List<int>();
         foreach (var f in ch.Feats)
         {
             if (chosen.Contains(f)) { plan.Errors.Add(new("feats", $"{FeatName(w, f)} chosen twice.")); continue; }
@@ -209,6 +232,7 @@ public static partial class ProgressionRules
                 bool asGeneral = plan.GeneralFeatSlots > 0 && IsGeneralFeat(w, s, f);
                 bool asBonus = plan.BonusFeatSlots > 0 && IsBonusFeat(w, cls, f, cc.Level);
                 if (!asGeneral && !asBonus) continue;
+                if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f)) continue;
                 var others = new HashSet<int>(withChosen);
                 others.Remove(f);
                 if (FeatPrerequisiteErrors(w, s, f, others, spellsFrom).Count > 0) continue;
@@ -222,6 +246,7 @@ public static partial class ProgressionRules
             if (!FeatExists(w, f)) { plan.Errors.Add(new("feats", $"Feat {f} does not exist.")); continue; }
             if (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1) { plan.Errors.Add(new("feats", $"You already have {FeatName(w, f)}.")); continue; }
             bool isGeneral = IsGeneralFeat(w, s, f), isBonus = IsBonusFeat(w, cls, f, cc.Level);
+            if (!ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f)) { plan.Errors.Add(new("feats", $"{FeatName(w, f)} can't be chosen here.")); continue; }
             if (!isGeneral && !isBonus) { plan.Errors.Add(new("feats", $"{FeatName(w, f)} can't be chosen by a {ClassName(w, cls)}.")); continue; }
             var others = new HashSet<int>(withChosen);
             others.Remove(f);
@@ -231,11 +256,18 @@ public static partial class ProgressionRules
             else onlyBonus++;
             s.Feats.Add(f);
         }
+        // A level that asks for one of a group (the incantatrix's prohibited school) needs exactly one of it.
+        var group = ForkIncantatrix.PickOne(w, cls, cc.Level);
+        if (group.Count > 0 && group.Any(plan.BonusFeatChoices.Contains) && chosen.Count(group.Contains) != 1)
+            plan.Errors.Add(new("feats", "Choose one school to give up."));
         int general = plan.GeneralFeatSlots, bonusSlots = plan.BonusFeatSlots;
         if (onlyGeneral > general) plan.Errors.Add(new("feats", $"Only {general} general feat(s) can be chosen at this level."));
         if (onlyBonus > bonusSlots) plan.Errors.Add(new("feats", $"Only {bonusSlots} {ClassName(w, cls)} bonus feat(s) can be chosen at this level."));
         if (onlyGeneral + onlyBonus + either > general + bonusSlots) plan.Errors.Add(new("feats", $"Too many feats: {general + bonusSlots} can be chosen at this level."));
-        else
+
+        // 武术：本职业这一级新增的招式/架势名额，候选按 ToB 的「武术家等级/2、同流派前置」过滤。
+
+        if (onlyGeneral + onlyBonus + either <= general + bonusSlots)
         {
             // Unused slots are only allowed when nothing is left to pick for them.
             int bonusUsed = onlyBonus + Math.Min(either, Math.Max(0, bonusSlots - onlyBonus));
@@ -250,6 +282,8 @@ public static partial class ProgressionRules
     static void PlanSpells(World w, Creature s, LevelChoice ch, LevelPlan plan, CreatureClass cc, bool player)
     {
         int cls = ch.Class;
+        // 武术（ToB）：学招式走「已知法术」那套（术士式），名额/候选来自 cls_mvkn / cls_move。
+        if (Rules.ManeuverLearning.Applies(w, cls)) { ManeuverPlanner.Plan(w, s, ch, plan, cls, cc); return; }
         if (!CreatureRules.IsSpellCaster(w, cls)) { RejectSpells(w, ch, plan); return; }
         var pick = new SpellPick { Class = cls };
         if (HasKnownTable(w, cls))
@@ -263,7 +297,7 @@ public static partial class ProgressionRules
                     ? KnownCount(w, cls, cc.Level, lvl) - KnownCount(w, cls, cc.Level - 1, lvl)
                     : KnownCount(w, cls, cc.Level, lvl) - cc.KnownSpells[lvl].Count;
                 if (need <= 0) continue;
-                var options = ClassSpells(w, cls, lvl).Where(sp => !cc.KnownSpells[lvl].Contains(sp)).ToList();
+                var options = ClassSpells(w, cls, lvl).Where(sp => !cc.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
                 pick.PerLevel[lvl] = Math.Min(need, options.Count);
                 pick.Choices[lvl] = options;
             }
@@ -276,25 +310,29 @@ public static partial class ProgressionRules
             int archvIntCap = archivist
                 ? CreatureRules.AbilityScore(w, s, NwRules.AbilityInt, baseOnly: true) - 10
                 : 9;
-            int school = cc.School;
+            // 升级选法术的环位上限按「施法者等级」算（秘术师等进阶会推高它），
+        // 而不是只看本职业等级 —— PnP：能施放哪一环就能学哪一环。
+        int casterAfter = Math.Max(cc.Level, CreatureRules.CasterLevel(w, s, cls) - CreatureRules.ClassLevel(s, cls) + cc.Level);
+            // A specialist who chose its barred schools learns by those (MayLearn); otherwise the school's fixed opposite.
+            int school = ForkSchools.ChoseBarred(w, cc) ? -1 : cc.School;
             if (cc.Level == 1)
             {
-                var cantrips = ClassSpells(w, cls, 0, school).Where(sp => !cc.KnownSpells[0].Contains(sp)).ToList();
+                var cantrips = ClassSpells(w, cls, 0, school).Where(sp => !cc.KnownSpells[0].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
                 if (cantrips.Count > 0) pick.Granted[0] = cantrips;
                 // 卷宗的 classes.2da 里 SpellcastingAbil 是空的，但它按智力算（PRC 用 ABILITY_INTELLIGENCE）
                 int ability = archivist ? NwRules.AbilityInt : NwRules.AbilityFromLabel(Classes(w).Get(cls, "SpellcastingAbil"));
                 int mod = ability >= 0 ? CreatureRules.Modifier(CreatureRules.AbilityScore(w, s, ability, baseOnly: true)) : 0;
-                var options = ClassSpells(w, cls, 1, school).Where(sp => !cc.KnownSpells[1].Contains(sp)).ToList();
+                var options = ClassSpells(w, cls, 1, school).Where(sp => !cc.KnownSpells[1].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
                 pick.PerLevel[1] = Math.Min(Math.Max(0, 3 + mod), options.Count);
                 pick.Choices[1] = options;
             }
             else
             {
-                pick.MaxLevel = Math.Min(MaxSpellLevel(w, cls, cc.Level), archvIntCap);
+                pick.MaxLevel = Math.Min(MaxSpellLevel(w, cls, casterAfter), archvIntCap);
                 int available = 0;
                 for (int lvl = 0; lvl <= pick.MaxLevel; lvl++)
                 {
-                    var options = ClassSpells(w, cls, lvl, school).Where(sp => !cc.KnownSpells[lvl].Contains(sp)).ToList();
+                    var options = ClassSpells(w, cls, lvl, school).Where(sp => !cc.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
                     if (options.Count == 0) continue;
                     pick.Choices[lvl] = options;
                     available += options.Count;
@@ -348,6 +386,7 @@ public static partial class ProgressionRules
         foreach (var cc in c.Classes)
         {
             var copy = new CreatureClass { Class = cc.Class, Level = cc.Level, Domain1 = cc.Domain1, Domain2 = cc.Domain2, School = cc.School };
+            copy.Barred.AddRange(cc.Barred);
             for (int l = 0; l < 10; l++) copy.KnownSpells[l].AddRange(cc.KnownSpells[l]);
             s.Classes.Add(copy);
         }

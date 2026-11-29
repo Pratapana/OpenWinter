@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OpenWinter.Client.Preferences;
 using OpenWinter.Client.UI.CharGen;
 using OpenWinter.Client.UI.Kit;
 using Godot;
@@ -361,6 +362,7 @@ public abstract partial class CgFlow
             if (Model?.Schools.GetValueOrDefault(id) is { } s) c.Caption = s.Name;
             c.Pressed += () =>
             {
+                if (id != Choice.School) Choice.Barred.Clear();
                 Choice.School = id;
                 if (Model?.Schools.GetValueOrDefault(id) is { } sc) SetHelp(sc.Name, sc.Description);
                 Validate();
@@ -371,6 +373,50 @@ public abstract partial class CgFlow
         // The package's school is chosen when the screen opens (c32: General for the generalist).
         if (Choice.School < 0) Choice.School = PackageSchool();
         RefreshScreen = () => { foreach (var (id, b) in buttons) b.Selected = id == Choice.School; Enable("OkButton", Choice.School >= 0); };
+        RefreshScreen();
+        Validate();
+    }
+
+    /// <summary>The schools a specialist gives up (tabletop rules), on the school screen's own buttons.</summary>
+    void OpenBarredSchools()
+    {
+        int needed = Plan?.BarredSchools ?? 0;
+        string title = needed == 1 ? "Choose a school to give up" : "Choose two schools to give up";
+        if (ShowScreen("cg_school", Title(title)) is not { } p) return;
+        SetHelp(title, "You will never learn or cast their spells, nor use their scrolls and wands.");
+        WireStepButtons(() => Choice.Barred.Count == needed);
+        On("RecommendButton", () => Recommend("school"));
+        var buttons = new Dictionary<int, CgButton>();
+        for (int i = 0; i < SchoolTags.Length; i++)
+        {
+            if (p.Get<GuiButton>(SchoolTags[i]) is not { } b) continue;
+            int id = i;
+            var c = CgButton.From(b);
+            if (Model?.Schools.GetValueOrDefault(id) is { } s) c.Caption = s.Name;
+            c.Pressed += () =>
+            {
+                // "General", divination and the specialty itself can't be given up; a press toggles, the oldest makes room.
+                if (id is 0 or 3 || id == Choice.School) return;
+                if (!Choice.Barred.Remove(id))
+                {
+                    if (Choice.Barred.Count >= needed && Choice.Barred.Count > 0) Choice.Barred.RemoveAt(0);
+                    Choice.Barred.Add(id);
+                }
+                if (Model?.Schools.GetValueOrDefault(id) is { } sc) SetHelp(sc.Name, sc.Description);
+                Validate();
+                RefreshScreen?.Invoke();
+            };
+            buttons[id] = c;
+        }
+        RefreshScreen = () =>
+        {
+            foreach (var (id, b) in buttons)
+            {
+                b.Selected = Choice.Barred.Contains(id);
+                b.Greyed = id is 0 or 3 || id == Choice.School;
+            }
+            Enable("OkButton", Choice.Barred.Count == needed);
+        };
         RefreshScreen();
         Validate();
     }
@@ -581,9 +627,11 @@ public abstract partial class CgFlow
 
     void OpenAssociate(bool companion)
     {
-        string table = companion ? "hen_companion" : "hen_familiar";
+        bool pnp = !companion && Settings.Current.Gameplay.PnpFamiliars && Model?.PnpFamiliars.Count > 0;
+        if (!companion) Choice.PnpFamiliars = pnp;
+        string table = companion ? "hen_companion" : pnp ? "prc_familiar" : "hen_familiar";
         if (ShowScreen("cg_familiar", Title(companion ? A.Tlk(1933) : A.Tlk(5607))) is not { } p || Model == null) return;
-        var entries = companion ? Model.Companions : Model.Familiars;
+        var entries = companion ? Model.Companions : pnp ? Model.PnpFamiliars : Model.Familiars;
         WireStepButtons();
         var list = CgList.Attach(p, "FamListBox");
         // The record's combat box ends 197 px below the panel's origin, 10 above OK (l04).
@@ -612,6 +660,11 @@ public abstract partial class CgFlow
             RefreshScreen?.Invoke();
         }
         if (Current() < 0) { if (companion) Choice.Companion = DefaultAssociate(true); else Choice.Familiar = DefaultAssociate(false); }
+        if (!entries.ContainsKey(Current()))
+        {
+            int first = entries.Keys.OrderBy(k => k).FirstOrDefault();
+            if (companion) Choice.Companion = first; else Choice.Familiar = first;
+        }
         string name = companion ? Choice.CompanionName : Choice.FamiliarName;
         if (name.Length == 0) { name = CurrentAssociateName(companion); if (name.Length == 0) name = Generated(); }
         if (edit != null) edit.Text = name;

@@ -426,6 +426,7 @@ public sealed class AbilityUser
                 if (f != null && !f.Ready) { Feedback?.Invoke(UiLanguage.F("No uses of {0} left.", f.Name)); return; }
                 int types = f?.TargetType ?? TargetSelf;
                 if (s.Sub != 0 && f?.Subs.FirstOrDefault(x => x.Id == s.Sub) is { TargetType: > 0 } sub) types = sub.TargetType;
+                if (UI.PowerAttackWindow.Intercept(Session, s.Id)) return;
                 Aim(types, target, f?.Name ?? "the feat", (t, pos) => Session.Request("use-feat", Args(new() { ["feat"] = s.Id, ["sub"] = s.Sub }, t, pos)), ground: ground);
                 break;
             }

@@ -56,7 +56,9 @@ public partial class DialogPanel : Control
 
         // Portrait | (name, line, replies), centred above the action bar.
         _content = Ui.HBox(28);
-        _content.MouseFilter = MouseFilterEnum.Ignore;
+        // 对话窗口本身要吃掉点击：否则点对话框（或按住）会让角色走向地面。
+        // 根节点仍然是 Ignore，这样对话之外的地方（比如聊天栏）照常能点。
+        _content.MouseFilter = MouseFilterEnum.Stop;
         _content.AnchorLeft = _content.AnchorRight = 0.5f;
         _content.AnchorTop = _content.AnchorBottom = 1;
         _content.GrowHorizontal = GrowDirection.Both;

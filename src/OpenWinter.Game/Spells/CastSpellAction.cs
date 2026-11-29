@@ -18,6 +18,9 @@ namespace OpenWinter.Game.Spells;
 /// </summary>
 public sealed partial class CastSpellAction : GameAction
 {
+    /// <summary>瞬发（超魔位 8）是迅捷动作，其余施法是标准动作。</summary>
+    public int TurnCostOverride;
+    public override int TurnCost => TurnCostOverride != 0 ? TurnCostOverride : 1;
     public int Spell = -1;
     public uint Target = GameObject.InvalidId;
     public Location TargetLocation = Location.Invalid;
@@ -289,6 +292,7 @@ public sealed partial class CastSpellAction : GameAction
             if (c.IsPC && c.PolymorphForm != null) return false;
             _slot = SpellSlots.Find(world, c, Spell, MetaMagic, Class, DomainLevel, Spontaneous, anyMetaInClass: FromPlayer);
             if (_slot == null) return Feedback(world, owner, "You cannot cast that spell now.");
+            if (!Rules.ForkSchools.MayCast(world, c, _slot.Class, Spell)) return Feedback(world, owner, "That school of magic is prohibited to you.");
         }
         if (!Fake && owner is Creature cc && UsesSlot)
         {
@@ -376,8 +380,22 @@ public sealed partial class CastSpellAction : GameAction
             ? Rules.ForkMetaMagic.AutoMeta(world, c, s.SpellLevel) : 0;
     }
 
+    /// <summary>The Sudden metamagic waiting for this cast (not used up until it conjures): it already counts for reach and silence.</summary>
+    int Sudden(World world, GameObject owner) =>
+        _slot != null && FeatId < 0 && !IsItem && owner is Creature c
+            ? Rules.ForkMetaMagic.PendingSudden(world, c, Spell, _slot.Meta) | Rules.ForkIncantatrix.PendingInstant(world, c, Spell, _slot.Class, OwnLevel(world), _slot.Meta)
+            : 0;
+
+    /// <summary>The spell's own level for the class whose slot casts it.</summary>
+    int OwnLevel(World world)
+    {
+        int level = _slot != null && _slot.Class != NwRules.ClassInvalid ? CreatureRules.SpellLevelForClass(world, _slot.Class, Spell) : -1;
+        return level >= 0 ? level : SpellTable.Innate(world, Spell);
+    }
+
     /// <summary>Whether the cast has this metamagic, from its slot or for free.</summary>
-    bool Has(World world, GameObject owner, int meta) => ((_slot?.Meta ?? NwRules.MetaNone) & meta) == meta || (AutoMeta(world, owner) & meta) != 0;
+    bool Has(World world, GameObject owner, int meta) =>
+        (((_slot?.Meta ?? NwRules.MetaNone) | Sudden(world, owner)) & meta) == meta || (AutoMeta(world, owner) & meta) != 0;
 
     float ConjureSeconds(World world, GameObject owner, int meta)
     {
@@ -408,8 +426,14 @@ public sealed partial class CastSpellAction : GameAction
         var spells = world.Resources;
         // A cast without a slot (bCheat, feats, items) has no metamagic, whatever the script asked for.
         int meta = _slot?.Meta ?? NwRules.MetaNone;
-        int sudden = _slot != null && FeatId < 0 && !IsItem && owner is Creature sc ? Rules.ForkMetaMagic.TakeSudden(world, sc, Spell, meta) : 0;   // Sudden Empower / Maximize
+        int sudden = _slot != null && FeatId < 0 && !IsItem && owner is Creature sc ? Rules.ForkMetaMagic.TakeSudden(world, sc, Spell, meta) : 0;   // the Sudden ... feats
         meta |= sudden;
+        if (_slot != null && FeatId < 0 && !IsItem && owner is Creature incant)
+        {
+            int own = OwnLevel(world);
+            meta |= Rules.ForkIncantatrix.TakeInstant(world, incant, Spell, _slot.Class, own, meta);
+            meta |= Rules.ForkIncantatrix.TakeCooperative(world, incant, Spell, own, meta);
+        }
         int slotMeta = meta;
         meta |= AutoMeta(world, owner);   // free metamagic from the Automatic ... Spell feats; scripts still see the slot's own
         int cls = _slot?.Class ?? (Class >= 0 && !Cheat ? Class : NwRules.ClassInvalid);
@@ -626,6 +650,13 @@ public sealed partial class CastSpellAction : GameAction
         if (_presentationId != 0)
             world.System<SpellSystem>().Notify("spell-release", owner, new { spell = Spell, presentation = _presentationId });
         if (Fake || _info == null) return;
+        // 架势：施放的是武术架势就把 TOBStanceOne/Two 写掉（原生，替代 PRC 的架势脚本）
+        if (!IsItem && owner is Creature stanceCaster)
+        {
+            OpenWinter.Game.Rules.PrcManeuvers.NoteStanceCast(world, stanceCaster, Spell);
+            // 招式：放出去的这一刻算「已消耗」（架势除外，NoteManeuverCast 自己跳过）
+            OpenWinter.Game.Rules.PrcManeuvers.NoteManeuverCast(world, stanceCaster, Spell);
+        }
         if (!CastEvent(world, owner)) return;
         // "X casts <spell>" at the release, before the impact's own lines (castlines).
         if (_castingLines != null) CastingLines.Release(world, owner, Spell, _castingLines);

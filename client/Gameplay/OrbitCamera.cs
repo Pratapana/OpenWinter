@@ -66,6 +66,9 @@ public partial class OrbitCamera : Camera3D
             // Middle-button drag orbits; right-button drag selects a radial command.
             if (mb.ButtonIndex == MouseButton.Middle) _dragging = mb.Pressed;
             else if (NoZoom || Mode == CameraMode.Driving) { }
+            // 滚轮在界面上时留给界面：背包/物品栏滚到顶或底之后再滚，也不要变成 3D 缩放。
+            else if (mb.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown && mb.Pressed
+                     && UI.UiPointer.IsOverUi(GetViewport())) { }
             else if (mb.ButtonIndex == MouseButton.WheelUp && mb.Pressed) Distance = Math.Max(MinDistance, Distance * 0.9f);
             else if (mb.ButtonIndex == MouseButton.WheelDown && mb.Pressed) Distance = Math.Min(MaxDistance, Distance * 1.1f);
         }

@@ -191,8 +191,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
 
     public bool DirtyFightingActive(Creature c) => InMode(c, CombatK.ModeDirtyFighting) && Has(c, CombatK.FeatDirtyFighting);
 
-    /// <summary>Iterative attack penalty per extra attack (ruleset.2da; 0 = none).</summary>
-    public int IterativePenalty(Creature c, Item? main) => MonkProgression(c, main)
+    /// <summary>Iterative attack penalty per extra attack (ruleset.2da; 0 = none). The 传奇攻击次数 mod drops the monk progression.</summary>
+    public int IterativePenalty(Creature c, Item? main) => !_w.EpicAttackProgression && MonkProgression(c, main)
         ? RI("MULTIPLE_ATTACKS_BAB_PENALTY_MULTIPLIER_MONK", 3)
         : RI("MULTIPLE_ATTACKS_BAB_PENALTY_MULTIPLIER", 5);
 

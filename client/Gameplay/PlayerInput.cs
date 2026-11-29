@@ -74,6 +74,8 @@ public partial class PlayerInput : Node
             _resend = 0;
         }
         else if (P(ActionCatalog.ToggleStance)) ToggleStance();
+        // 停手：清掉动作队列（含正在进行的攻击轮），本轮提前收尾，下一轮从第一击重新算
+        else if (P(ActionCatalog.StopAttack)) Session.Request("clear-actions");
         else if (P(ActionCatalog.Character)) ToggleCharacter?.Invoke();
         else if (P(ActionCatalog.Journal)) ToggleJournal?.Invoke();
         else if (P(ActionCatalog.Map)) ToggleMap?.Invoke();

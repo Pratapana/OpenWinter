@@ -131,12 +131,17 @@ public sealed partial class CreatureCombatRules
         // Power Attack does nothing for a creature that isn't a player (nwserver, parity suite combat_modes).
         if (!a.Ranged && c.IsPC)
         {
-            if (InMode(c, CombatK.ModeImprovedPowerAttack) && Has(c, CombatK.FeatImprovedPowerAttack))
+            // DND3R：猛力攻击是可选挡位（每 -1 命中换 +1 伤害；双手 +2；轻型武器不加伤害）
+            int paStep = RulesToggles.PnpPowerAttack ? RulesToggles.PowerAttackStep(c) : 0;
+            if (paStep > 0) m -= paStep;
+            else if (InMode(c, CombatK.ModeImprovedPowerAttack) && Has(c, CombatK.FeatImprovedPowerAttack))
                 m += RI("IMPROVED_POWER_ATTACK_TO_HIT_MODIFIER", -10);
             else if (InMode(c, CombatK.ModePowerAttack) && Has(c, CombatK.FeatPowerAttack))
                 m += RI("POWER_ATTACK_TO_HIT_MODIFIER", -5);
         }
-        if (InMode(c, CombatK.ModeImprovedExpertise) && Has(c, CombatK.FeatImprovedExpertise))
+        int eaStep = RulesToggles.PnpExpertise ? RulesToggles.ExpertiseStep(c) : 0;
+        if (eaStep > 0) m -= eaStep;
+        else if (InMode(c, CombatK.ModeImprovedExpertise) && Has(c, CombatK.FeatImprovedExpertise))
             m += RI("IMPROVED_EXPERTISE_TO_HIT_MODIFIER", -10);
         else if (InMode(c, CombatK.ModeExpertise) && Has(c, CombatK.FeatExpertise))
             m += RI("EXPERTISE_TO_HIT_MODIFIER", -5);

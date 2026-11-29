@@ -32,18 +32,7 @@ public sealed class LevelSteps
     /// <summary>专长搜索框的内容：重绘后要保留，否则选一个专长搜索词就没了。</summary>
     public string FeatFilter = "";
 
-    /// <summary>
-    /// 记住这个滚动条的位置，并在下一次重绘后把它恢复。
-    /// 直接赋值会被 clamp 回 0（那时内容还没排版），所以走 <c>CallDeferred</c>，和选项页同一套做法。
-    /// </summary>
-    void KeepScroll(ScrollContainer scroll, string key)
-    {
-        if (ScrollMemory.TryGetValue(key, out int remembered) && remembered > 0)
-            Callable.From(() => { if (GodotObject.IsInstanceValid(scroll)) scroll.ScrollVertical = remembered; }).CallDeferred();
-        scroll.GetVScrollBar().ValueChanged += value => ScrollMemory[key] = (int)value;
-    }
-
-    /// <summary>同 <see cref="KeepScroll"/>，给 <see cref="ItemList"/> 用（专长那两栏）。</summary>
+    /// <summary>同 <see cref="WizardFrame.KeepScroll"/>，给 <see cref="ItemList"/> 用（专长那两栏）。</summary>
     void KeepListScroll(ItemList list, string key)
     {
         if (ScrollMemory.TryGetValue(key, out int remembered) && remembered > 0)
@@ -108,6 +97,7 @@ public sealed class LevelSteps
             plan.SkillCarried > 0 ? UiLanguage.F("Includes {0} saved from earlier levels.", plan.SkillCarried) : "Unspent points are saved for your next level.", plan.SkillLeft == 0));
         var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         box.AddChild(scroll);
+        WizardFrame.KeepScroll(scroll, ScrollMemory, "skills");
         var list = Ui.VBox(2);
         list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         scroll.AddChild(Ui.Pad(list, 0, 0, 12, 0));
@@ -298,10 +288,50 @@ public sealed class LevelSteps
         if (pick == null) { box.AddChild(Ui.Text("No new spells at this level.", Ui.TextStyle.Secondary)); return box; }
         int picked = ch.Spells.Values.Sum(l => l.Count);
         int needed = pick.AnyLevel > 0 ? pick.AnyLevel : pick.PerLevel.Values.Sum();
-        string note = pick.AnyLevel > 0
-            ? UiLanguage.F("Add spells of level {0} to your spellbook.", pick.MaxLevel <= 0 ? "0" : $"0–{pick.MaxLevel}")
+        string note = plan.ManeuverSlots + plan.StanceSlots > 0
+            ? UiLanguage.F("招式 {0} 个 + 架势 {1} 个：上限 {2} 级（由武术家等级决定，同流派前置要够）。", plan.ManeuverSlots, plan.StanceSlots, pick.MaxLevel)
+            : pick.AnyLevel > 0
+            ? UiLanguage.F("Add spells of level {0} to your spellbook.", pick.MaxLevel <= 0 ? "0" : string.Format("0–{0}", pick.MaxLevel))
             : string.Join("  ·  ", pick.PerLevel.Where(k => k.Value > 0).Select(k => UiLanguage.F("{0}: {1} of {2}", k.Key == 0 ? UiLanguage.T("Cantrips") : UiLanguage.F("Level {0}", k.Key), ch.Spells.GetValueOrDefault(k.Key)?.Count ?? 0, k.Value)));
-        box.AddChild(Budget("Spells to learn", needed - picked, needed, note, !plan.ErrorsFor("spells").Any()));
+        box.AddChild(Budget(plan.ManeuverSlots + plan.StanceSlots > 0 ? "Maneuvers to learn" : "Spells to learn", needed - picked, needed, note, !plan.ErrorsFor("spells").Any()));
+        // 换招式：三个武术职业在第 4 级及之后的偶数等级可以用一个普通招式换掉一个已知招式
+        if (plan.CanSwapManeuvers)
+        {
+            var swapRow = Ui.HBox(8);
+            swapRow.AddChild(Ui.Text(UiLanguage.T("换招式："), Ui.TextStyle.Small));
+            var forgetables = plan.KnownManeuvers.Where(k => !k.Stance).ToList();
+            var forget = new OptionButton { CustomMinimumSize = new Vector2(200, 0) };
+            forget.AddItem(UiLanguage.T("（不换）"));
+            foreach (var k in forgetables) forget.AddItem(Model.SpellName(k.Spell));
+            int forgetIndex = forgetables.FindIndex(k => k.Spell == ch.ManeuverSwapForget);
+            forget.Selected = forgetIndex + 1;
+            var learn = new OptionButton { CustomMinimumSize = new Vector2(200, 0) };
+            learn.AddItem(UiLanguage.T("（不换）"));
+            var learnables = plan.ManeuverEntries
+                .Where(e => !e.Stance && (e.Enabled || e.Spell == ch.ManeuverSwapLearn)).ToList();
+            foreach (var e in learnables) learn.AddItem(Model.SpellName(e.Spell));
+            int learnIndex = learnables.FindIndex(e => e.Spell == ch.ManeuverSwapLearn);
+            learn.Selected = learnIndex + 1;
+            void Sync()
+            {
+                ch.ManeuverSwapForget = forget.Selected <= 0 ? -1 : forgetables[forget.Selected - 1].Spell;
+                ch.ManeuverSwapLearn = learn.Selected <= 0 ? -1 : learnables[learn.Selected - 1].Spell;
+                if ((ch.ManeuverSwapForget < 0) != (ch.ManeuverSwapLearn < 0))
+                {
+                    ch.ManeuverSwapForget = -1;
+                    ch.ManeuverSwapLearn = -1;
+                    forget.Selected = 0;
+                    learn.Selected = 0;
+                }
+                Changed?.Invoke();
+            }
+            forget.ItemSelected += _ => Sync();
+            learn.ItemSelected += _ => Sync();
+            swapRow.AddChild(forget);
+            swapRow.AddChild(Ui.Text("→", Ui.TextStyle.Small));
+            swapRow.AddChild(learn);
+            box.AddChild(swapRow);
+        }
         foreach (var (lvl, list) in pick.Granted)
         {
             var g = Ui.Text(UiLanguage.F("Learnt automatically ({0}): ", lvl == 0 ? UiLanguage.T("cantrips") : UiLanguage.F("level {0}", lvl)) + string.Join(", ", list.Select(Model.SpellName)), Ui.TextStyle.Small);
@@ -311,12 +341,22 @@ public sealed class LevelSteps
         }
         var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         box.AddChild(scroll);
-        KeepScroll(scroll, "spells");
+        WizardFrame.KeepScroll(scroll, ScrollMemory, "spells");
         var content = Ui.VBox(10);
         content.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         scroll.AddChild(Ui.Pad(content, 2, 2, 12, 2));
         ((MarginContainer)content.GetParent()).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        foreach (var (lvl, options) in pick.Choices.OrderBy(k => k.Key))
+        // 招式模式：把招式表里的条目全列出来（不可选的置灰）；否则用浮现法术候选。
+        var maneuverMode = plan.ManeuverSlots + plan.StanceSlots > 0;
+        // 架势集合：优先用服务端下发的全量条目（含已选），回退到 stanceSpells。
+        var stanceSet = plan.ManeuverEntries.Count > 0
+            ? plan.ManeuverEntries.Where(e => e.Stance).Select(e => e.Spell).ToHashSet()
+            : plan.StanceSpells;
+        IEnumerable<(int Lvl, List<int> Options)> choiceGroups = maneuverMode
+            ? plan.ManeuverEntries.GroupBy(e => e.Level).OrderBy(g => g.Key)
+                .Select(g => (g.Key, g.Select(e => e.Spell).ToList()))
+            : pick.Choices.OrderBy(k => k.Key).Select(kv => (kv.Key, kv.Value));
+        foreach (var (lvl, options) in choiceGroups)
         {
             if (pick.AnyLevel == 0 && pick.PerLevel.GetValueOrDefault(lvl) == 0) continue;
             content.AddChild(Ui.Section(lvl == 0 ? "Cantrips" : UiLanguage.F("Level {0}", lvl)));
@@ -327,13 +367,29 @@ public sealed class LevelSteps
             foreach (var sp in options.OrderBy(Model.SpellName))
             {
                 bool on = ch.Spells.GetValueOrDefault(lvl)?.Contains(sp) == true;
-                var card = SelectCard.Create(Model.SpellName(sp), null, ChargenModel.Icon(Content, Model.Spells.GetValueOrDefault(sp)?.Icon ?? ""), 32, pad: 8);
+                bool isStance = stanceSet.Contains(sp);
+                // 服务端已经把「前置不够 / 环位不够 / 名额用完」都算进 enabled：不可选的直接置灰。
+                var entryInfo = plan.ManeuverEntries.FirstOrDefault(x => x.Spell == sp);
+                bool entryOk = entryInfo is null || entryInfo.Enabled;
+                var card = SelectCard.Create(Model.SpellName(sp),
+                    maneuverMode ? (isStance ? "架势" : "招式") : null,
+                    ChargenModel.Icon(Content, Model.Spells.GetValueOrDefault(sp)?.Icon ?? ""), 32, pad: 8);
                 card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 card.Selected = on;
                 if (on) card.Trailing.AddChild(Chip.Create("Learnt", Palette.Accent, solid: true, fontSize: 10));
+                // 招式 / 架势各占各的名额；已满的那一类直接置灰不可选。
+                if (maneuverMode && !on)
+                {
+                    var all = ch.Spells.Values.SelectMany(x => x).ToList();
+                    int stancesPicked = all.Count(stanceSet.Contains);
+                    int maneuversPicked = all.Count - stancesPicked;
+                    bool budgetFull = isStance ? stancesPicked >= plan.StanceSlots : maneuversPicked >= plan.ManeuverSlots;
+                    card.Disabled = !entryOk || budgetFull;
+                    if (!entryOk && entryInfo is { Why.Length: > 0 }) card.TooltipText = entryInfo.Why;
+                }
                 int level = lvl, spell = sp;
                 card.MouseEntered += () => Describe?.Invoke("spell", spell);
-                card.Pressed += () => { Describe?.Invoke("spell", spell); Toggle((level, spell)); };
+                if (!card.Disabled) card.Pressed += () => { Describe?.Invoke("spell", spell); Toggle((level, spell)); };
                 grid.AddChild(card);
             }
         }
@@ -371,12 +427,59 @@ public sealed class LevelSteps
         if (plan.PickSchool)
         {
             box.AddChild(Ui.Section("School of magic"));
-            box.AddChild(Picker(Model.Schools, ch.School, v => { ch.School = v; Changed?.Invoke(); }, "school"));
+            box.AddChild(Picker(Model.Schools, ch.School, v => { if (v != ch.School) ch.Barred.Clear(); ch.School = v; Changed?.Invoke(); }, "school"));
+            if (plan.BarredSchools > 0)
+            {
+                box.AddChild(Ui.Section(plan.BarredSchools == 1 ? "School to give up" : "Schools to give up  ·  choose two"));
+                // Neither the specialty, divination, nor "General" (rows 0, 3 and the chosen one) can be given up.
+                var rest = Model.Schools.Where(e => e.Key is >= 1 and <= 8 && e.Key != 3 && e.Key != ch.School).ToDictionary(e => e.Key, e => e.Value);
+                var line = Ui.HBox(12);
+                for (int n = 0; n < plan.BarredSchools; n++)
+                {
+                    int at = n;
+                    line.AddChild(Picker(rest, at < ch.Barred.Count ? ch.Barred[at] : -1, v =>
+                    {
+                        while (ch.Barred.Count <= at) ch.Barred.Add(-1);
+                        ch.Barred[at] = v;
+                        Changed?.Invoke();
+                    }, "school"));
+                }
+                box.AddChild(line);
+            }
         }
-        if (plan.PickFamiliar) AssociateRow(box, "Familiar", Model.Familiars, ch.Familiar, v => ch.Familiar = v, ch.FamiliarName, n => ch.FamiliarName = n);
+        if (plan.PickFamiliar)
+        {
+            box.AddChild(PnpFamiliarToggle(ch));
+            var familiarTable = ch.PnpFamiliars && Model.PnpFamiliars.Count > 0 ? Model.PnpFamiliars : Model.Familiars;
+            AssociateRow(box, "Familiar", familiarTable, ch.Familiar, v => ch.Familiar = v, ch.FamiliarName, n => ch.FamiliarName = n);
+        }
         if (plan.PickCompanion) AssociateRow(box, "Animal companion", Model.Companions, ch.Companion, v => ch.Companion = v, ch.CompanionName, n => ch.CompanionName = n);
         if (!plan.HasOptions) box.AddChild(Ui.Text("No class options at this level.", Ui.TextStyle.Secondary));
         return box;
+    }
+
+    /// <summary>PnP 魔宠开关：打开用 PRC 的 prc_familiar，关闭用 NWN 的 hen_familiar。</summary>
+    CheckButton PnpFamiliarToggle(LevelChoice ch)
+    {
+        bool has = Model.PnpFamiliars.Count > 0;
+        var cb = new CheckButton
+        {
+            Text = "PnP 魔宠（3.5）",
+            ButtonPressed = has && ch.PnpFamiliars,
+            Disabled = !has,
+            TooltipText = has
+                ? "打开：蝙蝠、猫、鹰、猫头鹰、老鼠、渡鸦、蛇、黄鼠狼（PRC 的 prc_familiar）。\n关闭：皮克精、小恶魔、火/冰魔蝠等 NWN 经典魔宠。"
+                : "当前模块没有 prc_familiar 表，只能使用 NWN 经典魔宠。",
+        };
+        cb.Toggled += on =>
+        {
+            ch.PnpFamiliars = on;
+            var table = on && Model.PnpFamiliars.Count > 0 ? Model.PnpFamiliars : Model.Familiars;
+            if (!table.ContainsKey(ch.Familiar))
+                ch.Familiar = table.Keys.OrderBy(k => k).Cast<int?>().FirstOrDefault() ?? -1;
+            Changed?.Invoke();
+        };
+        return cb;
     }
 
     /// <summary>
@@ -404,6 +507,7 @@ public sealed class LevelSteps
         left.AddChild(nameRow);
         var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(0, 150) };
         left.AddChild(scroll);
+        WizardFrame.KeepScroll(scroll, ScrollMemory, "associate:" + title);
         var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         grid.AddThemeConstantOverride("h_separation", 8);
         grid.AddThemeConstantOverride("v_separation", 8);

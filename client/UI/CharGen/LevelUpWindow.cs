@@ -1,5 +1,6 @@
 using System.Text.Json;
 using OpenWinter.Client.Gameplay;
+using OpenWinter.Client.Preferences;
 using OpenWinter.Client.UI.Kit;
 using OpenWinter.Game.Progression;
 using OpenWinter.Net;
@@ -47,8 +48,7 @@ public partial class LevelUpWindow : UiTheme.Window
     {
         var w = Create<LevelUpWindow>("Level up", new Vector2(1180, 680));
         w.Session = session;
-        // Opaque: these windows sit over the selection screen and the character sheet.
-        w.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Bg1, Palette.RadiusLarge, Palette.LineStrong, 1, 0, 0, shadow: 22, shadowAlpha: 0.5f));
+        // 统一的金色双线框（Styles.Window），和角色卡/背包/对话窗口同一套皮。
         w.Material = null;
         w.AnchorLeft = w.AnchorRight = w.AnchorTop = w.AnchorBottom = 0.5f;
         w.OffsetLeft = -590; w.OffsetRight = 590; w.OffsetTop = -340; w.OffsetBottom = 340;
@@ -78,7 +78,7 @@ public partial class LevelUpWindow : UiTheme.Window
         _choice = new LevelChoice();
         _plan = null;
         _step = Step.Class;
-        if (_model == null) Session.Request("chargen-data");
+        if (_model == null) Session.Request("chargen-data", new { pnpFamiliars = Settings.Current.Gameplay.PnpFamiliars });
         Session.Request("levelup-data");
         Render();
     }
@@ -98,9 +98,14 @@ public partial class LevelUpWindow : UiTheme.Window
                 if (Visible) Render();
                 break;
             case "levelup-data" when Visible:
-                _summary = JsonDocument.Parse(m.Json).RootElement.Clone();
+            {
+                var root = JsonDocument.Parse(m.Json).RootElement.Clone();
+                _summary = root;
+                if (root.TryGetProperty("pnpFamiliar", out var pnpFam) && pnpFam.ValueKind == JsonValueKind.True)
+                    _choice.PnpFamiliars = true;
                 Render();
                 break;
+            }
             case "levelup-plan" when Visible:
             {
                 using var doc = JsonDocument.Parse(m.Json);

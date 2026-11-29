@@ -212,8 +212,16 @@ static class ObjectFunctions
         var loc = c.L(2);
         var area = c.World.Get(loc.Area) as Area;
         int filter = c.I(4, 1);
-        float size = c.F(1) * ((c.World.System<Spells.SpellSystem>().ImpactMeta & Rules.ForkMetaMagic.Widen) != 0 ? 2f : 1f);   // Widen Spell
-        var test = ShapeTest(c.I(0), size, loc.Position, c.V(5), c.Self);
+        int impact = c.World.System<Spells.SpellSystem>().ImpactMeta;
+        var (shape, size, aim, origin) = (c.I(0), c.F(1), loc.Position, c.V(5));
+        if (Rules.ForkMetaMagic.Sculpted(impact) is { } cut)
+        {
+            // Sculpt Spell: cones and lines start at the caster and point where the spell was aimed.
+            (shape, size) = (cut.Shape, cut.Size);
+            if (c.Self is { } from) origin = from.Position;
+        }
+        size *= (impact & Rules.ForkMetaMagic.Widen) != 0 ? 2f : 1f;   // Widen Spell
+        var test = ShapeTest(shape, size, aim, origin, c.Self);
         var list = new List<uint>();
         if (area != null && test != null)
             foreach (var o in AreaOrder(area))

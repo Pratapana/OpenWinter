@@ -11,6 +11,13 @@ public abstract class GameAction
 {
     /// <summary>ACTION_* constant reported by GetCurrentAction.</summary>
     public virtual int ActionType => 65535; // ACTION_INVALID
+    /// <summary>
+    /// 这个动作消耗哪一类回合资源（D&amp;D 3.5 / ToB）：0 = 不消耗，1 = 标准，2 = 移动，3 = 迅捷，
+    /// 4 = 立即（反应），5 = 自由，6 = 整轮。用于回合进度条上的动作标识。
+    /// </summary>
+    public virtual int TurnCost => 0;
+    /// <summary>已经记过一次消耗（同一动作只记一次）。</summary>
+    public bool TurnNoted;
     public abstract ActionStatus Step(World world, GameObject owner, float dt);
     public virtual void Cancel(World world, GameObject owner) { }
     /// <summary>A committed current action can finish while clearing discards its queued successors.</summary>
@@ -46,10 +53,90 @@ public sealed class WaitAction : GameAction
     }
 }
 
+/// <summary>
+/// 贤者之剑的「快速冥想」：九剑规则里是**一个全回合动作**（6 秒），期间不能攻击/施法，
+/// 完成后恢复**一个**已消耗的招式。PRC 的 <c>tob_swd_recover</c> 本身不计时，所以计时放在这里：
+/// 动作占住队列（后续指令排队），满 6 秒再走 PRC 的恢复流程。
+/// 期间死亡或脱离战斗视为中断，不恢复。
+/// </summary>
+public sealed class ManeuverMeditationAction : GameAction
+{
+    public int Class, Spell;
+    public float Duration = 6f;
+    /// <summary>Pnp 下贤者之剑的快速冥想是一个全回合动作（占标准 + 移动）。</summary>
+    public bool FullRound;
+    double _until = double.NaN;
+    bool _recovered;
+    bool _startedInCombat;
+    public override int ActionType => 36; // ACTION_WAIT
+    public override int TurnCost => FullRound ? Combat.TurnEconomy.FullRound : 0;
+    public override ActionStatus Step(World world, GameObject owner, float dt)
+    {
+        if (owner is not Creature c) return ActionStatus.Done;
+        if (double.IsNaN(_until))
+        {
+            _startedInCombat = c.InCombat;
+            _until = world.GameTime + Duration;
+            world.Output?.FloatingText(c, _startedInCombat ? "冥想恢复中…" : "静养恢复中…", false);
+            return ActionStatus.InProgress;
+        }
+        // 中断：死亡；战斗中打断的恢复（脱战开的冥想一旦进战斗就作废）；战斗冥想期间脱离战斗也算结束
+        if (c.IsDead) return ActionStatus.Done;
+        if (_startedInCombat && !c.InCombat) return ActionStatus.Done;
+        if (!_startedInCombat && c.InCombat) { world.Output?.FloatingText(c, "恢复被打断。", false); return ActionStatus.Done; }
+        if (world.GameTime < _until - 1e-4) return ActionStatus.InProgress;
+        if (_recovered) return ActionStatus.Done;
+        _recovered = true;
+        Rules.PrcManeuvers.BeginRecover(world, c, Class, Spell);
+        return ActionStatus.Done;
+    }
+
+    public override void Cancel(World world, GameObject owner) { }
+}
+
+/// <summary>
+/// 把真正的动作押到**下一轮开始**再执行。用在 PnP 规则下「本轮的标准动作已经用完」时：
+/// 不直接拒绝，而是排队等这一轮结束（轮时钟走到头），计时一到立刻把里面的动作放到队首执行。
+/// 纯等待，不占任何动作类型；里面的动作真正开始时才记它自己的消耗。
+/// </summary>
+public sealed class WaitForNextRoundAction : GameAction
+{
+    public GameAction? Inner;
+    double _until = double.NaN;
+    public override int ActionType => 36;   // ACTION_WAIT
+    public override ActionStatus Step(World world, GameObject owner, float dt)
+    {
+        if (Inner == null || owner is not Creature c) return ActionStatus.Done;
+        if (double.IsNaN(_until))
+        {
+            var s = world.System<Combat.CombatSystem>().TryState(c);
+            double now = world.Time;
+            double roundEnd = s switch
+            {
+                { RoundStart: >= 0 } st => st.RoundStart + st.RoundLength,
+                { DefenceStart: >= 0 } st => st.DefenceStart + Combat.CombatSystem.RoundSeconds,
+                _ => now + Combat.CombatSystem.RoundSeconds,
+            };
+            _until = Math.Max(roundEnd, now + 0.2);
+            return ActionStatus.InProgress;
+        }
+        if (world.Time < _until - 1e-4) return ActionStatus.InProgress;
+        // 到点：先把这个人当前这一轮攻击强制收尾——否则排队的法术放完之后，
+        // 他再去打会「接着旧轮剩下的那几下」继续（例如只剩 +10/+5），而不是从 +20 重新开始。
+        world.System<Combat.CombatSystem>().EndAttackRound(c);
+        // 把真正的动作插到队首之后（当前这个包装动作本 tick 会被移除）
+        var queue = c.Actions;
+        if (queue.Count > 0) queue.Insert(1, Inner);
+        else queue.Add(Inner);
+        Inner = null;
+        return ActionStatus.Done;
+    }
+}
+
 public sealed class SpeakAction : GameAction
 {
-    public string Text = "";
-    public int Volume;
+    public override int TurnCost => 5;   // 自由动作
+    public string Text = "";    public int Volume;
     public override ActionStatus Step(World world, GameObject owner, float dt)
     {
         world.Speak(owner, Text, Volume);
@@ -590,6 +677,12 @@ public static class ActionQueues
         for (int guard = 0; guard < 256 && queue.Count > 0; guard++)
         {
             var current = queue[0];
+            // 回合进度条：这个动作第一次开跑时记一次消耗（标准/移动/迅捷/立即…）
+            if (!current.TurnNoted && current.TurnCost != 0 && o is Creature acting && acting.IsPC)
+            {
+                current.TurnNoted = true;
+                Combat.TurnEconomy.Note(world, acting, current.TurnCost);
+            }
             var status = current.Step(world, o, dt);
             if (status == ActionStatus.InProgress) return;
             if (queue.Count > 0 && ReferenceEquals(queue[0], current)) queue.RemoveAt(0);

@@ -16,7 +16,7 @@ public static class SpellbookRequests
     /// <summary>Feats that let a caster prepare a spell with a metamagic (METAMAGIC_* bit → FEAT_*).</summary>
     public static readonly (int Meta, int Feat, string Name)[] MetaFeats =
     {
-        (NwRules.MetaEmpower, 11, "Empower"), (NwRules.MetaExtend, 12, "Extend"), (NwRules.MetaMaximize, 25, "Maximize"),
+        (NwRules.MetaEmpower, 11, "强效"), (NwRules.MetaExtend, 12, "延时"), (NwRules.MetaMaximize, 25, "极效"),
         (NwRules.MetaQuicken, 29, "Quicken"), (NwRules.MetaSilent, 33, "Silent"), (NwRules.MetaStill, 37, "Still"),
     };
 
@@ -99,9 +99,26 @@ public static class SpellbookRequests
         if (!SpellTable.Exists(w, spell)) return "Unknown spell.";
         if (meta != 0 && !ForkMetaMagic.HasFeats(w, c, meta)) return "You don't have that metamagic feat.";
         if (meta != 0 && (MetaMagicAllowed(w, spell) & ForkMetaMagic.Base(meta)) != ForkMetaMagic.Base(meta)) return "That metamagic can't be applied to this spell.";
+        // 5 版风格准备：准备的是法术种类，同一种法术只占一条，不按次数重复准备。
+        if (w.FiveESpellPrep)
+            for (int lvl = 0; lvl < 10; lvl++)
+            {
+                var prepared = c.Classes[ci].Memorized[lvl];
+                for (int i = 0; i < prepared.Count; i++)
+                    if (prepared[i].Spell == spell && !c.DomainSlots.Contains((ci, lvl, i)))
+                        return "5 版准备：同一种法术只能准备一次（准备的是种类，不是次数）。";
+            }
+        // 便利性调整：戏法位只限制「能准备几种」，所以 0 环栏位不允许放两个相同的戏法（去重）。
+        if (w.UnlimitedCantrips && level == 0 && meta == 0)
+            for (int i = 0; i < list.Count; i++)
+                if (i != slot && list[i].Spell == spell) return "0 环栏位不能重复放同一个戏法。";
+        if (meta != 0 && !MetaFeats.Any(m => m.Meta == meta && CreatureRules.HasFeat(w, c, m.Feat, ignoreUses: true)))
+            return "You don't have that metamagic feat.";
+        if (meta != 0 && (MetaMagicAllowed(w, spell) & meta) == 0) return "That metamagic can't be applied to this spell.";
         bool domain = c.DomainSlots.Contains((ci, level, slot));
         int baseLevel = level - CreatureRules.MetaMagicCost(w, c, meta);
         if (baseLevel < 0 || !Preparable(w, c, ci, baseLevel, domain).Contains(spell)) return "You can't prepare that spell in this slot.";
+        if (!domain && !ForkSchools.FitsSpecialistSlots(w, c, ci, level, slot, spell)) return "That slot is kept for your specialty school.";
         list[slot] = (spell, meta, false);
         return null;
     }
@@ -131,20 +148,311 @@ public static class SpellbookRequests
         return raw.Length > 0 && int.TryParse(raw, System.Globalization.NumberStyles.HexNumber, null, out int v) ? v : 0;
     }
 
+    /// <summary>
+    /// 九剑招式的书页数据，**结构照抄施法职业**：
+    /// - <c>levels</c>：按招式等级（1–9 环）分组，每级带 <c>spells</c>（已学，用于「施放」页）、
+    ///   <c>available</c>（同级的已学，用于「准备」页的候选）、<c>max</c>/<c>left</c>（准备名额）；
+    /// - <c>slots</c>：全局的准备槽位（准备名单是按职业一个池子，不分环），放在 level 0 里；
+    /// - <c>maneuvers</c>：总览用的统计（武术家等级 / 已知 / 准备 / 架势 / 准备与恢复专长）。
+    /// 学习不在这里：PRC 升级 NUI 学到的结果是皮肤（token）上的 BONUS_FEAT，这里只是读出来。
+    /// </summary>
+    static (object? Summary, List<object>? Levels, List<int>? Spells) Maneuvers(World w, Creature c, int cls)
+    {
+        if (!PrcManeuvers.Exists(w, cls)) return (null, null, null);
+        var catalog = PrcManeuvers.Catalog(w, cls);
+        var known = PrcManeuvers.Known(w, c, cls);
+        int classLevel = CreatureRules.ClassLevel(c, cls);
+        // 老存档/旧版本学会的招式可能只有法术没有专长：打开招式书时补齐（幂等）
+        ManeuverLearning.SyncFeats(w, c, cls);
+        var (knownMax, _, stanceMax) = PrcManeuvers.Budget(w, cls, classLevel);
+        var (readyFeat, recoverFeat) = PrcManeuvers.Controls(w, cls);
+        int readiedMax = PrcManeuvers.ReadiedMax(w, c, cls);
+        var readied = PrcManeuvers.Readied(w, c, cls);
+        var expended = PrcManeuvers.Expended(w, c, cls);
+        // Crusader 靠「本回合授予」出手，其它职业靠「准备名单」
+        bool crusader = cls == 234;
+        var granted = crusader ? PrcManeuvers.Granted(w, c, cls) : [];
+        var (stanceOne, stanceTwo) = PrcManeuvers.ActiveStances(c);
+        int knownNow = catalog.Count(x => known.Contains(x.Feat) && x.Type != PrcManeuvers.TypeStance);
+        int stanceNow = catalog.Count(x => known.Contains(x.Feat) && x.Type == PrcManeuvers.TypeStance);
+
+        // 每个招式一条，客户端按 level 分组（和法术的 info 同一个结构，名字/图标复用现成的显示逻辑）
+        var levels = new List<object>();
+        int readiedLeft = Math.Max(0, readiedMax - readied.Count);
+        for (int level = 1; level <= 9; level++)
+        {
+            var rows = catalog.Where(m => m.Level == level && known.Contains(m.Feat))
+                .OrderBy(m => m.Type).ThenBy(m => m.Feat).ToList();
+            if (rows.Count == 0) continue;
+            var spells = rows.Select(m => new
+            {
+                spell = m.Spell,
+                meta = 0,
+                // 架势天然可用（不消耗、无需准备）；Crusader 看「本回合授予且未消耗」；其它职业看「已准备且未消耗」
+                ready = m.Type == PrcManeuvers.TypeStance
+                        || ((crusader ? granted.Contains(m.Spell) : readied.Contains(m.Spell))
+                            && !expended.Contains(m.Spell)) ? 1 : 0,
+                total = m.Type == PrcManeuvers.TypeStance || (crusader ? granted.Contains(m.Spell) : readied.Contains(m.Spell)) ? 1 : 0,
+                stance = m.Type == PrcManeuvers.TypeStance,
+                activeStance = m.Spell == stanceOne || m.Spell == stanceTwo,
+                granted = crusader && granted.Contains(m.Spell),
+                // 是否在「准备名单」里（十字军的授予从池子里抽；快捷栏用它保持稳定）
+                pool = readied.Contains(m.Spell),
+                turnCost = PrcManeuvers.TurnCost(m),
+                feat = m.Feat,
+                level = m.Level,
+                discipline = m.Discipline,
+                type = m.Type,
+                name = PrcManeuvers.Name(w, m),
+                icon = PrcManeuvers.Icon(w, m),
+            }).ToList();
+            levels.Add(new
+            {
+                level,
+                spells,
+                slots = new List<object>(),          // 准备槽位是全局池，放在 level 0
+                available = rows.Select(m => m.Spell).ToList(),
+                max = readiedMax,
+                left = readiedLeft,
+            });
+        }
+
+        // 准备槽位（全局）：按准备顺序排列，长度 = 可准备数
+        var slots = new List<object>();
+        for (int i = 0; i < Math.Max(readiedMax, readied.Count); i++)
+        {
+            int spell = i < readied.Count ? readied[i] : -1;
+            var m = spell >= 0 ? catalog.FirstOrDefault(x => x.Spell == spell) : default;
+            slots.Add(new
+            {
+                index = i,
+                spell,
+                meta = 0,
+                ready = spell >= 0 && !expended.Contains(spell),
+                expended = spell >= 0 && expended.Contains(spell),
+                name = spell >= 0 ? PrcManeuvers.Name(w, m) : "",
+                icon = spell >= 0 ? PrcManeuvers.Icon(w, m) : "",
+            });
+        }
+        levels.Insert(0, new { level = 0, spells = new List<object>(), slots, available = new List<int>(), max = readiedMax, left = readiedLeft });
+
+        return (Summary: new
+        {
+            initiatorLevel = PrcManeuvers.InitiatorLevel(w, c, cls),
+            knownMax,
+            knownCount = knownNow,
+            readiedMax,
+            readiedCount = readied.Count,
+            stanceMax,
+            stanceCount = stanceNow,
+            readyFeat,
+            recoverFeat,
+            readied,
+            expended = expended.ToList(),
+            // Crusader：可用性来自「本回合授予」；其它职业这个列表是空的
+            crusader,
+            grantedMax = PrcManeuvers.GrantedMax(w, c, cls, classLevel),
+            granted,
+            stanceOne,
+            stanceTwo,
+            readyCooldown = PrcManeuvers.CooldownLeft(w, c, cls),
+            // 战刃「整轮恢复」期间不能出招，客户端据此把「恢复招式」按钮变成恢复中
+            recovering = PrcManeuvers.Recovering(c),
+        }, Levels: levels, Spells: catalog.Where(m => known.Contains(m.Feat)).Select(m => m.Spell).ToList());
+    }
+
+    /// <summary>提交准备名单：{class, spells:[真实效果 spell id...]}。等价于 PRC 的 Clear+Ready+Recover。</summary>
+    [ClientRequest("ready-maneuvers")]
+    static void ReadyManeuvers(Request r)
+    {
+        var w = r.World;
+        var c = r.Player;
+        int cls = r.Int("class", -1);
+        if (c.IsDead || !PrcManeuvers.Exists(w, cls) || CreatureRules.ClassLevel(c, cls) <= 0) return;
+        var spells = new List<int>();
+        if (r.Element("spells") is { } spellsJson && spellsJson.ValueKind == System.Text.Json.JsonValueKind.Array)
+            foreach (var e in spellsJson.EnumerateArray())
+                if (e.TryGetInt32(out int v)) spells.Add(v);
+        // PRC 的准备只能在脱战状态做（它的 NUI 也是这么拦的）
+        if (c.InCombat)
+        {
+            w.Output?.Notify("spellbook-error", c, new { message = "战斗中不能准备招式。" }, c);
+            return;
+        }
+        int left = PrcManeuvers.CooldownLeft(w, c, cls);
+        if (left > 0)
+        {
+            w.Output?.Notify("spellbook-error", c, new { message = $"准备冷却中：还需 {left / 60} 分 {left % 60} 秒。" }, c);
+            return;
+        }
+        PrcManeuvers.SetReadied(w, c, cls, spells);
+        PrcManeuvers.StartCooldown(c, cls);
+        w.System<AbilitiesFeed>().Soon(c);
+    }
+
+    /// <summary>
+    /// 恢复招式：{class, spell}。<c>spell &gt; 0</c> = 恢复指定的这一招（贤者之剑）；
+    /// <c>spell &lt;= 0</c> = 等同「恢复招式」按钮（贤者之剑弹选择对话 / 战刃整轮恢复全部）。
+    ///
+    /// 贤者之剑（Swordsage）：PRC 的 <c>tob_swd_recover.nss</c> 读角色局部变量
+    /// <c>PRC_ManeuverRecover_Pending</c>（值 = 真实效果 spell），校验「已准备且已消耗」后 <c>RecoverManeuver</c>。
+    /// 我们把待恢复的招式写进去，再用恢复专长（feat 3110，SPELLID 跑上面那个脚本）触发。
+    ///
+    /// 脱战时的恢复走 PRC 的 <c>tob_gen_recover</c>：它每被调用一次就开一条 **60 秒倒计时链**
+    /// （每 6 秒飘一句「还有 N 秒」），连点两次会出现两条倒数。所以脱战路径用本地时间戳去重，
+    /// 一条链没走完之前不再触发第二次。
+    /// </summary>
+    [ClientRequest("recover-maneuver")]
+    static void RecoverManeuverOne(Request r)
+    {
+        var w = r.World;
+        var c = r.Player;
+        int cls = r.Int("class", -1);
+        int spell = r.Int("spell", -1);
+        if (c.IsDead || !c.Commandable || c.Area == null) return;
+        if (!PrcManeuvers.Exists(w, cls) || CreatureRules.ClassLevel(c, cls) <= 0) return;
+        var (_, recoverFeat) = PrcManeuvers.Controls(w, cls);
+        if (recoverFeat <= 0)
+        {
+            w.Output?.Notify("spellbook-error", c, new { message = "这个职业没有恢复招式的能力。" }, c);
+            return;
+        }
+        if (PrcManeuvers.Recovering(c))
+        {
+            w.Output?.Notify("spellbook-error", c, new { message = "正在恢复招式，等这一轮结束。" }, c);
+            return;
+        }
+        if (PrcManeuvers.IsMeditating(c))
+        {
+            w.Output?.Notify("spellbook-error", c, new { message = "正在冥想恢复：这个全回合动作完成前不能做别的。" }, c);
+            return;
+        }
+        // 脱战的 60 秒倒计时只允许存在一条（PRC 的 tob_gen_recover 没有自己的去重）
+        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        int until = c.Locals.Ints.GetValueOrDefault("PRC_ManeuverRecover_Until");
+        if (!c.InCombat && until > now)
+        {
+            w.Output?.Notify("spellbook-error", c, new { message = $"已经在恢复倒计时中：还需 {until - now} 秒。" }, c);
+            return;
+        }
+        if (cls == 234)
+        {
+            w.Output?.Notify("spellbook-error", c, new { message = "十字军没有恢复机制：它在每回合开始时获得授予的招式。" }, c);
+            return;
+        }
+        // 贤者之剑的快速冥想是 PnP 的全回合动作：标准 + 移动都要空着。经典规则下仍只当 6 秒等待。
+        bool swordsageFullRound = cls == 235 && c.InCombat && Combat.TurnEconomy.PnpMode;
+        if (swordsageFullRound && Combat.TurnEconomy.Check(w, c, Combat.TurnEconomy.FullRound, true) is { } recoveryWhy)
+        {
+            w.Output?.Notify("spellbook-error", c, new { message = recoveryWhy }, c);
+            return;
+        }
+        // 军道：PnP 回合规则下走「本轮招式全灰、轮末恢复」（有迅捷就能继续打，没迅捷就这轮停下）；
+        // 无冬经典规则下就是 6 秒恢复，可以继续攻击、不干扰。
+        if (cls == 236 && Combat.TurnEconomy.PnpMode)
+        {
+            ManeuverRecovery.BeginWarblade(w, c);
+            w.System<AbilitiesFeed>().Soon(c);
+            return;
+        }
+        if (spell > 0)
+        {
+            // 只有「已准备且已消耗」的招式才需要恢复（PRC 的脚本自己也会再校验一遍）
+            bool readied = PrcManeuvers.Readied(w, c, cls).Contains(spell);
+            bool expended = PrcManeuvers.Expended(w, c, cls).Contains(spell);
+            if (!readied || !expended)
+            {
+                w.Output?.Notify("spellbook-error", c, new { message = readied ? "这个招式还没被消耗，不用恢复。" : "这个招式不在准备名单里。" }, c);
+                return;
+            }
+            // 贤者之剑：告诉脚本要恢复哪一招；其它职业（战刃）走同一个专长，恢复全部
+            if (cls == 235) c.Locals.Ints["PRC_ManeuverRecover_Pending"] = spell;
+        }
+        else
+        {
+            // 没指定招式：清掉可能残留的 pending，让脚本走「选择/全体恢复」分支
+            c.Locals.Ints.Remove("PRC_ManeuverRecover_Pending");
+        }
+        // 脱战会开启 60 秒倒计时链，记下到期时间（+2 秒余量，链里最后一次是 6→0）
+        if (!c.InCombat) c.Locals.Ints["PRC_ManeuverRecover_Until"] = (int)(now + 62);
+        if (c.InCombat && spell > 0 && cls == 235)
+        {
+            // 贤者之剑：规则是「一个全回合动作（6 秒）的快速冥想，恢复一个已消耗的招式」。
+            // PRC 的脚本不计时，所以先跑 6 秒的冥想动作，结束后再走 PRC 的恢复流程。
+            ActionQueues.EnqueuePlayerTask(w, c, new ManeuverMeditationAction { Class = cls, Spell = spell, FullRound = swordsageFullRound });
+        }
+        else
+        {
+            // 没有指定招式：走冥想动作（战斗中 6 秒整轮；脱战 1 分钟静养），结束后由
+            // ManeuverRecovery 原生结算，不再调 PRC 的 tob_*_recover 脚本。
+            ActionQueues.EnqueuePlayerTask(w, c, new ManeuverMeditationAction
+            {
+                Class = cls,
+                Spell = 0,
+                FullRound = swordsageFullRound,
+                // PnP：军道是一个整轮动作（6 秒，战内战外一样）；剑圣是冥想 1 分钟；十字军不恢复。
+                Duration = ManeuverRecovery.RoundSeconds,   // 军道 = 一整轮；贤者 = 全回合快速冥想（PnP）
+            });
+        }
+        w.System<AbilitiesFeed>().Soon(c);
+    }
+
+    /// <summary>
+    /// 轻量签名：法术书内容变了才重建。整本书序列化要 80~120 ms（PRC 几百条），
+    /// 而这个签名只读几个计数/列表，几十微秒。
+    /// </summary>
+    public static string Signature(World w, Creature c)
+    {
+        var sb = new System.Text.StringBuilder(96);
+        for (int ci = 0; ci < c.Classes.Count; ci++)
+        {
+            var cc = c.Classes[ci];
+            sb.Append(cc.Class).Append(':').Append(cc.Level).Append(';');
+            for (int l = 0; l < 10; l++)
+            {
+                sb.Append(c.SpellSlotsLeft.TryGetValue((ci, l), out int left) ? left : 0).Append(',');
+                sb.Append(cc.Memorized[l].Count).Append(',');
+                sb.Append(cc.KnownSpells[l].Count).Append(',');
+            }
+        }
+        foreach (int mc in new[] { 234, 235, 236 })
+        {
+            if (!PrcManeuvers.Exists(w, mc)) continue;
+            foreach (var sp in PrcManeuvers.Readied(w, c, mc)) sb.Append(sp).Append('.');
+            foreach (var sp in PrcManeuvers.Expended(w, c, mc)) sb.Append(sp).Append('*');
+            var (one, two) = PrcManeuvers.ActiveStances(c);
+            sb.Append(one).Append('/').Append(two).Append(';');
+        }
+        return sb.ToString();
+    }
+
     public static object Describe(World w, Creature c)
     {
         CreatureRules.EnsureInit(w, c);
+        PrcSpellLists.RefreshKnown(w, c);
         var res = w.Resources;
         var spells = SpellTable.Table(w);
         var classTable = res.TwoDA("classes");
         string Name(int spell) => spells.GetInt(spell, "Name", -1) is var s and >= 0 ? res.TlkString(unchecked((uint)s)) : spells.Get(spell, "Label");
         var used = new HashSet<int>();
+        // 招式（真实效果 spell）→ 招式等级 / 流派，给 info 里的「N 环 · XX流」用
+        var maneuverLevels = new Dictionary<int, (int Level, string Discipline)>();
         var classes = new List<object>();
         for (int ci = 0; ci < c.Classes.Count; ci++)
         {
             var cl = c.Classes[ci];
-            if (!CreatureRules.IsSpellCaster(w, cl.Class)) continue;
+            // 武术职业没有法术，但九剑招式要显示在书里，所以也列进来
+            if (!CreatureRules.IsSpellCaster(w, cl.Class) && !PrcManeuvers.Exists(w, cl.Class)) continue;
             bool memorizes = CreatureRules.MemorizesSpells(w, cl.Class);
+            var (manSummary, manLevels, manSpells) = Maneuvers(w, c, cl.Class);
+            // 招式的真实效果 spell 也要进 info，否则客户端只显示「法术 17360」且没有图标
+            if (manSpells != null)
+                foreach (int s in manSpells)
+                {
+                    used.Add(s);
+                    var mm = PrcManeuvers.Catalog(w, cl.Class).FirstOrDefault(x => x.Spell == s);
+                    if (mm.Spell == s) maneuverLevels[s] = (mm.Level, PrcManeuvers.DisciplineName(mm.Discipline));
+                }
             var levels = new List<object>();
             for (int level = 0; level < 10; level++)
             {
@@ -152,27 +460,39 @@ public static class SpellbookRequests
                 var slots = new List<object>();
                 var available = new List<int>();
                 int max, left;
+                // 便利性调整：0 环无限次 —— 客户端把这一环的计数显示成 ∞、格子始终可点
+                bool unlimited = level == 0 && w.UnlimitedCantrips;
+                bool fiveE = w.FiveESpellPrep && memorizes;
                 if (memorizes)
                 {
                     max = CreatureRules.MemorizedSlotCount(w, c, cl.Class, level);
                     var mem = cl.Memorized[level];
+                    // 5 版风格准备：剩余的是这一环的法术位，不是某个具体准备格
+                    left = fiveE ? CreatureRules.SlotsLeft(w, c, ci, level) : 0;
                     // Memorised slots, grouped by spell and metamagic.
                     // Empty slots hold no spell (65535 in character files) and aren't listed.
                     foreach (var g in mem.Where(m => SpellTable.Exists(w, m.Spell)).GroupBy(m => (m.Spell, m.Meta)))
                     {
                         used.Add(g.Key.Spell);
-                        entries.Add(new { spell = g.Key.Spell, meta = g.Key.Meta, metaName = g.Key.Meta != 0 ? MetaName(w, g.Key.Meta) : "", ready = g.Count(m => m.Ready), total = g.Count() });
+                        entries.Add(new
+                        {
+                            spell = g.Key.Spell, meta = g.Key.Meta, metaName = g.Key.Meta != 0 ? MetaName(w, g.Key.Meta) : "",
+                            // 无限戏法：0 环普通戏法永远显示「可用」，超魔戏法照常按已准备的算
+                            ready = fiveE ? (left > 0 && g.Any(m => m.Ready) ? left : 0) : g.Key.Meta == 0 && unlimited ? g.Count() : g.Count(m => m.Ready),
+                            total = fiveE ? max : g.Count(),
+                        });
                     }
                     // Every slot in order, empty ones included, for preparing spells.
-                    left = 0;
+                    if (!fiveE) left = 0;
                     for (int i = 0; i < max; i++)
                     {
                         var m = i < mem.Count ? mem[i] : (Spell: -1, Meta: 0, Ready: false);
                         bool exists = SpellTable.Exists(w, m.Spell);
-                        if (exists && m.Ready) left++;
-                        slots.Add(new { index = i, spell = exists ? m.Spell : -1, meta = exists ? m.Meta : 0, metaName = exists && m.Meta != 0 ? MetaName(w, m.Meta) : "", ready = exists && m.Ready, domain = c.DomainSlots.Contains((ci, level, i)) });
+                        if (!fiveE && exists && m.Ready) left++;
+                        slots.Add(new { index = i, spell = exists ? m.Spell : -1, meta = exists ? m.Meta : 0, metaName = exists && m.Meta != 0 ? MetaName(w, m.Meta) : "", ready = exists && (fiveE || m.Ready), domain = c.DomainSlots.Contains((ci, level, i)) });
                     }
-                    if (max > 0)
+                    // 没有法术位也列出已学法术（PRC 的书就是这样），方便查看整本书
+                    if (true)
                     {
                         available.AddRange(Preparable(w, c, ci, level));
                         foreach (var s in DomainSpells(w, cl, level)) if (!available.Contains(s)) available.Add(s);
@@ -182,7 +502,7 @@ public static class SpellbookRequests
                 else
                 {
                     max = CreatureRules.SpellSlots(w, c, cl.Class, level);
-                    left = CreatureRules.SlotsLeft(w, c, ci, level);
+                    left = unlimited ? max : CreatureRules.SlotsLeft(w, c, ci, level);
                     foreach (var spell in cl.KnownSpells[level].Where(s => SpellTable.Exists(w, s)))
                     {
                         used.Add(spell);
@@ -190,7 +510,7 @@ public static class SpellbookRequests
                     }
                 }
                 if (entries.Count > 0 || slots.Count > 0)
-                    levels.Add(new { level, spells = entries, slots, available, max, left });
+                    levels.Add(new { level, spells = entries, slots, available, max, left, unlimited, fiveE });
             }
             classes.Add(new
             {
@@ -201,10 +521,39 @@ public static class SpellbookRequests
                 casterLevel = CreatureRules.CasterLevel(w, c, cl.Class),
                 ability = classTable.Get(cl.Class, "SpellcastingAbil").ToUpperInvariant(),
                 memorizes,
+                fiveE = w.FiveESpellPrep && memorizes,
                 spellbook = ProgressionRules.HasSpellbook(w, cl.Class),
-                levels,
+                // 临时诊断：PRC 表是否读到、列了多少、专长命中多少
+                prcTable = PrcSpellLists.TableName(w, cl.Class),
+                prcRows = PrcSpellLists.For(w, cl.Class).Count,
+                // 卷宗：cls_spell_archv 里有多少纯奥术条目被挡在目录外（0 以外的值才需要看）
+                archvDroppedArcane = cl.Class == ArchvSpellbook.ClassArchivist
+                    ? ArchvSpellbook.Statistics(w).DroppedArcane : 0,
+                prcKnown = PrcSpellLists.Known(w, c, cl.Class).Count(),
+                // 临时诊断：PC 本地变量里是否真的有 PRC 的已学数组
+                prcLocals = PrcSpellLists.LocalCount(w, c, cl.Class),
+                prcSample = PrcDump(c),
+                saveDebug = PrcSpellLists.SaveDebug,
+                // 九剑（Tome of Battle）招式：没有法术的武术职业也要能在书里看到、准备、使用。
+                // 武术职业没有法术环，所以把招式的「环」当作法术等级喂给客户端，页签/分组/准备页都能直接复用。
+                levels = manLevels ?? levels,
+                maneuvers = manSummary,
             });
         }
+        static string PrcDump(Creature c)
+        {
+            var ints = string.Join(";", c.Locals.Ints.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key}={kv.Value}"));
+            var strs = string.Join(";", c.Locals.Strings.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key}={kv.Value}"));
+            var feats = string.Join(",", c.Feats.OrderBy(x => x));
+            var tmpl = string.Join(";", c.Template.GetList("VarTable").Select(v =>
+            {
+                string n = v.GetString("Name");
+                long t = v.GetInt("Type");
+                return t == 1 ? $"{n}=i{v.GetInt("Value")}" : t == 3 ? $"{n}=s{v.GetString("Value")}" : $"{n}=t{t}";
+            }));
+            return "##INTS##" + ints + "##STRS##" + strs + "##FEATS##" + feats + "##TMPL##" + tmpl;
+        }
+
         var formAbilities = EffectSystem.FormAbilities(w, c).Select(s => SpellTable.Exists(w, s) ? s : -1).ToArray();
         foreach (int s in formAbilities) if (s >= 0) used.Add(s);
         var abilities = c.SpellAbilities.Where(a => SpellTable.Exists(w, a.Spell)).GroupBy(a => a.Spell)
@@ -237,9 +586,10 @@ public static class SpellbookRequests
                 name = Name(spell),
                 icon = spells.Get(spell, "IconResRef").ToLowerInvariant(),
                 range = spells.Get(spell, "Range"),
-                school = SchoolName(spells.Get(spell, "School")),
+                // 招式的 School 列被 PRC 挪用成流派字母，所以招式改用流派中文名
+                school = maneuverLevels.TryGetValue(spell, out var mv) ? mv.Discipline : SchoolName(spells.Get(spell, "School")),
                 components = spells.Get(spell, "VS").ToUpperInvariant(),
-                innate = spells.GetInt(spell, "Innate", -1),
+                innate = maneuverLevels.TryGetValue(spell, out var ml) ? ml.Level : spells.GetInt(spell, "Innate", -1),
                 metamagic = MetaMagicAllowed(w, spell),
                 // Bit flags from spells.2da TargetType: 1 self, 2 creature, 4 area/ground, 8 item, 16 door, 32 placeable, 64 trigger.
                 targetType = Convert.ToInt32(spells.Get(spell, "TargetType") is { Length: > 2 } hex && hex.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? hex[2..] : "0", 16),

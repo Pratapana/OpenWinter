@@ -32,6 +32,28 @@ public static class EffectRequests
             });
         }
         var payload = new JsonObject { ["effects"] = list };
+        // 队友身上的效果（队友卡片右侧的小 buff 图标）：和「party」通知同一批成员（同阵营的活着的生物）。
+        var party = new JsonArray();
+        foreach (var m in r.World.AllObjects.OfType<OpenWinter.Game.Objects.Creature>())
+        {
+            if (m == pc || m.IsDestroyed || m.Faction != pc.Faction) continue;
+            var effs = new JsonArray();
+            foreach (var e in m.Effects)
+            {
+                if (e.Hidden) continue;
+                double left = e.DurationType == k.Permanent ? -1 : Math.Max(0, e.ExpiresAt - now);
+                effs.Add(new JsonObject
+                {
+                    ["icon"] = effects.IconFor(e),
+                    ["spell"] = e.SpellId,
+                    ["remaining"] = Math.Round(left, 1),
+                    ["self"] = e.Creator == pc.Id,
+                });
+            }
+            if (effs.Count == 0) continue;
+            party.Add(new JsonObject { ["id"] = m.Id, ["effects"] = effs });
+        }
+        if (party.Count > 0) payload["party"] = party;
         output.Notify("active-effects", pc, payload, pc);
     }
 }

@@ -197,6 +197,11 @@ public static class AssociateService
                 associate.Society.LastAssociateCommand = command;
                 ReleaseDomination(world, master, associate);
                 break;
+            // 雇兵的「物品栏」：直接打开它的背包（原版这里也是客户端窗口，不是对话脚本）。
+            case CommandInventory:
+                associate.Society.LastAssociateCommand = command;
+                world.System<Requests.ContainerService>().ShowCreature(master, associate);
+                break;
             default:
                 IssueCommand(world, master, associate, command);
                 break;

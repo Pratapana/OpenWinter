@@ -9,8 +9,15 @@ namespace OpenWinter.Game.Rules;
 /// spell list in <c>cls_spell_&lt;class&gt;.2da</c>, whose name follows the class's SpellGainTable
 /// (<c>CLS_SPGN_XXX</c> → <c>CLS_SPELL_XXX</c>); every one of the 33 tables in PRC 8 shares the same
 /// columns (Label, Level, FeatID, IPFeatID, SpellID, RealSpellID, ReqFeat[, AL]).
+///
+/// <para><b>AL is not decoration.</b> <c>prc_classes.2da</c> says a class uses Advanced Learning
+/// when its own <c>AL</c> is 1; the per-spell <c>AL</c> in a cls_spell table then marks the spell as
+/// part of the Advanced Learning pool rather than the class's normal list.  PRC's level-up UI reads
+/// it with <c>Get2DACache(sFile, "AL", spellbookId)</c> (<c>prc_nui_lv_inc.nss</c>) and excludes
+/// AL=1 for the Archivist.  A port that ignores this column treats the pool as normal spells.</para>
 /// </summary>
-public readonly record struct PrcClassSpell(int Level, int Spell, int Feat, int ImprovedFeat, int RequiredFeat);
+public readonly record struct PrcClassSpell(
+    int Row, int Level, int Spell, int Feat, int ImprovedFeat, int RequiredFeat, bool AdvancedLearning);
 
 /// <summary>
 /// Reads PRC's per-class spell tables without knowing any class by name: the table is derived from
@@ -50,28 +57,36 @@ public static class PrcSpellLists
     {
         var perWorld = Rows.GetValue(w, _ => []);
         if (perWorld.TryGetValue(cls, out var cached)) return cached;
-        var map = new Dictionary<int, PrcClassSpell>();
         var name = TableName(w, cls);
-        if (name.Length > 0)
-        {
-            var t = w.Resources.TwoDA(name);
-            if (t.RowCount > 0)
-            {
-                bool hasImproved = t.ColumnIndex("IPFeatID") >= 0, hasRequired = t.ColumnIndex("ReqFeat") >= 0;
-                for (int row = 0; row < t.RowCount; row++)
-                {
-                    int level = t.GetInt(row, "Level", -1);
-                    int spell = t.GetInt(row, "RealSpellID", -1);
-                    if (spell < 0) spell = t.GetInt(row, "SpellID", -1);
-                    if (level < 0 || level > 9 || spell < 0) continue;
-                    map[row] = new PrcClassSpell(
-                        level, spell, t.GetInt(row, "FeatID", -1),
-                        hasImproved ? t.GetInt(row, "IPFeatID", -1) : -1,
-                        hasRequired ? t.GetInt(row, "ReqFeat", -1) : -1);
-                }
-            }
-        }
+        var map = name.Length > 0 ? ReadTable(w.Resources.TwoDA(name)) : [];
         perWorld[cls] = map;
+        return map;
+    }
+
+    /// <summary>
+    /// Parses one cls_spell table.  This is the only reader for these files: the Archivist catalog,
+    /// known-spell migration and the generic PRC list all go through it, so "what a row means" is
+    /// defined once (and a newly noticed column is added once).
+    /// </summary>
+    public static Dictionary<int, PrcClassSpell> ReadTable(TwoDA t)
+    {
+        var map = new Dictionary<int, PrcClassSpell>();
+        if (t.RowCount == 0) return map;
+        bool hasImproved = t.ColumnIndex("IPFeatID") >= 0;
+        bool hasRequired = t.ColumnIndex("ReqFeat") >= 0;
+        bool hasAdvanced = t.ColumnIndex("AL") >= 0;
+        for (int row = 0; row < t.RowCount; row++)
+        {
+            int level = t.GetInt(row, "Level", -1);
+            int spell = t.GetInt(row, "RealSpellID", -1);
+            if (spell < 0) spell = t.GetInt(row, "SpellID", -1);
+            if (level < 0 || level > 9 || spell < 0) continue;
+            map[row] = new PrcClassSpell(
+                row, level, spell, t.GetInt(row, "FeatID", -1),
+                hasImproved ? t.GetInt(row, "IPFeatID", -1) : -1,
+                hasRequired ? t.GetInt(row, "ReqFeat", -1) : -1,
+                hasAdvanced && t.GetInt(row, "AL") != 0);
+        }
         return map;
     }
 
@@ -80,6 +95,30 @@ public static class PrcSpellLists
 
     /// <summary>Whether the class has a PRC spell table at all (i.e. the class comes from PRC).</summary>
     public static bool Exists(World w, int cls) => TableRows(w, cls).Count > 0;
+
+    /// <summary>
+    /// PRC's <c>GetIsDivineSpell()</c> (<c>prc_inc_spells.nss</c>): a level on one of the four divine
+    /// base-class columns of <c>spells.2da</c>.  A class's own cls_spell table is <b>not</b> proof of
+    /// divinity — PRC's Archivist table also carries its Advanced Learning pool, which contains arcane
+    /// spells (Color Spray, Acid Storm, ...).
+    /// </summary>
+    public static bool IsDivineSpell(TwoDA spells, int spell) =>
+        HasSpellLevel(spells, spell, "Cleric") || HasSpellLevel(spells, spell, "Druid")
+        || HasSpellLevel(spells, spell, "Ranger") || HasSpellLevel(spells, spell, "Paladin");
+
+    /// <summary>PRC's <c>GetIsArcaneSpell()</c>: a level on Bard or Wiz_Sorc.</summary>
+    public static bool IsArcaneSpell(TwoDA spells, int spell) =>
+        HasSpellLevel(spells, spell, "Bard") || HasSpellLevel(spells, spell, "Wiz_Sorc");
+
+    public static bool IsDivineSpell(World w, int spell) => IsDivineSpell(w.Resources.TwoDA("spells"), spell);
+
+    public static bool IsArcaneSpell(World w, int spell) => IsArcaneSpell(w.Resources.TwoDA("spells"), spell);
+
+    static bool HasSpellLevel(TwoDA spells, int spell, string column)
+    {
+        var value = spells.Get(spell, column);
+        return value.Length > 0 && int.TryParse(value, out _);
+    }
 
     /// <summary>
     /// Each spell at its <b>base</b> level: PRC's table also lists metamagic variants ("Extended Bless")
@@ -433,6 +472,9 @@ public static class PrcSpellLists
     public static void RefreshKnown(World w, Creature c)
     {
         ImportFromSave(w, c);
+        // 旧存档里的卷宗法术专长（PRC 实现方式）：迁移完的那些可以丢了
+        ArchvFeatCleanup.Run(w, c);
+        ManeuverFeatCleanup.Run(w, c);
         for (int ci = 0; ci < c.Classes.Count; ci++)
         {
             var cc = c.Classes[ci];
@@ -444,10 +486,14 @@ public static class PrcSpellLists
                 foreach (var (level, spell) in Known(w, c, cc.Class))
                     if (level >= 0 && level <= 9 && !cc.KnownSpells[level].Contains(spell))
                         cc.KnownSpells[level].Add(spell);
-                // 顺手把放错环位的条目纠正回目录里的环
-                for (int lvl = 0; lvl < 10; lvl++)
-                    cc.KnownSpells[lvl].RemoveAll(sp =>
-                        ArchvSpellbook.Find(w, sp) is { } entry && entry.Level != lvl);
+                // 顺手把放错环位、或已不在（筛过纯奥术的）目录里的条目清掉：
+                // 旧版本把 cls_spell_archv 的 AL=1 池当普通表，彩喷、酸雨暴等纯奥术因此进过书。
+                // 目录为空（没有卷宗表）时不做清理，避免把整本书误删。
+                if (ArchvSpellbook.Exists(w))
+                    for (int lvl = 0; lvl < 10; lvl++)
+                        cc.KnownSpells[lvl].RemoveAll(sp =>
+                            (w.ArchvAllSpells ? ArchvSpellbook.LevelUpFind(w, sp) : ArchvSpellbook.Find(w, sp))
+                                is not { } entry || entry.Level != lvl);
                 continue;
             }
             var now = Known(w, c, cc.Class).ToList();

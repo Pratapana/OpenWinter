@@ -33,6 +33,7 @@ public sealed partial class CombatSystem
         state.ScriptHostilityUntil = Math.Max(state.ScriptHostilityUntil, until);
         if (c.InCombat) return;
         c.InCombat = true;
+        OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, c);
         _world.MarkChanged(c);
     }
 }

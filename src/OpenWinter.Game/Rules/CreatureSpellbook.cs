@@ -258,6 +258,8 @@ public static partial class CreatureRules
         var raw = table.Get(cl - 1, $"SpellLevel{level}");
         if (raw.Length == 0 || !int.TryParse(raw, out int slots)) return 0;
         int ability = NwRules.AbilityFromLabel(w.Resources.TwoDA("classes").Get(cls, "SpellcastingAbil"));
+        // PRC 职业的 classes.2da 没填施法属性：按 PRC 的分组补上（卷宗按感知，见 PrcCastingAbility）
+        if (ability < 0) ability = PrcCastingAbility.ForBonusSlots(cls);
         if (ability >= 0)
         {
             int score = AbilityScore(w, c, ability);
@@ -265,6 +267,7 @@ public static partial class CreatureRules
             int mod = Modifier(score);
             if (level > 0 && mod >= level) slots += (mod - level) / 4 + 1;
         }
+        slots += ForkSchools.SpecialistSlots(w, c, cls);
         foreach (var (_, _, p) in EquippedProperties(c))
             if (p.Type == NwRules.IpBonusSpellSlot && p.SubType == cls && p.CostTableValue == level) slots++;
         if (c.Overrides is { } o) slots += o.BonusSpells.GetValueOrDefault((ClassIndex(c, cls), level));
@@ -337,6 +340,21 @@ public static partial class CreatureRules
                 && !ForkMetaMagic.HasFeats(w, c, requestedMeta)) return 0;
             int preparedLevel = baseLevel + MetaMagicCost(w, c, requestedMeta);
             if (preparedLevel > 9) return 0;
+            if (w.FiveESpellPrep && domainLevel == 0)
+            {
+                bool prepared = false;
+                for (int lvl = 0; lvl < 10 && !prepared; lvl++)
+                {
+                    var preparedList = cc.Memorized[lvl];
+                    for (int i = 0; i < preparedList.Count; i++)
+                        if (preparedList[i].Spell == spell && preparedList[i].Ready && !c.DomainSlots.Contains((ci, lvl, i)))
+                        {
+                            prepared = true;
+                            break;
+                        }
+                }
+                return prepared ? SlotsLeft(w, c, ci, preparedLevel) : 0;
+            }
             return cc.Memorized[preparedLevel].Count(m => m.Spell == spell && m.Ready);
         }
         int level = SpellLevelForClass(w, cls, spell);
@@ -383,6 +401,29 @@ public static partial class CreatureRules
             var cc = c.Classes[ci];
             if (MemorizesSpells(w, cc.Class))
             {
+                if (w.FiveESpellPrep)
+                {
+                    int prepared = SpellLevelForClass(w, cc.Class, spell);
+                    if (prepared is >= 0 and <= 9)
+                    {
+                        bool known = false;
+                        for (int lvl = 0; lvl < 10 && !known; lvl++)
+                        {
+                            var preparedList = cc.Memorized[lvl];
+                            for (int i = 0; i < preparedList.Count; i++)
+                                if (preparedList[i].Spell == spell && preparedList[i].Ready && !c.DomainSlots.Contains((ci, lvl, i)))
+                                {
+                                    known = true;
+                                    break;
+                                }
+                        }
+                        if (known && SlotsLeft(w, c, ci, prepared) > 0)
+                        {
+                            SetSlotsLeft(w, c, ci, prepared, SlotsLeft(w, c, ci, prepared) - 1);
+                            return;
+                        }
+                    }
+                }
                 for (int lvl = 0; lvl < 10; lvl++)
                 {
                     var list = cc.Memorized[lvl];

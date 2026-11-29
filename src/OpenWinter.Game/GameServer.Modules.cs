@@ -48,7 +48,14 @@ public sealed partial class GameServer
             }).ToList();
             if (transfers.Count == 0) throw new InvalidOperationException("No player characters to transfer.");
             resources = ResMan.ForModule(old.Resources.Paths, path);
-            next = new World(resources) { GameDifficulty = old.GameDifficulty };
+            next = new World(resources)
+            {
+                GameDifficulty = old.GameDifficulty,
+                UnlimitedCantrips = old.UnlimitedCantrips,
+                EpicAttackProgression = old.EpicAttackProgression,
+                ArchvAllSpells = old.ArchvAllSpells,
+                FiveESpellPrep = old.FiveESpellPrep,
+            };
             next.System<PersistenceSystem>().RootOverride = old.System<PersistenceSystem>().RootOverride;
             if (old.Scripts != null)
             {

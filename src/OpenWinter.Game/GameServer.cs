@@ -425,6 +425,9 @@ public sealed partial class GameServer : IWorldOutput
     void PlayerChat(PlayerSession s, ChatSendMessage chat)
     {
         var pc = s.Creature!;
+        // DND3R：/pa 指令设定猛力攻击挡位（和 PRC 的 /pa 一个用法）
+        if (chat.Text.StartsWith("/pa", StringComparison.OrdinalIgnoreCase) && RulesCommand(pc, chat.Text)) return;
+        if (chat.Text.StartsWith("/ea", StringComparison.OrdinalIgnoreCase) && RulesCommand(pc, chat.Text)) return;
         if (_options.DevCommands && chat.Text.StartsWith('/') && DevCommand(pc, chat.Text)) return;
         if (chat.Channel != ChatChannel.Dm && World.System<DungeonMaster.DungeonMasterSystem>().IsMuted(s)) { SendMessage(pc, "You have been muted by a Dungeon Master."); return; }
         // TALKVOLUME_*: the DM channel is TALKVOLUME_SILENT_SHOUT (4), tells TALKVOLUME_TELL (6).
@@ -453,6 +456,81 @@ public sealed partial class GameServer : IWorldOutput
         else if (channel == ChatChannel.Shout) Broadcast(null, msg);
         else BroadcastHeard(pc, channel == ChatChannel.Whisper ? 1 : 0, msg, s.IsDM);
         Society.SocietyService.OnChat(World, pc, text, ctx.Int("ChatVolume"));
+    }
+
+    /// <summary>
+    /// 房规聊天指令：<c>/pa</c> 查看、<c>/pa 3</c> 设定挡位、<c>/pa +</c> / <c>/pa -</c> 加减一档、
+    /// <c>/pa off</c> 关闭。只有开了「DND3R 猛力攻击」才生效。
+    /// </summary>
+    /// <summary>寓守于攻：<c>/ea</c> 查看、<c>/ea 3</c> 设定、<c>/ea +</c>/<c>/ea -</c> 增减、<c>/ea off</c> 关闭（上限 5）。</summary>
+    bool ExpertiseCommand(Creature pc, string[] parts)
+    {
+        if (!Combat.RulesToggles.PnpExpertise)
+        {
+            World.Output?.SendMessage(pc, "寓守于攻挡位没有开启（选项 → 游戏玩法 → DND3R 规则集）。");
+            return true;
+        }
+        int step = Combat.RulesToggles.ExpertiseStep(pc);
+        if (parts.Length == 1)
+        {
+            World.Output?.SendMessage(pc, step > 0 ? $"寓守于攻：当前 -{step} 命中 / +{step} AC。/ea + 加一档，/ea off 关闭（上限 5）。"
+                : "寓守于攻：关闭（上限 5）。/ea 数字 或 /ea + 开启。");
+            return true;
+        }
+        string arg = parts[1].ToLowerInvariant();
+        if (arg is "off" or "0") step = 0;
+        else if (arg == "+") step = Math.Min(5, step + 1);
+        else if (arg == "-") step = Math.Max(0, step - 1);
+        else if (arg == "max") step = 5;
+        else if (int.TryParse(arg, out int want)) step = Math.Clamp(want, 0, 5);
+        else { World.Output?.SendMessage(pc, "用法：/ea [数字|+|-|off|max]"); return true; }
+        Combat.RulesToggles.SetExpertiseStep(pc, step);
+        Requests.AbilityRequests.SetMode(World, pc, Combat.CombatK.ModeExpertise, step > 0);
+        if (step == 0) Requests.AbilityRequests.SetMode(World, pc, Combat.CombatK.ModeImprovedExpertise, false);
+        World.Output?.SendMessage(pc, step > 0 ? $"寓守于攻：-{step} 命中 / +{step} AC" : "寓守于攻：关闭");
+        return true;
+    }
+
+    bool RulesCommand(Creature pc, string text)
+    {
+        var parts = text[1..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return false;
+        bool isPa = parts[0].Equals("pa", StringComparison.OrdinalIgnoreCase);
+        bool isEa = parts[0].Equals("ea", StringComparison.OrdinalIgnoreCase);
+        if (!isPa && !isEa) return false;
+        if (isEa) return ExpertiseCommand(pc, parts);
+        if (!Combat.RulesToggles.PnpPowerAttack)
+        {
+            World.Output?.SendMessage(pc, "猛力攻击挡位没有开启（选项 → 游戏玩法 → DND3R 规则集）。");
+            return true;
+        }
+        int bab = Math.Max(1, Rules.CreatureRules.BaseAttackBonus(World, pc));
+        int step = Combat.RulesToggles.PowerAttackStep(pc);
+        if (parts.Length == 1)
+        {
+            World.Output?.SendMessage(pc, step > 0
+                ? $"猛力攻击：当前 -{step} 命中 / +{step} 伤害（双手 +{step * 2}），上限 {bab}。/pa + 加一档，/pa off 关闭。"
+                : $"猛力攻击：关闭（上限 {bab}）。/pa 数字 或 /pa + 开启。");
+            return true;
+        }
+        string arg = parts[1].ToLowerInvariant();
+        if (arg is "off" or "0") step = 0;
+        else if (arg == "+") step = Math.Min(bab, step + 1);
+        else if (arg == "-") step = Math.Max(0, step - 1);
+        else if (arg == "max") step = bab;
+        else if (int.TryParse(arg, out int want)) step = Math.Clamp(want, 0, bab);
+        else
+        {
+            World.Output?.SendMessage(pc, "用法：/pa [数字|+|-|off|max]");
+            return true;
+        }
+        Combat.RulesToggles.SetPowerAttackStep(pc, step);
+        Requests.AbilityRequests.SetMode(World, pc, Combat.CombatK.ModePowerAttack, step > 0);
+        if (step == 0) Requests.AbilityRequests.SetMode(World, pc, Combat.CombatK.ModeImprovedPowerAttack, false);
+        World.Output?.SendMessage(pc, step > 0
+            ? $"猛力攻击：-{step} 命中 / +{step} 伤害（双手或两用双手 +{step * 2}）"
+            : "猛力攻击：关闭");
+        return true;
     }
 
     bool DevCommand(Creature pc, string text)
@@ -1457,6 +1535,9 @@ public sealed partial class GameServer : IWorldOutput
     /// </summary>
     public void FloatingText(Creature over, string text, bool toFaction)
     {
+        // PRC 的招式脚本把飘字写死成英文（"Death From Above Hit" / "Death From Above Miss"），
+        // 这里按招式目录把「英文招式名 + Hit/Miss」换成「中文名 + 命中/未命中」。
+        text = Rules.PrcManeuvers.RewriteFloating(World, text);
         var msg = new ChatMessage { Speaker = over.Id, Channel = ChatChannel.Server, SpeakerName = "", Text = text }.Write();
         var own = Players.FamiliarPossession.SessionOf(over);
         if (!toFaction) { own?.Send(msg); return; }

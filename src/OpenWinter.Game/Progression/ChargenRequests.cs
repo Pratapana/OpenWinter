@@ -1,5 +1,6 @@
 using System.Text.Json;
 using OpenWinter.Aurora.Formats;
+using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Requests;
 using OpenWinter.Game.Rules;
@@ -29,7 +30,11 @@ public static class ChargenRequests
         {
             switch (kind)
             {
-                case "chargen-data": Reply("chargen-data", ChargenData.Static(w)); break;
+                case "chargen-data":
+                    if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("pnpFamiliars", out var pnpFam))
+                        RulesToggles.PnpFamiliars = pnpFam.ValueKind == JsonValueKind.True;
+                    Reply("chargen-data", ChargenData.Static(w));
+                    break;
                 case "chargen-portraits": Reply("chargen-portraits", ChargenData.Portraits(w, Int(data, "race"), Int(data, "gender"))); break;
                 case "chargen-describe": Reply("chargen-describe", ChargenData.Describe(w, Str(data, "kind"), Int(data, "id"))); break;
                 case "chargen-validate": Reply("chargen-plan", Validate(w, data)); break;
@@ -109,7 +114,8 @@ public static class ChargenRequests
     /// </summary>
     public static object AssociateSheet(World w, JsonElement data)
     {
-        string table = Str(data, "table") == "hen_companion" ? "hen_companion" : "hen_familiar";
+        string requested = Str(data, "table");
+        string table = requested is "hen_companion" or "prc_familiar" or "hen_familiar" ? requested : "hen_familiar";
         int id = Int(data, "id"), level = Math.Clamp(Int(data, "level"), 1, Rules.CreatureRules.MaxLevel);
         var t = w.Resources.TwoDA(table);
         string baseRef = id >= 0 && id < t.RowCount ? t.Get(id, "BASERESREF").ToLowerInvariant() : "";

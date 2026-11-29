@@ -136,6 +136,13 @@ public static partial class CreatureRules
     {
         var ev = LevelDownBefore(w, c);
         bool ok = RemoveLastLevel(w, c);
+        // 降级：招式的授予/已消耗/准备名单都作废（否则会留着已经不会的招式）
+        if (ok && c.IsPC)
+            foreach (int mc in new[] { 234, 235, 236 })
+            {
+                OpenWinter.Game.Rules.ManeuverLearning.TrimKnown(w, c, mc);   // 超编的招式退回去
+                OpenWinter.Game.Rules.PrcManeuvers.Sanitize(w, c, mc);
+            }
         ev?.After();
         return ok;
     }
@@ -196,6 +203,7 @@ public static partial class CreatureRules
         // A polymorph that resting ended changes the creature back at once.
         w.System<EffectSystem>().FinishPolymorphEnd(c);
         SyncHitPoints(w, c);
+        Nonlethal.Clear(w, c);
         // Full hit points: the maximum (a creature over it, as a polymorph can leave one, comes down to it).
         c.CurrentHitPoints = c.MaxHitPoints;
         RestoreSpells(w, c);

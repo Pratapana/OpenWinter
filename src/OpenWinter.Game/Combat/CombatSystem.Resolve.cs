@@ -124,8 +124,8 @@ public sealed partial class CombatSystem
         tState.LastAttacker = att.Id;
         tState.LastHostile = now;
         Society.SocietyService.SetLastHostileActor(_world, t, att);
-        if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); }
-        if (tc != null && !tc.InCombat) { tc.InCombat = true; _world.MarkChanged(tc); }
+        if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, att); }
+        if (tc != null && !tc.InCombat) { tc.InCombat = true; _world.MarkChanged(tc); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, tc); }
         BreakConcealingEffects(att);
         // OnPhysicalAttacked comes with the swing, before any damage lands (so it fires for a killing blow too).
         TellAttacked(att, t);
@@ -192,10 +192,10 @@ public sealed partial class CombatSystem
                 if (o.Dealt > 0 && !att.IsDead)
                 {
                     State(att).LastHostile = _world.Time;
-                    if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); }
+                    if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, att); }
                 }
             }
-            if (!o.Killed && tc != null)
+            if (!o.Killed && tc != null && !IsNetThrow(a))
             {
                 SpecialAttackHit(o);
                 if (o.Critical && o.Devastating) DevastatingCritical(o);
@@ -253,8 +253,8 @@ public sealed partial class CombatSystem
         tState.LastAttacker = att.Id;
         tState.LastHostile = now;
         Society.SocietyService.SetLastHostileActor(_world, t, att);
-        if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); }
-        if (t is Creature { InCombat: false } tc) { tc.InCombat = true; _world.MarkChanged(tc); }
+        if (!att.InCombat) { att.InCombat = true; _world.MarkChanged(att); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, att); }
+        if (t is Creature { InCombat: false } tc) { tc.InCombat = true; _world.MarkChanged(tc); OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, tc); }
         BreakConcealingEffects(att);
         TellAttacked(att, t);
         // The original says who was killed (after the experience it gives) before it prints the attack.
@@ -304,7 +304,10 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>Disarm attacks deal no damage.</summary>
-    static bool DealsNoDamage(AttackContext a) => a.SpecialAttack is CombatK.SpecialDisarm or CombatK.SpecialImprovedDisarm;
+    bool DealsNoDamage(AttackContext a) => a.SpecialAttack is CombatK.SpecialDisarm or CombatK.SpecialImprovedDisarm || IsNetThrow(a);
+
+    /// <summary>A thrown net: it only entangles, so no damage and none of the extras (sneak and death attacks, devastating criticals) either.</summary>
+    bool IsNetThrow(AttackContext a) => a.Thrown && a.Weapon != null && NetWeapon.IsNet(_world, a.Weapon.BaseItem);
 
     /// <summary>Attacking ends stealth mode (with the swing, measured: stealth_modes), normal invisibility, sanctuary and etherealness.</summary>
     void BreakConcealingEffects(Creature att)

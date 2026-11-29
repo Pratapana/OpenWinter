@@ -28,6 +28,8 @@ public partial class QuickCastPanel : UiTheme.Window
     readonly Dictionary<int, SpellMeta> _info = new();
     /// <summary>payload 里带 feat 的条目 = 九剑招式（悬浮卡不显示成分/超魔）。</summary>
     readonly HashSet<int> _maneuverSpells = new();
+    /// <summary>便利性调整：0 环无限次（payload 标记）。</summary>
+    bool _cantripsUnlimited;
     readonly Dictionary<int, int> _classCasterLevel = new();   // 职业 → 施法者等级
     readonly Dictionary<int, string> _descriptions = new();
     readonly Dictionary<string, Texture2D?> _icons = new();
@@ -100,6 +102,8 @@ public partial class QuickCastPanel : UiTheme.Window
         // 半透明窗口：去掉玻璃模糊材质，换成只描边的浅底
         Material = null;
         MouseFilter = MouseFilterEnum.Ignore;   // 空白处的点击穿透到地面
+        // 快捷施法栏是允许穿透的界面之一（和聊天栏）：点它不触发地面走位。
+        UiPointer.MarkPassThrough(this);
         // 半透明灰底（不带模糊），方便看清框体边界
         ApplyOpacity(Settings.Current.Interface.QuickCastOpacity);   // 透明度由选项控制
         _classRow = Ui.HBox(6);
@@ -209,11 +213,14 @@ public partial class QuickCastPanel : UiTheme.Window
                 I(i, "innate"), I(i, "metamagic"), I(i, "targetType"));
         // 哪些 spell 是九剑招式（payload 的条目带 feat）：招式的悬浮卡不显示成分/超魔
         _maneuverSpells.Clear();
+        _cantripsUnlimited = false;
         foreach (var cl in _doc.RootElement.GetProperty("classes").EnumerateArray())
         {
             if (!cl.TryGetProperty("levels", out var lv) || lv.ValueKind != JsonValueKind.Array) continue;
             foreach (var l in lv.EnumerateArray())
             {
+                // 便利性调整：0 环无限次（payload 的 unlimited 标记）
+                if (I(l, "level") == 0 && l.TryGetProperty("unlimited", out var ul) && ul.ValueKind == JsonValueKind.True) _cantripsUnlimited = true;
                 if (!l.TryGetProperty("spells", out var sp) || sp.ValueKind != JsonValueKind.Array) continue;
                 foreach (var s in sp.EnumerateArray())
                     if (s.TryGetProperty("feat", out var fe) && fe.TryGetInt32(out int fid) && fid > 0) _maneuverSpells.Add(I(s, "spell"));
@@ -516,7 +523,8 @@ public partial class QuickCastPanel : UiTheme.Window
             b.AddChild(badge);
         }
 
-        var count = Ui.Text(total > 1 ? ready.ToString() : "", Ui.TextStyle.Caption, usable ? Palette.AccentBright : Palette.TextMuted, 10);
+        bool cantripInf = _cantripsUnlimited && level == 0 && meta == 0;
+        var count = Ui.Text(cantripInf ? "∞" : total > 1 ? ready.ToString() : "", Ui.TextStyle.Caption, usable ? Palette.AccentBright : Palette.TextMuted, 10);
         count.AnchorLeft = count.AnchorRight = 1;
         count.AnchorTop = count.AnchorBottom = 1;
         count.OffsetLeft = -16; count.OffsetTop = -14; count.OffsetRight = -1; count.OffsetBottom = 0;
