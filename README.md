@@ -22,7 +22,7 @@
 ## 本分叉改了什么
 
 以下是在上游 0.2.0 之上增加的内容。逐项细节与验证情况见 [FORK_ZH.md](FORK_ZH.md)。
-OpenWinter 默认是经典界面（原版外观）；标「现代界面」的功能，要先在「选项 → 界面」切换。
+OpenWinter 默认是现代界面；想要原版外观的经典界面，在「选项 → 界面」切换。
 
 ### 中文显示与界面汉化
 
@@ -122,7 +122,7 @@ powershell -File build\zh\make-release.ps1 -Upstream OpenWinter-0.2.0-windows-x6
 
 用上面的脚本打包时，存档和新角色写在程序旁的 `userdata\`，不会改动「文档\Neverwinter Nights」。重新打包会生成新文件夹，旧的 `userdata\` 需要手动复制过去。
 
-OpenWinter 默认使用经典界面（原版外观）。重新设计的现代界面在「选项 → 界面」切换。
+OpenWinter 默认使用重新设计的现代界面。原版外观的经典界面在「选项 → 界面」切换。
 
 ---
 

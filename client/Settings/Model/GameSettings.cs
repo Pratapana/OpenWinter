@@ -245,8 +245,8 @@ public sealed class InterfaceSettings
     public bool LooseManeuverRecovery { get; set; } = true;
     /// <summary>The main menu's backdrop: "" the default scene, "module" the configured module, "none", or a named scene id.</summary>
     public string MenuScene { get; set; } = "";
-    /// <summary>"classic" (the default): the original game's interface, drawn from its own art; or "modern". Takes effect on the next menu or game.</summary>
-    public string Style { get; set; } = "classic";
+    /// <summary>"modern" (the default): OpenWinter's redesigned interface; or "classic", the original game's, drawn from its own art. Takes effect on the next menu or game.</summary>
+    public string Style { get; set; } = "modern";
     public bool Classic => Style == "classic";
     /// <summary>
     /// 右键轮盘用原版（NWN:EE）的样式：原版的 gui_ra_* 图、56 px 圆盘、8 个方位，即使整体界面是 Modern。
@@ -282,7 +282,8 @@ public sealed class InterfaceSettings
         OverheadTextSize = OverheadTextSize <= 0 ? 16 : Math.Clamp(OverheadTextSize, 11, 30);
         TextBubbleMode = Math.Clamp(TextBubbleMode, 0, 2);
         MenuScene ??= "";
-        Style = Style == "modern" ? "modern" : "classic";
+        // An unknown value means the default (modern); a player who chose classic keeps it.
+        Style = Style == "classic" ? "classic" : "modern";
     }
 
     /// <summary>The automatic interface scale: 1 up to 1080 lines, then in quarter steps (1440 → 1.25, 2160 → 2).</summary>

@@ -6,13 +6,14 @@ namespace OpenWinter.Tests;
 public sealed class SettingsTests
 {
     [Fact]
-    public void ClassicInterfaceIsTheDefaultAndASavedChoiceIsKept()
+    public void ModernInterfaceIsTheDefaultAndASavedChoiceIsKept()
     {
-        Assert.True(new GameSettings().Interface.Classic);
-        var modern = new GameSettings();
-        modern.Interface.Style = "modern";
-        Assert.False(GameSettings.FromJson(modern.ToJson()).Interface.Classic);
-        Assert.True(GameSettings.FromJson("{}").Interface.Classic);
+        Assert.False(new GameSettings().Interface.Classic);
+        var classic = new GameSettings();
+        classic.Interface.Style = "classic";
+        Assert.True(GameSettings.FromJson(classic.ToJson()).Interface.Classic);
+        Assert.False(GameSettings.FromJson("{}").Interface.Classic);
+        Assert.False(GameSettings.FromJson("""{"Interface":{"Style":"nonsense"}}""").Interface.Classic);
     }
 
     [Fact]
