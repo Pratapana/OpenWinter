@@ -39,7 +39,8 @@ public partial class MainMenu : Control
 
     const string ForkTitle = "OpenWinter Community Chinese Edition";
     /// <summary>This fork's name and release tag. The engine version (multiplayer compatibility) stays NetworkVersion's.</summary>
-    static string VersionLine => $"{UiLanguage.T(ForkTitle)} · {OpenWinter.Content.ForkRelease.Current}";
+    static string VersionLine => $"{UiLanguage.T(ForkTitle)} · {OpenWinter.Content.ForkRelease.Current}"
+        + (Settings.Current.Interface.UpdateChannel == OpenWinter.Content.ForkRelease.DevChannel ? " · dev" : "");
 
     public override void _Ready()
     {

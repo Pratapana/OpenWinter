@@ -1482,3 +1482,11 @@ This spell is not on your class spell list.	这个法术不在你的职业法术
 You have not reached the level needed to learn this spell.	你还没有达到学习这个法术所需的等级。
 Your intelligence is too low to learn this spell.	你的智力不足以学会这个法术。
 This spell is already in your spellbook.	你的法术书里已经有这个法术了。
+Current version: {0} (dev channel)	当前版本：{0}（开发通道）
+Update channel: dev	更新通道：开发版
+Pre-release builds of the next version: newer, less tested. Settings and saves are copied as in a normal update.	下一版的预发布构建：更新、测试更少。设置与存档的复制方式和普通更新一样。
+Back to stable	回到稳定版
+Update code	更新代码
+Use code	使用代码
+Unknown code.	代码不对。
+For maintainers and testers: a code switches the update check to the dev builds.	给维护者和测试者：输入代码后，检查更新会改走开发版。

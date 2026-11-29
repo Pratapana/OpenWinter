@@ -232,6 +232,8 @@ public sealed class InterfaceSettings
     public int TextBubbleMode { get; set; } = 1;
     /// <summary>回合动作规则：0 = NWN 经典（只显示进度条，不拦）；1 = PnP（一轮一个标准/迅捷/立即动作，全力攻击后不能再做标准动作）。</summary>
     public int TurnRules { get; set; }
+    /// <summary>Which releases the update check follows: "" the finished ones, "dev" the maintainers' pre-releases (switched on by a code on the Updates page).</summary>
+    public string UpdateChannel { get; set; } = "";
     /// <summary>The main menu's backdrop: "" the default scene, "module" the configured module, "none", or a named scene id.</summary>
     public string MenuScene { get; set; } = "";
     /// <summary>"classic" (the default): the original game's interface, drawn from its own art; or "modern". Takes effect on the next menu or game.</summary>

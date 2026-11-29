@@ -508,7 +508,8 @@ public partial class OptionsView : VBoxContainer
     {
         Section("Updates");
         var row = Ui.HBox(12);
-        var status = Ui.Text(UiLanguage.F("Current version: {0}", OpenWinter.Content.ForkRelease.Current), Ui.TextStyle.Secondary);
+        bool dev = _work.Interface.UpdateChannel == OpenWinter.Content.ForkRelease.DevChannel;
+        var status = Ui.Text(UiLanguage.F(dev ? "Current version: {0} (dev channel)" : "Current version: {0}", OpenWinter.Content.ForkRelease.Current), Ui.TextStyle.Secondary);
         status.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         status.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -539,7 +540,10 @@ public partial class OptionsView : VBoxContainer
             try
             {
                 using var http = UpdateClient(TimeSpan.FromSeconds(10));
-                reply = await http.GetStringAsync(OpenWinter.Content.ForkRelease.LatestApi);
+                // The dev channel reads the whole release list (pre-releases included) and takes the newest of it.
+                reply = dev
+                    ? OpenWinter.Content.ForkRelease.PickLatest(await http.GetStringAsync(OpenWinter.Content.ForkRelease.ReleasesApi), includeDev: true)
+                    : await http.GetStringAsync(OpenWinter.Content.ForkRelease.LatestApi);
             }
             catch (Exception e) when (e is System.Net.Http.HttpRequestException or System.Threading.Tasks.TaskCanceledException)
             {
@@ -547,9 +551,9 @@ public partial class OptionsView : VBoxContainer
             }
             if (!IsInstanceValid(status)) return; // the page was rebuilt while we waited
             check.Disabled = false;
-            string? latest = reply == null ? null : OpenWinter.Content.ForkRelease.TagOf(reply);
+            string? latest = reply == null ? null : OpenWinter.Content.ForkRelease.TagOf(reply, allowDev: dev);
             bool newer = latest != null && OpenWinter.Content.ForkRelease.IsNewer(latest, OpenWinter.Content.ForkRelease.Current);
-            found = newer ? OpenWinter.Content.ForkUpdate.AssetOf(reply!) : null;
+            found = newer ? OpenWinter.Content.ForkUpdate.AssetOf(reply!, allowDev: dev) : null;
             open.Visible = newer;
             // Installing needs the packaged Windows program; anywhere else the download page is the way.
             install.Visible = found != null && OperatingSystem.IsWindows()
@@ -560,6 +564,43 @@ public partial class OptionsView : VBoxContainer
         });
         row.AddChild(check);
         _content.AddChild(row);
+        AddChannelRow(dev);
+    }
+
+    /// <summary>
+    /// The update channel: a code switches the check to the dev builds (the maintainers' main update line), and a button goes back.
+    /// Saved at once, apart from any other pending change.
+    /// </summary>
+    void AddChannelRow(bool dev)
+    {
+        void SetChannel(string channel)
+        {
+            var saved = _saved.Clone();
+            saved.Interface.UpdateChannel = channel;
+            Settings.Commit(saved.Clone());
+            _saved = saved;
+            _work.Interface.UpdateChannel = channel;
+            Callable.From(() => Rebuild(true)).CallDeferred();
+        }
+        if (dev)
+        {
+            _content.AddChild(Row("Update channel: dev", "Pre-release builds of the next version: newer, less tested. Settings and saves are copied as in a normal update.",
+                Ui.Ghost("Back to stable", () => SetChannel(""))));
+            return;
+        }
+        var box = Ui.HBox(8);
+        var code = new LineEdit { PlaceholderText = UiLanguage.T("Update code"), CustomMinimumSize = new Vector2(180, 0), Secret = false };
+        var note = Ui.Text("", Ui.TextStyle.Caption, Palette.TextMuted);
+        void Submit()
+        {
+            if (OpenWinter.Content.ForkRelease.IsDevCode(code.Text)) SetChannel(OpenWinter.Content.ForkRelease.DevChannel);
+            else note.Text = UiLanguage.T("Unknown code.");
+        }
+        code.TextSubmitted += _ => Submit();
+        box.AddChild(code);
+        box.AddChild(Ui.Ghost("Use code", Submit));
+        box.AddChild(note);
+        _content.AddChild(Row("Update code", "For maintainers and testers: a code switches the update check to the dev builds.", box));
     }
 
     /// <summary>Where a dialog fills the screen and draws over this view: its canvas layer, else the window.</summary>
