@@ -376,8 +376,13 @@ public sealed partial class CastSpellAction : GameAction
             ? Rules.ForkMetaMagic.AutoMeta(world, c, s.SpellLevel) : 0;
     }
 
+    /// <summary>The Sudden metamagic waiting for this cast (not used up until it conjures): it already counts for reach and silence.</summary>
+    int Sudden(World world, GameObject owner) =>
+        _slot != null && FeatId < 0 && !IsItem && owner is Creature c ? Rules.ForkMetaMagic.PendingSudden(world, c, Spell, _slot.Meta) : 0;
+
     /// <summary>Whether the cast has this metamagic, from its slot or for free.</summary>
-    bool Has(World world, GameObject owner, int meta) => ((_slot?.Meta ?? NwRules.MetaNone) & meta) == meta || (AutoMeta(world, owner) & meta) != 0;
+    bool Has(World world, GameObject owner, int meta) =>
+        (((_slot?.Meta ?? NwRules.MetaNone) | Sudden(world, owner)) & meta) == meta || (AutoMeta(world, owner) & meta) != 0;
 
     float ConjureSeconds(World world, GameObject owner, int meta)
     {
@@ -408,7 +413,7 @@ public sealed partial class CastSpellAction : GameAction
         var spells = world.Resources;
         // A cast without a slot (bCheat, feats, items) has no metamagic, whatever the script asked for.
         int meta = _slot?.Meta ?? NwRules.MetaNone;
-        int sudden = _slot != null && FeatId < 0 && !IsItem && owner is Creature sc ? Rules.ForkMetaMagic.TakeSudden(world, sc, Spell, meta) : 0;   // Sudden Empower / Maximize
+        int sudden = _slot != null && FeatId < 0 && !IsItem && owner is Creature sc ? Rules.ForkMetaMagic.TakeSudden(world, sc, Spell, meta) : 0;   // the Sudden ... feats
         meta |= sudden;
         int slotMeta = meta;
         meta |= AutoMeta(world, owner);   // free metamagic from the Automatic ... Spell feats; scripts still see the slot's own
