@@ -40,6 +40,9 @@ public sealed partial class GameServer
         s.CommittingArea = true;
         try { World.AddToArea(pc, entry.Area, entry.Position, entry.Facing, entry.Exact, entry.EnterEvent); }
         finally { s.CommittingArea = false; }
+        // 延迟进入的玩家是在这里才真正落到区域里的：把落点压着的触发器记成「已经在里面」，
+        // 否则下一帧会被当成「走进来」而触发（Swordflight 第三章船甲板的到达点就在返回触发器里）。
+        World.SeedTriggersAtLanding(entry.Area, pc);
         if (pc.Society.PerceptionArea != entry.Area.Id)
         {
             pc.Society.PerceptionArea = GameObject.InvalidId;

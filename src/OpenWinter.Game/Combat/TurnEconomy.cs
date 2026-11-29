@@ -1,0 +1,99 @@
+// 回合动作与进度条：D&D 3.5 / 九剑的动作经济。
+using OpenWinter.Game.Objects;
+
+namespace OpenWinter.Game.Combat;
+
+/// <summary>
+/// 一轮里的动作消耗（D&amp;D 3.5 / 九剑）：标准 / 整轮 / 迅捷（每轮 1 次）/ 立即（每轮 1 次）/
+/// 自由（不限）；另有不算动作的借机攻击和五尺快步。
+///
+/// **刷新按「轮边界」**：轮开始、轮结束、以及不攻击时的防御轮，三处都清一次。
+/// 这样「在一轮最后一秒施法」会用到下一轮的标准动作，而第三次施法必须等再下一轮——
+/// 短时间可能连着放两次，但整体节奏仍是一轮一次，综合是公平的（主人指定按这个口径）。
+///
+/// 规则模式（选项「回合动作规则」）：
+///   NWN 经典 = 只统计/显示，不拦；
+///   PnP      = 按规则拦：一轮一个标准/迅捷/立即动作，且全力攻击途中不能再做标准动作。
+/// </summary>
+public static class TurnEconomy
+{
+    public const int None = 0, Standard = 1, Move = 2, Swift = 3, Immediate = 4, Free = 5, FullRound = 6;
+
+    /// <summary>PnP 规则模式（客户端选项同步过来）。轮边界重置借机攻击次数要用。</summary>
+    public static bool PnpMode;
+
+    /// <summary>PRC 自己的迅捷/移动标记（它用 DelayCommand(6.0) 清，轮边界我们也清一次）。</summary>
+    static readonly string[] PrcMarkers = ["PRC_SwiftActionUsed", "PRC_MoveActionUsed"];
+
+    static string Key(int cost) => cost switch
+    {
+        Standard => "OW_StandardActionUsed",
+        Move => "OW_MoveActionUsed",
+        Swift => "OW_SwiftActionUsed",
+        Immediate => "OW_ImmediateActionUsed",
+        FullRound => "OW_FullRoundActionUsed",
+        _ => "",
+    };
+
+    /// <summary>记一次动作消耗（只写标记；清除统一由轮边界做）。整轮动作同时占掉标准 + 移动。</summary>
+    public static void Note(World w, Creature c, int cost)
+    {
+        if (cost == FullRound)
+        {
+            c.Locals.Ints["OW_StandardActionUsed"] = 1;
+            c.Locals.Ints["OW_MoveActionUsed"] = 1;
+        }
+        string key = Key(cost);
+        if (key.Length == 0) return;
+        c.Locals.Ints[key] = 1;
+    }
+
+    /// <summary>本轮是否已经用过这类动作。</summary>
+    public static bool Used(Creature c, int cost) =>
+        Key(cost) is { Length: > 0 } k && c.Locals.Ints.GetValueOrDefault(k) != 0;
+
+    /// <summary>轮边界：所有动作刷新（标准/迅捷/立即，以及 PRC 的迅捷/移动标记）。</summary>
+    public static void NewRound(Creature c)
+    {
+        foreach (int cost in new[] { Standard, Move, Swift, Immediate, FullRound })
+            if (Key(cost) is { Length: > 0 } k) c.Locals.Ints.Remove(k);
+        foreach (string m in PrcMarkers) c.Locals.Ints.Remove(m);
+    }
+
+    /// <summary>遭遇开始：等同一次完整的动作刷新。</summary>
+    public static void ResetForEncounter(Creature c) => NewRound(c);
+
+    /// <summary>
+    /// PnP 模式的闸门：返回 null = 允许；否则返回拒绝理由（调用方发给玩家）。
+    /// <paramref name="pnp"/> 由客户端按选项带上来；NWN 经典模式下永远返回 null。
+    /// </summary>
+    public static string? Check(World w, Creature c, int cost, bool pnp)
+    {
+        if (!pnp) return null;
+        // 战斗外没有「轮」这回事：不限制、也不排队（脱战状态下标准/迅捷/立即随便用）
+        if (!c.InCombat) return null;
+        var s = w.System<CombatSystem>().TryState(c);
+        // 本轮已经开始全力攻击：整轮动作被占掉，余下的攻击没打完之前不能再做标准动作
+        if (cost == Standard && s is { RoundStart: >= 0 } && s.NextAttack < s.Plan.Count)
+            return "你本轮正在进行全力攻击（整轮动作），不能再做标准动作。";
+        // 整轮动作：本轮的标准 + 移动都要空着；已经在全力攻击中也不能再插一个整轮动作。
+        if (cost == FullRound)
+        {
+            if (Used(c, FullRound)) return "本轮的整轮动作已经用过了。";
+            if (s is { RoundStart: >= 0 } && s.NextAttack < s.Plan.Count)
+                return "你本轮正在进行全力攻击（整轮动作），不能再做整轮动作。";
+            if (Used(c, Standard) || Used(c, Move))
+                return "整轮动作需要本轮的标准动作和移动动作都还没用。";
+            return null;
+        }
+        if (Used(c, cost)) return cost switch
+        {
+            Standard => "本轮的标准动作已经用过了。",
+            Move => "本轮的移动动作已经用过了。",
+            Swift => "本轮的迅捷动作已经用过了。",
+            Immediate => "本轮的立即动作已经用过了。",
+            _ => "本轮的这类动作已经用过了。",
+        };
+        return null;
+    }
+}

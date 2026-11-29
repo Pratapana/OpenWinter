@@ -85,6 +85,7 @@ public static class ActionCatalog
 {
     public const int SlotsPerAction = 2;
 
+    public const string StopAttack = "stop_attack";
     public const string MoveForward = "move_forward", MoveBack = "move_back", MoveLeft = "move_left", MoveRight = "move_right", TurnLeft = "turn_left", TurnRight = "turn_right", Walk = "walk";
     public const string CameraLeft = "camera_left", CameraRight = "camera_right", CameraUp = "camera_up", CameraDown = "camera_down", ZoomIn = "camera_zoom_in", ZoomOut = "camera_zoom_out";
     public const string ZoomInFull = "camera_zoom_in_full", ZoomOutFull = "camera_zoom_out_full", CameraUpFull = "camera_up_full", CameraDownFull = "camera_down_full", CameraMode = "camera_mode";
@@ -138,8 +139,9 @@ public static class ActionCatalog
             new(CameraDownFull, "Camera down full", "Camera", [K("Delete")]),
             new(CameraMode, "Toggle camera mode", "Camera", [K("KpMultiply")]),
 
-            new(Attack, "Attack", "Actions", [K("F")]),
+            new(Attack, "Attack", "Actions", [K("Y")]),
             new(ToggleStance, "Combat stance", "Actions", [K("X")]),
+            new(StopAttack, "Stop attacking (end this round)", "Actions", [K("Z")]),
             new(Gesture, "Gesture", "Actions", []),
             new(Rest, "Rest", "Actions", [K("R")]),
             new(Stealth, "Stealth mode", "Actions", []),
@@ -158,7 +160,7 @@ public static class ActionCatalog
             new(Journal, "Journal", "Windows", [K("J")]),
             new(Map, "Map", "Windows", [K("M")]),
             new(Spellbook, "Spellbook", "Windows", [K("B")]),
-            new(QuickCast, "Quick cast", "Windows", [K("Z")]),
+            new(QuickCast, "Quick cast", "Windows", [K("F")]),
             new(PlayerList, "Player list (PvP)", "Windows", [K("P")]),
             new(QuickChat, "Quick chat", "Windows", [K("V")]),
             new(Options, "Options", "Windows", [K("O")]),

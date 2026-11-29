@@ -228,10 +228,42 @@ public sealed partial class CreatureCombatRules
         return b;
     }
 
+    /// <summary>baseitems.2da WeaponWield：1 = 单手，2 = 轻型。</summary>
+    const int WieldOneHandedItem = 1, WieldLightItem = 2;
+
+    /// <summary>轻型武器：D&amp;D 3.5 的猛力攻击对它不加伤害。</summary>
+    bool IsLightWeapon(WeaponStats s) =>
+        !s.Unarmed && !s.Creature && s.Wield == WieldLightItem;
+
+    /// <summary>
+    /// 是否「双手持用」：双手武器 / 双头武器 / 比体型大的武器，
+    /// 或者单手武器而另一手空着（两用武器两手握，-1 也换 +2）。
+    /// </summary>
+    bool UsesTwoHands(Creature c, WeaponStats s)
+    {
+        if (s.Unarmed || s.Creature) return false;
+        if (s.Wield == CombatK.WieldTwoHanded || s.IsDouble || s.Size > c.Size) return true;
+        if (s.Wield != WieldOneHandedItem) return false;
+        var off = c.Equipment.GetValueOrDefault(EquipSlot.LeftHand);
+        if (off == null) return true;
+        // 另一手拿盾（baseitems BaseAC > 0）→ 不算双手持用
+        if (off.BaseItem >= 0 && _w.Resources.TwoDA("baseitems").GetInt(off.BaseItem, "BaseAC") > 0) return false;
+        var leftStats = off != null ? Stats(off) : null;
+        return leftStats == null || leftStats.Unarmed || leftStats.Type == 0;
+    }
+
     int ModeDamage(AttackContext a)
     {
         var c = a.Attacker;
         if (a.Ranged || !c.IsPC) return 0;
+        // DND3R：猛力攻击挡位 → 伤害 +N（双手 / 两用双手 +2N，轻型武器 +0）
+        int paStep = RulesToggles.PnpPowerAttack ? RulesToggles.PowerAttackStep(c) : 0;
+        if (paStep > 0)
+        {
+            var st = Stats(a.Weapon);
+            if (IsLightWeapon(st)) return 0;
+            return paStep * (UsesTwoHands(c, st) ? 2 : 1);
+        }
         if (InMode(c, CombatK.ModeImprovedPowerAttack) && Has(c, CombatK.FeatImprovedPowerAttack)) return RI("IMPROVED_POWER_ATTACK_DAMAGE_MODIFIER", 10);
         if (InMode(c, CombatK.ModePowerAttack) && Has(c, CombatK.FeatPowerAttack)) return RI("POWER_ATTACK_DAMAGE_MODIFIER", 5);
         return 0;

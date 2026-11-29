@@ -414,6 +414,13 @@ public static partial class ProgressionRules
         if (col.Length == 0)
         {
             // PRC classes carry their list in cls_spell_<class>.2da (no spells.2da column): use it.
+            // Archivist's table also holds the Advanced Learning pool (AL=1, mixed arcane spells);
+            // the normal level-up list is the AL=0 part only, as in PRC's own level-up UI.
+            if (cls == ArchvSpellbook.ClassArchivist)
+            {
+                foreach (int archv in ArchvSpellbook.LevelUpSpellsOfLevel(w, level)) yield return archv;
+                yield break;
+            }
             foreach (int prc in PrcSpellLists.SpellsOfLevel(w, cls, level)) yield return prc;
             yield break;
         }

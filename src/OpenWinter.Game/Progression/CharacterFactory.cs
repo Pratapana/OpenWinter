@@ -58,9 +58,16 @@ public static class CharacterFactory
         if (n.Abilities.Length != 6) { errors.Add(new("abilities", "Six ability scores are needed.")); return errors; }
         int min = ProgressionRules.AbilityMin(w), max = ProgressionRules.AbilityMax(w);
         if (n.Abilities.Any(a => a < min || a > max)) errors.Add(new("abilities", $"Ability scores must be between {min} and {max} before racial adjustments."));
-        int budget = n.Race >= 0 ? ProgressionRules.PointBuyBudget(w, n.Race) : 30;
+        // DND3R：开卡属性规则 0 = 30 buy、1 = 掷骰（选装 mod，见 Mods.CharGenRoll）、2 = 28 buy、3 = 32 buy
+        int rule = n.AbilityRule == 1 && !Mods.Enabled(Mods.CharGenRoll) ? 0 : n.AbilityRule;
+        int budget = rule switch
+        {
+            2 => 28,
+            3 => 32,
+            _ => n.Race >= 0 ? ProgressionRules.PointBuyBudget(w, n.Race) : 30,
+        };
         int cost = ProgressionRules.PointBuyTotal(w, n.Abilities);
-        if (cost > budget) errors.Add(new("abilities", $"The scores cost {cost} points; {budget} are available."));
+        if (rule != 1 && cost > budget) errors.Add(new("abilities", $"The scores cost {cost} points; {budget} are available."));
         if (ProgressionRules.ClassExists(w, n.Level.Class)
             && NwRules.AbilityFromLabel(w.Resources.TwoDA("classes").Get(n.Level.Class, "PrimaryAbil")) is int primary and >= 0
             && n.Abilities[primary] < Ruleset.Int(w, "CHARGEN_BASE_ABILITY_MIN_PRIMARY", min))

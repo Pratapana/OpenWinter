@@ -6,13 +6,14 @@ namespace OpenWinter.Tests;
 public sealed class SettingsTests
 {
     [Fact]
-    public void ClassicInterfaceIsTheDefaultAndASavedChoiceIsKept()
+    public void ModernInterfaceIsTheDefaultAndASavedChoiceIsKept()
     {
-        Assert.True(new GameSettings().Interface.Classic);
-        var modern = new GameSettings();
-        modern.Interface.Style = "modern";
-        Assert.False(GameSettings.FromJson(modern.ToJson()).Interface.Classic);
-        Assert.True(GameSettings.FromJson("{}").Interface.Classic);
+        Assert.False(new GameSettings().Interface.Classic);
+        var classic = new GameSettings();
+        classic.Interface.Style = "classic";
+        Assert.True(GameSettings.FromJson(classic.ToJson()).Interface.Classic);
+        Assert.False(GameSettings.FromJson("{}").Interface.Classic);
+        Assert.False(GameSettings.FromJson("""{"Interface":{"Style":"nonsense"}}""").Interface.Classic);
     }
 
     [Fact]
@@ -124,7 +125,7 @@ public sealed class SettingsTests
         Assert.False(controls.Bindings.ContainsKey(ActionCatalog.Inventory));
         set.ResetAll();
         Assert.Empty(controls.Bindings);
-        Assert.Equal(new KeyBind("F"), set.Get(ActionCatalog.Attack, 0));
+        Assert.Equal(new KeyBind("Y"), set.Get(ActionCatalog.Attack, 0)); // F is the quick cast window
     }
 
     [Fact]

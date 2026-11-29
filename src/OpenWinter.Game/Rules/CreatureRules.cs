@@ -439,30 +439,36 @@ public static partial class CreatureRules
         return Math.Max(bab + (epic + 1) / 2, BabFloor(c));
     }
 
-    /// <summary>GetAttacksPerRound: attacks from the pre-epic BAB (monks unarmed use their faster progression).</summary>
+    /// <summary>GetAttacksPerRound: attacks from the pre-epic BAB (monks unarmed use their faster progression; the nwn2-epic-attacks mod counts epic BAB and drops the monk progression).</summary>
     public static int AttacksPerRound(World w, Creature c, bool checkOverride = true)
     {
         EnsureInit(w, c);
-        if (checkOverride && c.BaseAttackOverride > 0) return Math.Clamp(c.BaseAttackOverride, 1, 6);
-        var (pre, _) = LevelSplit(c);
+        if (checkOverride && c.BaseAttackOverride > 0) return Math.Clamp(c.BaseAttackOverride, 1, 10);
+        var (pre, epic) = LevelSplit(c);
         int bab = 0;
         foreach (var (cls, lvl) in pre)
             if (lvl > 0) bab += ClassTable(w, cls, "AttackBonusTable").GetInt(lvl - 1, "BAB");
+        // 选装 mod「传奇攻击次数」（选项 → 便利性调整，默认关）：按无冬之夜 2 的成长方式算——
+        // 传奇等级给的 BAB 也计入迭代，武僧不再走 3 点的快速进程，与所有人一样按 ruleset 的步长迭代。
+        // 没开时传奇 BAB 只加命中、不加攻击次数，与无冬之夜 1 一致。
+        bool nwn2 = w.EpicAttackProgression;
+        if (nwn2) bab += (epic + 1) / 2;
         // A base attack bonus set by script counts for the attacks too (nwserver nwnx_creature_attack: 11 gives three).
         if (c.Overrides is { BaseAttackBonus: > 0 } o) bab = o.BaseAttackBonus;
         else bab = Math.Max(bab, Math.Min(BabFloor(c), 20));
         int monk = ClassLevel(c, NwRules.ClassMonk);
         bool unarmed = !c.Equipment.ContainsKey(EquipSlot.RightHand) || c.Equipment[EquipSlot.RightHand].BaseItem == 40; // kama
-        if (monk > 0 && unarmed && ArmourBaseAC(w, c) == 0 && ShieldBaseAC(w, c) == 0)
+        if (!nwn2 && monk > 0 && unarmed && ArmourBaseAC(w, c) == 0 && ShieldBaseAC(w, c) == 0)
         {
             // The ruleset value is the penalty per extra attack; 0 (no iterative penalty) keeps the standard steps.
             int monkStep = Ruleset.Int(w, "MULTIPLE_ATTACKS_BAB_PENALTY_MULTIPLIER_MONK", 3);
             if (monkStep <= 0) monkStep = 3;
-            return Math.Clamp((bab - 1) / monkStep + 1, 1, 6);
+            return Math.Clamp((bab - 1) / monkStep + 1, 1, 10);
         }
         int step = Ruleset.Int(w, "MULTIPLE_ATTACKS_BAB_PENALTY_MULTIPLIER", 5);
         if (step <= 0) step = 5;
-        return Math.Clamp((bab - 1) / step + 1, 1, 4);
+        // DND3R：不再卡 4 次上限，BAB 每 +5 继续迭代（epic 也照算）
+        return Math.Clamp((bab - 1) / step + 1, 1, 10);
     }
 
     // ------------------------------------------------------------------ saving throws
@@ -727,6 +733,11 @@ public static partial class CreatureRules
             if (ip.Type == NwRules.IpAcBonus)
             {
                 int type = ItemAcType(w, item, slot), v = PropertyValue(w, ip);
+                // DND3R：装备自身的基础 AC 和它的附魔是**同一个**护甲（盾牌）加值。
+                // 比如 +1 全身甲 = 8 基础 + 1 附魔 = 护甲加值 9（而不是 8 和 1 两个池子）。
+                if (Combat.RulesToggles.PnpArmorBonus && slot == EquipSlot.Chest && type == NwRules.AcArmour) { if (item == armour) { p.Armour += v; continue; } }
+                if (Combat.RulesToggles.PnpArmorBonus && slot == EquipSlot.LeftHand && type == NwRules.AcShield
+                    && c.Equipment.TryGetValue(EquipSlot.LeftHand, out var sh) && item == sh) { p.Shield += v; continue; }
                 if (type == NwRules.AcDodge) dodge += v; else best[type] = Math.Max(best[type], v);
             }
             else if (ip.Type == NwRules.IpDecreasedAc)
@@ -760,8 +771,19 @@ public static partial class CreatureRules
             dodge += Math.Max(0, AbilityModifier(w, c, NwRules.AbilityWis)) + monk / 5;
 
         p.Natural = natural + best[NwRules.AcNatural] + speedAc;
-        p.ArmourEnchant = best[NwRules.AcArmour];
-        p.ShieldEnchant = best[NwRules.AcShield];
+        if (Combat.RulesToggles.PnpArmorBonus)
+        {
+            // 同类型只取最高：护甲加值 = max(装备自带的基础+附魔, 其它护甲加值)，盾牌同理
+            p.Armour = Math.Max(p.Armour, best[NwRules.AcArmour]);
+            p.ArmourEnchant = 0;
+            p.Shield = Math.Max(p.Shield, best[NwRules.AcShield]);
+            p.ShieldEnchant = 0;
+        }
+        else
+        {
+            p.ArmourEnchant = best[NwRules.AcArmour];
+            p.ShieldEnchant = best[NwRules.AcShield];
+        }
         p.Deflection = best[NwRules.AcDeflection] - worst[NwRules.AcDeflection];
         p.Dodge = Math.Min(dodge, Ruleset.Int(w, "MAX_AC_DODGE_MOD", 20)) - dodgePenalty;
         p.Penalty = worst[NwRules.AcNatural] + worst[NwRules.AcArmour] + worst[NwRules.AcShield];

@@ -460,6 +460,9 @@ public partial class Interaction : Node
             _tooltips.Press(Time.GetTicksMsec() / 1000.0);
             return;
         }
+        // 鼠标下面是界面时，世界点击一律不处理（任务/对话/角色卡/背包……都不该让角色动起来）。
+        // 只有快捷施法栏与聊天栏标了穿透，见 UiPointer。
+        if (UI.UiPointer.BlocksWorld(GetViewport().GuiGetHoveredControl(), PointerOverride)) return;
         // Open on RMB-down so a held press can select a radial command on release.
         if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right } rb)
         {

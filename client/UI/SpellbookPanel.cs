@@ -24,6 +24,9 @@ public partial class SpellbookPanel : UiTheme.Window
 
     readonly Dictionary<int, SpellMeta> _info = new();
     readonly Dictionary<int, string> _descriptions = new();
+    // 招式：spell（真实效果）↔ feat 的互相映射，取说明/施放时要用
+    readonly Dictionary<int, int> _maneuverFeat = new();
+    readonly Dictionary<int, int> _maneuverSpellByFeat = new();
     readonly Dictionary<string, Texture2D?> _icons = new();
     JsonDocument? _doc;
     string _lastJson = "";
@@ -46,7 +49,7 @@ public partial class SpellbookPanel : UiTheme.Window
 
     static readonly (int Bit, string Name, string Short)[] MetaNames =
     {
-        (1, "Empowered", "E"), (2, "Extended", "X"), (4, "Maximized", "M"), (8, "Quickened", "Q"), (16, "Silent", "Si"), (32, "Stilled", "St"),
+        (1, "强效", "强"), (2, "延时", "延"), (4, "极效", "极"), (8, "瞬发", "瞬"), (16, "默发", "默"), (32, "定发", "定"),
     };
 
     public static SpellbookPanel Create(ClientSession session, SpellCasting casting)
@@ -81,8 +84,8 @@ public partial class SpellbookPanel : UiTheme.Window
         _classInfo.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         classRow.AddChild(_classInfo);
         _modeTabs = new PillTabs();
-        _modeTabs.Add("Cast", "Your spells for today: click to cast, drag to the action bar");
-        _modeTabs.Add("Prepare", "Choose the spells to prepare; they are ready after you rest");
+        _modeTabs.Add("施放", "今天可用的法术 / 招式：点击施放，法术可拖到动作条");
+        _modeTabs.Add("准备", "选择要准备的法术 / 招式");
         _modeTabs.Changed += i => { _prepare = i == 1; _modeChosen = true; Render(); };
         classRow.AddChild(_modeTabs);
         _levelTabs = new PillTabs();
@@ -134,9 +137,16 @@ public partial class SpellbookPanel : UiTheme.Window
         {
             using var dd = JsonDocument.Parse(m.Json);
             var r = dd.RootElement;
-            if (r.GetProperty("kind").GetString() != "spell") return;
-            _descriptions[r.GetProperty("id").GetInt32()] = NwnText.Strip(r.GetProperty("text").GetString() ?? "");
-            if (_selected.Spell == r.GetProperty("id").GetInt32()) RenderDetail();
+            string kind = r.GetProperty("kind").GetString() ?? "";
+            int id = r.GetProperty("id").GetInt32();
+            string text = NwnText.Strip(r.GetProperty("text").GetString() ?? "");
+            // 招式的说明在 feat 的 DESCRIPTION 上（PRC 把 spells.2da 的说明列挪作它用），
+            // 所以按 feat 取回来时要记到对应招式的 spell 键下
+            int key = kind == "feat" && _maneuverSpellByFeat.TryGetValue(id, out int sp) ? sp : -1;
+            if (key >= 0) _descriptions[key] = text;
+            else if (kind == "spell") _descriptions[id] = text;
+            else return;
+            if (_selected.Spell == (key >= 0 ? key : id)) RenderDetail();
             return;
         }
         if (m.Kind == "spellbook-error" && m.Subject == Session.ControlledId)
@@ -152,6 +162,41 @@ public partial class SpellbookPanel : UiTheme.Window
         _doc?.Dispose();
         _doc = JsonDocument.Parse(m.Json);
         var d = _doc.RootElement;
+        // 招式 spell ↔ feat 映射（取说明、快捷键路由都要用）
+        _maneuverFeat.Clear();
+        _maneuverSpellByFeat.Clear();
+        foreach (var cl in d.GetProperty("classes").EnumerateArray())
+        {
+            if (!cl.TryGetProperty("levels", out var lv) || lv.ValueKind != JsonValueKind.Array) continue;
+            foreach (var l in lv.EnumerateArray())
+            {
+                if (!l.TryGetProperty("spells", out var sp) || sp.ValueKind != JsonValueKind.Array) continue;
+                foreach (var s in sp.EnumerateArray())
+                {
+                    if (!s.TryGetProperty("feat", out var fe) || !fe.TryGetInt32(out int fid) || fid <= 0) continue;
+                    int sid = I(s, "spell");
+                    _maneuverFeat[sid] = fid;
+                    _maneuverSpellByFeat[fid] = sid;
+                }
+            }
+        }
+        try
+        {
+            using var dbg = Godot.FileAccess.Open("user://spellbook-debug.json", Godot.FileAccess.ModeFlags.Write);
+            dbg?.StoreString(m.Json);
+            // 每次打开追加一行现场快照，便于对比“准备前后”变了什么
+            using var log = Godot.FileAccess.Open("user://sb-dumps.txt", Godot.FileAccess.ModeFlags.ReadWrite);
+            if (log != null)
+            {
+                log.SeekEnd();
+                var clsDump = "";
+                if (_doc != null)
+                    foreach (var cl in _doc.RootElement.GetProperty("classes").EnumerateArray())
+                        clsDump += $"[{S(cl, "name")}] " + (cl.TryGetProperty("prcSample", out var ps) ? ps.GetString() : "") + "\n";
+                log.StoreString($"===== {Time.GetDatetimeStringFromSystem()} =====\n{clsDump}");
+            }
+        }
+        catch { }
         foreach (var i in d.GetProperty("info").EnumerateArray())
         {
             int id = i.GetProperty("spell").GetInt32();
@@ -206,7 +251,7 @@ public partial class SpellbookPanel : UiTheme.Window
             _levelTabs.Visible = _modeTabs.Visible = false;
             var empty = Ui.VBox(10);
             empty.AddChild(Icons.Rect("spellbook", 56, Palette.TextMuted with { A = 0.5f }));
-            var t = Ui.Text(_doc == null ? "Opening your spellbook…" : "This character casts no spells.", Ui.TextStyle.Secondary);
+            var t = Ui.Text(_doc == null ? "正在打开法术书…" : "这个角色不会施法。", Ui.TextStyle.Secondary);
             t.HorizontalAlignment = HorizontalAlignment.Center;
             empty.AddChild(t);
             _list.AddChild(Ui.Pad(empty, 0, 60, 0, 0));
@@ -216,34 +261,389 @@ public partial class SpellbookPanel : UiTheme.Window
         var cls = classes[Math.Clamp(_classIndex, 0, classes.Count - 1)];
         int classId = I(cls, "class");
         bool memorizes = cls.TryGetProperty("memorizes", out var mz) && mz.ValueKind == JsonValueKind.True;
-        if (!memorizes && _prepare) _prepare = false;
+        bool hasManeuvers = cls.TryGetProperty("maneuvers", out var man) && man.ValueKind == JsonValueKind.Object;
+        if (!memorizes && !hasManeuvers && _prepare) _prepare = false;
         // A prepared caster with nothing prepared starts in the Prepare view.
         if (memorizes && !_modeChosen && cls.GetProperty("levels").EnumerateArray().All(l => l.GetProperty("spells").GetArrayLength() == 0)) _prepare = true;
-        _modeTabs.Visible = memorizes;
+        _modeTabs.Visible = memorizes || hasManeuvers;
         _modeTabs.Select(_prepare ? 1 : 0, notify: false);
 
         // Class line: icon, name and level, caster level, casting ability.
         if (GameIcon(S(cls, "icon")) is { } ci)
             _classInfo.AddChild(new TextureRect { Texture = ci, CustomMinimumSize = new Vector2(30, 30), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
         _classInfo.AddChild(Ui.Text($"{NwnText.Strip(S(cls, "name"))} {I(cls, "level")}", Ui.TextStyle.Title));
-        _classInfo.AddChild(Chip.Create(UiLanguage.F("Caster level {0}", I(cls, "casterLevel")), Palette.Magic));
-        if (S(cls, "ability") is { Length: > 0 } ab) _classInfo.AddChild(Chip.Create(ab, Palette.TextSecondary, tooltip: UiLanguage.F("Spells of this class depend on {0}", UiLanguage.T(ab))));
-        _classInfo.AddChild(Chip.Create(memorizes ? "Prepares spells" : "Spontaneous", Palette.TextSecondary,
-            tooltip: memorizes ? "Prepares spells in advance; each slot casts its spell once per rest." : "Casts any known spell using a slot of its level."));
+        if (hasManeuvers)
+        {
+            int km = I(man, "knownCount"), kmax = I(man, "knownMax"), sm = I(man, "stanceCount"), smax = I(man, "stanceMax");
+            int rm = I(man, "readiedCount"), rmax = I(man, "readiedMax");
+            bool crus = man.TryGetProperty("crusader", out var crv) && crv.ValueKind == JsonValueKind.True;
+            int gm = crus && man.TryGetProperty("granted", out var gv) && gv.ValueKind == JsonValueKind.Array ? gv.GetArrayLength() : 0;
+            int gmax = I(man, "grantedMax");
+            _classInfo.AddChild(Chip.Create($"武术家等级 {I(man, "initiatorLevel")}", Palette.Magic, tooltip: "Initiator Level：本职等级 + 剑术进阶等级 + 其余等级的一半"));
+            _classInfo.AddChild(Chip.Create($"已知招式 {km}/{kmax}", km < kmax ? Palette.Magic : Palette.TextSecondary, tooltip: "已学招式 / 当前职业等级可学上限（学招式在 PRC 的升级界面）"));
+            if (crus)
+            {
+                _classInfo.AddChild(Chip.Create($"本回合已授予 {gm}/{gmax}", gm > 0 ? Palette.Magic : Palette.TextSecondary, tooltip: "十字军每回合从已准备名单里随机授予，只有被授予的招式能施放"));
+                _classInfo.AddChild(Chip.Create($"准备池 {rm}/{rmax}", Palette.TextSecondary, tooltip: "被授予的招式从这个名单里抽；在「准备」页调整"));
+            }
+            else
+            {
+                _classInfo.AddChild(Chip.Create($"已准备 {rm}/{rmax}", rm > 0 ? Palette.Magic : Palette.TextSecondary, tooltip: "准备好的招式才能施放；施放后进入「已消耗」"));
+            }
+            _classInfo.AddChild(Chip.Create($"架势 {sm}/{smax}", Palette.TextSecondary, tooltip: "架势学会即可用，不需要准备"));
+        }
+        else
+        {
+            _classInfo.AddChild(Chip.Create($"施法者等级 {I(cls, "casterLevel")}", Palette.Magic));
+            if (S(cls, "ability") is { Length: > 0 } ab) _classInfo.AddChild(Chip.Create(ab, Palette.TextSecondary, tooltip: $"该职业法术依赖 {ab}"));
+            _classInfo.AddChild(Chip.Create(memorizes ? "准备施法" : "自发施法", Palette.TextSecondary,
+                tooltip: memorizes ? "提前准备法术；每个法术位休息后可施放一次。" : "消耗同环法术位施放任意已知法术。"));
+        }
 
         var levels = cls.GetProperty("levels").EnumerateArray().ToList();
         _levelTabs.Clear();
-        _levelTabs.Add("All");
-        foreach (var l in levels) _levelTabs.Add(I(l, "level") == 0 ? "Cantrips" : Ordinal(I(l, "level")));
-        _levelTabs.Visible = levels.Count > 1;
-        int tabIndex = _levelFilter < 0 ? 0 : levels.FindIndex(l => I(l, "level") == _levelFilter) + 1;
-        if (tabIndex <= 0) { _levelFilter = -1; tabIndex = 0; }
-        _levelTabs.Select(tabIndex, notify: false);
-        // Level tab indexes map to the levels list order.
-        _levelIds = levels.Select(l => I(l, "level")).ToList();
+        if (hasManeuvers)
+        {
+            // 招式的「环」= 招式等级 1–9；level 0 那一组是准备槽位，不做页签
+            var ringLevels = levels.Where(l => I(l, "level") > 0).ToList();
+            _levelTabs.Add("全部");
+            foreach (var l in ringLevels) _levelTabs.Add($"{I(l, "level")} 环");
+            _levelTabs.Visible = ringLevels.Count > 1;
+            int ti = _levelFilter < 0 ? 0 : ringLevels.FindIndex(l => I(l, "level") == _levelFilter) + 1;
+            if (ti <= 0) { _levelFilter = -1; ti = 0; }
+            _levelTabs.Select(ti, notify: false);
+            _levelIds = ringLevels.Select(l => I(l, "level")).ToList();
+        }
+        else
+        {
+            _levelTabs.Add("All");
+            foreach (var l in levels) _levelTabs.Add(I(l, "level") == 0 ? "戏法" : Ordinal(I(l, "level")));
+            _levelTabs.Visible = levels.Count > 1;
+            int tabIndex = _levelFilter < 0 ? 0 : levels.FindIndex(l => I(l, "level") == _levelFilter) + 1;
+            if (tabIndex <= 0) { _levelFilter = -1; tabIndex = 0; }
+            _levelTabs.Select(tabIndex, notify: false);
+            // Level tab indexes map to the levels list order.
+            _levelIds = levels.Select(l => I(l, "level")).ToList();
+        }
 
-        if (_prepare) RenderPrepare(cls, classId, levels);
+        if (hasManeuvers)
+        {
+            // 切职业/切页签时，如果当前选中的东西不属于这一页，清掉右侧详情卡，避免残留别的法术
+            var pageSpells = new HashSet<int>();
+            foreach (var l in levels)
+            {
+                if (l.TryGetProperty("spells", out var sp) && sp.ValueKind == JsonValueKind.Array)
+                    foreach (var e in sp.EnumerateArray()) pageSpells.Add(I(e, "spell"));
+                if (l.TryGetProperty("available", out var av) && av.ValueKind == JsonValueKind.Array)
+                    foreach (var e in av.EnumerateArray()) if (e.TryGetInt32(out int id)) pageSpells.Add(id);
+            }
+            if (_selected.Spell >= 0 && !pageSpells.Contains(_selected.Spell))
+            {
+                _selected = (-1, -1, 0);
+                RenderDetail();
+            }
+            if (_prepare) RenderManeuverPrepare(man, classId, levels);
+            else RenderManeuverCast(man, classId, levels);
+        }
+        else if (_prepare) RenderPrepare(cls, classId, levels);
         else RenderCast(classId, memorizes, levels);
+    }
+
+    static readonly string[] DisciplineNames =
+        ["", "漠风", "虔心", "钻魂", "铁心", "暮日", "影手", "石龙", "虎爪", "白鸦"];
+
+    static string DisciplineName(int mask)
+    {
+        for (int i = 1; i <= 9; i++)
+            if ((mask & (1 << (i - 1))) != 0) return DisciplineNames[i];
+        return "";
+    }
+
+    static string ManeuverTypeName(int type) => type switch
+    {
+        1 => "架势", 2 => "打击", 3 => "应对", 4 => "增幅", _ => "其它",
+    };
+
+    /// <summary>招式射程：spells.2da 的 Range 字母（PRC 的 <c>_ManeuverRangeCheck</c> 用它）。</summary>
+    static string ManeuverRangeText(string r) => r.ToUpperInvariant() switch
+    {
+        "P" => "自身", "T" => "接触", "S" => "近距", "M" => "中距", "L" => "远距", "I" => "无限", _ => r,
+    };
+
+    // 准备草稿：按准备顺序排的真实效果 spell id。服务端 payload 变化（含自己提交后）时同步回来。
+    readonly List<int> _maneuverPlan = new();
+    string _maneuverPlanKey = "";
+
+    void SyncManeuverPlan(JsonElement man, int classId)
+    {
+        string key = $"{classId}|{_lastJson.Length}|{_lastJson.GetHashCode()}";
+        if (key == _maneuverPlanKey) return;
+        _maneuverPlanKey = key;
+        _maneuverPlan.Clear();
+        if (man.TryGetProperty("readied", out var arr) && arr.ValueKind == JsonValueKind.Array)
+            foreach (var e in arr.EnumerateArray()) if (e.TryGetInt32(out int v)) _maneuverPlan.Add(v);
+    }
+
+    Control ManeuverSectionHeader(string title, string caption)
+    {
+        var head = Ui.HBox(10);
+        var t = Ui.Text(title, Ui.TextStyle.Caption, Palette.AccentDim.Lightened(0.3f));
+        t.AddThemeFontOverride("font", Fonts.UiBold);
+        head.AddChild(t);
+        head.AddChild(new Divider { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, Fade = Divider.FadeMode.End, Color = Palette.LineStrong });
+        if (caption.Length > 0) head.AddChild(Ui.Text(caption, Ui.TextStyle.Caption, Palette.TextMuted));
+        return head;
+    }
+
+    /// <summary>一个招式图标：等级角标 + 名字；<paramref name="state"/> 决定边框和暗色。</summary>
+    Control ManeuverTile(JsonElement row, string state, string badge, Action onClick, string footer, int classId = 0)
+    {
+        int level = I(row, "level");
+        int rowSpell = I(row, "spell");
+        string name = NwnText.Strip(S(row, "name")), icon = S(row, "icon");
+        bool bright = state != "off";
+        var tile = new SpellTileControl { Name = "SpellTile", CustomMinimumSize = new Vector2(58, 72), MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
+        var normal = Styles.Box(state == "on" ? new Color(0.2f, 0.17f, 0.11f) : Colors.Transparent, Palette.RadiusSmall,
+            state == "on" ? Palette.AccentDim : null, 1, 3, 3);
+        var hover = Styles.Box(Palette.Bg3, Palette.RadiusSmall, Palette.AccentDim, 1, 3, 3);
+        tile.AddThemeStyleboxOverride("panel", normal);
+        // 悬停时同时切换右侧详情卡（否则会残留上一条法术/别的职业的卡）
+        tile.MouseEntered += () => { tile.AddThemeStyleboxOverride("panel", hover); Select(rowSpell, classId, 0); };
+        tile.MouseExited += () => tile.AddThemeStyleboxOverride("panel", normal);
+        var v = Ui.VBox(4);
+        v.MouseFilter = MouseFilterEnum.Ignore;
+        tile.AddChild(v);
+        var iconBox = new Control { CustomMinimumSize = new Vector2(40, 40), SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
+        var frame = new Panel { AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
+        frame.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0, 0, 0, 0.5f), 6, bright ? Palette.LineStrong : Palette.Line, 1, 0));
+        iconBox.AddChild(frame);
+        iconBox.AddChild(new TextureRect
+        {
+            Texture = GameIcon(icon), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 3, OffsetTop = 3, OffsetRight = -3, OffsetBottom = -3, MouseFilter = MouseFilterEnum.Ignore,
+            Modulate = bright ? Colors.White : new Color(0.45f, 0.45f, 0.5f, 0.8f),
+        });
+        var lv = Chip.Create($"{level}", Palette.Magic, solid: true, fontSize: 9);
+        lv.OffsetLeft = -4; lv.OffsetTop = -4;
+        iconBox.AddChild(lv);
+        if (badge.Length > 0)
+        {
+            var b = Chip.Create(badge, state == "on" ? Palette.Magic : Palette.TextMuted, solid: state == "on", fontSize: 9);
+            b.AnchorLeft = b.AnchorRight = 1; b.AnchorTop = b.AnchorBottom = 1;
+            b.GrowHorizontal = GrowDirection.Begin; b.GrowVertical = GrowDirection.Begin;
+            b.OffsetRight = 4; b.OffsetBottom = 4;
+            iconBox.AddChild(b);
+        }
+        v.AddChild(iconBox);
+        var label = Ui.Text(name, Ui.TextStyle.Small, bright ? Palette.Text : Palette.TextMuted, 10);
+        label.HorizontalAlignment = HorizontalAlignment.Center;
+        label.AutowrapMode = TextServer.AutowrapMode.Off;
+        label.ClipText = true;
+        label.CustomMinimumSize = new Vector2(54, 0);
+        label.MaxLinesVisible = 1;
+        v.AddChild(label);
+        string sub = $"{DisciplineName(I(row, "discipline"))} · {ManeuverTypeName(I(row, "type"))} · {level} 环"
+            + (_info.GetValueOrDefault(rowSpell) is { Range.Length: > 0 } mi ? " · " + ManeuverRangeText(mi.Range) : "");
+        tile.Tooltip = () => Tip.Card(name, sub, footer: footer, icon: GameIcon(icon), width: 280);
+        tile.Clicked = onClick;
+        // 拖到动作条：招式是 feat 槽
+        int rowFeat = I(row, "feat");
+        if (rowFeat > 0)
+        {
+            tile.Drag = new Godot.Collections.Dictionary { ["kind"] = "feat", ["feat"] = rowFeat, ["id"] = rowFeat };
+            tile.DragIcon = GameIcon(icon);
+        }
+        return tile;
+    }
+
+    /// <summary>
+    /// 「施放」页：按环分组列出已学招式。
+    /// 可用性：架势 → 一直可用；Crusader → 看「本回合授予」；其它 → 看「已准备且未消耗」。
+    /// </summary>
+    void RenderManeuverCast(JsonElement man, int classId, List<JsonElement> levels)
+    {
+        bool crusader = man.TryGetProperty("crusader", out var cr) && cr.ValueKind == JsonValueKind.True;
+        _hint.Text = crusader
+            ? "点击招式施放  ·  十字军的招式由职业每回合自动授予，只有「已授予」的能放"
+            : "点击招式施放  ·  只有已准备且未消耗的招式能放";
+        bool any = false;
+        foreach (var l in levels.Where(x => I(x, "level") > 0 && LevelShown(x)))
+        {
+            var rows = l.GetProperty("spells").EnumerateArray().ToList();
+            if (rows.Count == 0) continue;
+            any = true;
+            int ready = rows.Count(r => I(r, "ready") == 1);
+            _list.AddChild(ManeuverSectionHeader($"{I(l, "level")} 环",
+                (crusader ? "已授予 " : "已准备 ") + $"{ready}/{rows.Count}"));
+            var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            flow.AddThemeConstantOverride("h_separation", 6);
+            flow.AddThemeConstantOverride("v_separation", 6);
+            _list.AddChild(flow);
+            foreach (var row in rows)
+            {
+                bool stance = row.TryGetProperty("stance", out var st) && st.ValueKind == JsonValueKind.True;
+                bool active = row.TryGetProperty("activeStance", out var asv) && asv.ValueKind == JsonValueKind.True;
+                bool isGranted = row.TryGetProperty("granted", out var gv) && gv.ValueKind == JsonValueKind.True;
+                bool isReadied = I(row, "total") == 1;
+                bool canUse = stance || I(row, "ready") == 1;
+                int feat = I(row, "feat");
+                int rowSpell = I(row, "spell");
+                bool canRecover = !stance && !crusader && isReadied && !canUse && I(man, "recoverFeat") > 0;
+                string state = canUse ? "on" : "off";
+                string badge = stance ? (active ? "激活中" : "架势")
+                    : crusader ? (isGranted ? "已授予" : "未授予")
+                    : isReadied ? (canUse ? "可施放" : "已消耗") : "未准备";
+                string footer = stance
+                        ? (active ? "当前正在使用这个架势（再点一次可切换/保持）" : "架势：学会即可用，不消耗")
+                    : canUse ? "点击施放"
+                    : crusader ? "本回合没被授予：十字军每回合随机授予一部分准备好的招式"
+                    : canRecover ? "已消耗：点击冥想 6 秒恢复这一招（全回合动作，期间不能做别的）"
+                    : isReadied ? "已消耗：先「恢复招式」" : "未准备：先到「准备」页把它加入准备名单";
+                flow.AddChild(ManeuverTile(row, state, badge,
+                    canUse ? () => Casting.UseFeat(feat)
+                    : canRecover ? () => Session.Request("recover-maneuver", new { @class = classId, spell = rowSpell })
+                    : () => { },
+                    footer, classId));
+            }
+        }
+        if (!any)
+        {
+            var t = Ui.Text("还没有已学招式。招式在 PRC 的升级界面里学。", Ui.TextStyle.Secondary);
+            t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            t.CustomMinimumSize = new Vector2(360, 0);
+            _list.AddChild(t);
+        }
+        int recoverFeat = I(man, "recoverFeat");
+        // 贤者之剑（235）的恢复是「点已消耗的招式 → 6 秒冥想恢复那一招」，没有整体恢复按钮：
+        // PRC 的「选择恢复哪一招」走的是动态对话（tob_swd_rcrcnv），OpenWinter 不支持，所以那个按钮本来就没用。
+        if (recoverFeat > 0 && classId != 235)
+        {
+            bool recovering = man.TryGetProperty("recovering", out var rcv) && rcv.ValueKind == JsonValueKind.True;
+            var row = Ui.HBox(8);
+            // 走服务端的恢复请求（带脱战倒计时去重），不要直接 use-feat
+            var btn = Ui.Button(recovering ? "恢复中…" : "恢复招式",
+                () => Session.Request("recover-maneuver", new { @class = classId, spell = 0 }));
+            btn.Disabled = recovering;
+            row.AddChild(btn);
+            _list.AddChild(Ui.Pad(row, 0, 6, 0, 0));
+        }
+    }
+
+    /// <summary>
+    /// 「准备」页：上面是准备槽位（点已准备的格子取消），下面按环列出已学招式，点一下加入/移出。
+    /// 点「确定准备」才写回（等价 PRC 的 Clear+Ready+Recover），战斗中服务端会拒绝。
+    /// </summary>
+    void RenderManeuverPrepare(JsonElement man, int classId, List<JsonElement> levels)
+    {
+        SyncManeuverPlan(man, classId);
+        int max = Math.Max(1, I(man, "readiedMax"));
+        _hint.Text = "点击招式加入/移出准备名单  ·  点已准备的格子取消  ·  底部「确定准备」写回";
+
+        // 已准备（全局池）：max 个槽位，按草稿顺序填
+        var slotHead = Ui.HBox(10);
+        var st = Ui.Text("已准备招式", Ui.TextStyle.Caption, Palette.AccentDim.Lightened(0.3f));
+        st.AddThemeFontOverride("font", Fonts.UiBold);
+        slotHead.AddChild(st);
+        slotHead.AddChild(new Divider { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, Fade = Divider.FadeMode.End, Color = Palette.LineStrong });
+        var pips = Ui.HBox(3);
+        pips.MouseFilter = MouseFilterEnum.Stop;
+        for (int i = 0; i < Math.Min(max, 16); i++)
+        {
+            var pip = new Panel { CustomMinimumSize = new Vector2(8, 8), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
+            bool filled = i < _maneuverPlan.Count;
+            pip.AddThemeStyleboxOverride("panel", Styles.Box(filled ? Palette.Magic : new Color(1, 1, 1, 0.08f), 4, filled ? null : Palette.LineStrong, 1, 0));
+            pips.AddChild(pip);
+        }
+        slotHead.AddChild(pips);
+        slotHead.AddChild(Ui.Text($"{_maneuverPlan.Count}/{I(man, "readiedMax")}", Ui.TextStyle.Caption,
+            _maneuverPlan.Count > 0 ? Palette.Magic : Palette.TextMuted));
+        _list.AddChild(slotHead);
+
+        var slotFlow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        slotFlow.AddThemeConstantOverride("h_separation", 6);
+        slotFlow.AddThemeConstantOverride("v_separation", 6);
+        _list.AddChild(slotFlow);
+        var byId = new Dictionary<int, JsonElement>();
+        foreach (var l in levels.Where(x => I(x, "level") > 0))
+            foreach (var row in l.GetProperty("spells").EnumerateArray()) byId[I(row, "spell")] = row;
+        string byIdTryName(int id) => byId.TryGetValue(id, out var r) ? NwnText.Strip(S(r, "name")) : $"法术 {id}";
+        for (int i = 0; i < Math.Max(max, _maneuverPlan.Count); i++)
+        {
+            if (i < _maneuverPlan.Count && byId.TryGetValue(_maneuverPlan[i], out var row))
+            {
+                int spell = _maneuverPlan[i];
+                slotFlow.AddChild(ManeuverTile(row, "on", "", () => { _maneuverPlan.Remove(spell); Render(); }, "点击取消准备", classId));
+            }
+            else
+            {
+                var plus = new Panel { CustomMinimumSize = new Vector2(58, 72), MouseFilter = MouseFilterEnum.Ignore };
+                plus.AddThemeStyleboxOverride("panel", Styles.Box(new Color(1, 1, 1, 0.03f), Palette.RadiusSmall, Palette.Line, 1, 3, 3));
+                var mark = Ui.Text("+", Ui.TextStyle.Title, Palette.TextMuted with { A = 0.5f });
+                mark.HorizontalAlignment = HorizontalAlignment.Center;
+                mark.VerticalAlignment = VerticalAlignment.Center;
+                mark.SetAnchorsPreset(LayoutPreset.FullRect);
+                mark.MouseFilter = MouseFilterEnum.Ignore;
+                plus.AddChild(mark);
+                slotFlow.AddChild(plus);
+            }
+        }
+
+        // 按环列出已学招式（架子/架势天然一直"准备着"，不在准备页出现）
+        foreach (var l in levels.Where(x => I(x, "level") > 0 && LevelShown(x)))        {
+            var rows = l.GetProperty("spells").EnumerateArray()
+                .Where(r => !(r.TryGetProperty("stance", out var sv) && sv.ValueKind == JsonValueKind.True)).ToList();
+            if (rows.Count == 0) continue;
+            _list.AddChild(ManeuverSectionHeader($"{I(l, "level")} 环",
+                $"已学 {rows.Count} 个 · 已准备 {rows.Count(r => _maneuverPlan.Contains(I(r, "spell")))}"));
+            var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            flow.AddThemeConstantOverride("h_separation", 6);
+            flow.AddThemeConstantOverride("v_separation", 6);
+            _list.AddChild(flow);
+            foreach (var row in rows)
+            {
+                int spell = I(row, "spell");
+                bool inPlan = _maneuverPlan.Contains(spell);
+                flow.AddChild(ManeuverTile(row, inPlan ? "on" : "off", inPlan ? "已选" : "",
+                    () =>
+                    {
+                        if (_maneuverPlan.Remove(spell)) { Render(); return; }
+                        if (_maneuverPlan.Count >= I(man, "readiedMax")) return;
+                        _maneuverPlan.Add(spell);
+                        Render();
+                    },
+                    inPlan ? "点击移出准备名单" : "点击加入准备名单", classId));
+            }
+        }
+
+        if (_prepare)
+        {
+            // 十字军的准备名单是「授予池」：每回合从里面随机抽几招授予
+            if (man.TryGetProperty("crusader", out var cr) && cr.ValueKind == JsonValueKind.True)
+                _list.AddChild(Ui.Text("十字军的准备名单是「授予池」：每回合从里面随机授予一部分招式，"
+                    + "只有被授予的能在「施放」页使用；授予是自动的，不用手动点。", Ui.TextStyle.Secondary));
+            else
+                _list.AddChild(Ui.Text("只有写进准备名单的招式才能施放；写回后进入 5 分钟冷却，且只能在脱战状态调整。", Ui.TextStyle.Secondary));
+        }
+        // 底部：清空 / 确定。草稿和服务器上「已准备」一致时按钮灰掉 —— 没改动就没什么可确认的
+        var current = new List<int>();
+        if (man.TryGetProperty("readied", out var readiedNow) && readiedNow.ValueKind == JsonValueKind.Array)
+            foreach (var e in readiedNow.EnumerateArray()) if (e.TryGetInt32(out int rv)) current.Add(rv);
+        bool dirty = !current.SequenceEqual(_maneuverPlan);
+        int cooldown = I(man, "readyCooldown");          // 剩余准备冷却（秒），PRC 是 300 秒
+        var buttons = Ui.HBox(8);
+        buttons.AddChild(Ui.Button("清空", () => { _maneuverPlan.Clear(); Render(); }));
+        var confirm = Ui.Primary("确定准备", () =>
+        {
+            Session.Request("ready-maneuvers", new { @class = classId, spells = _maneuverPlan.ToArray() });
+            _hint.Text = "已提交准备名单，等服务器确认";
+        });
+        confirm.Disabled = !dirty || cooldown > 0;
+        buttons.AddChild(confirm);
+        _list.AddChild(Ui.Pad(buttons, 0, 6, 0, 0));
+        if (cooldown > 0)
+            _list.AddChild(Ui.Text($"准备冷却中：还需 {cooldown / 60} 分 {cooldown % 60} 秒", Ui.TextStyle.Caption, Palette.Danger));
+        else if (dirty)
+            _list.AddChild(Ui.Text($"当前游戏内已准备：{(current.Count == 0 ? "无" : string.Join("、", current.Select(id => byIdTryName(id))))}", Ui.TextStyle.Caption, Palette.TextMuted));
     }
 
     static string Ordinal(int n) => UiLanguage.F("{0} (spell level tab)", n) is var s && !s.EndsWith("(spell level tab)") ? s : n switch { 1 => "1st", 2 => "2nd", 3 => "3rd", _ => $"{n}th" };
@@ -252,49 +652,61 @@ public partial class SpellbookPanel : UiTheme.Window
 
     void RenderCast(int classId, bool memorizes, List<JsonElement> levels)
     {
-        _hint.Text = "Click a spell to cast it  ·  drag it to the action bar  ·  right-click to add it to the quickbar";
+        _hint.Text = "点击法术施放  ·  拖到动作条  ·  右键加入快捷栏";
         bool any = false;
         foreach (var l in levels.Where(LevelShown))
         {
             int level = I(l, "level"), max = I(l, "max"), left = I(l, "left");
+            // 便利性调整：0 环无限次（payload 的 unlimited 标记）
+            bool unlimited = level == 0 && l.TryGetProperty("unlimited", out var ul) && ul.ValueKind == JsonValueKind.True;
+            bool fiveE = l.TryGetProperty("fiveE", out var fv) && fv.ValueKind == JsonValueKind.True;
             var spells = l.GetProperty("spells").EnumerateArray().ToList();
             if (spells.Count == 0) continue;
             any = true;
-            _list.AddChild(LevelHeader(level, left, max, memorizes ? "prepared ready" : "slots left"));
+            _list.AddChild(LevelHeader(level, left, max, fiveE ? "剩余法术位" : memorizes ? "已准备可用" : "剩余法术位", unlimited));
             var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            flow.AddThemeConstantOverride("h_separation", 8);
-            flow.AddThemeConstantOverride("v_separation", 8);
+            flow.AddThemeConstantOverride("h_separation", 6);
+            flow.AddThemeConstantOverride("v_separation", 6);
             _list.AddChild(flow);
             foreach (var s in spells.OrderBy(s => _info.GetValueOrDefault(I(s, "spell"))?.Name))
             {
                 int spell = I(s, "spell"), ready = I(s, "ready"), total = I(s, "total"), meta = I(s, "meta");
                 if (meta != 0 && s.TryGetProperty("metaName", out var entryName) && entryName.GetString() is { Length: > 0 } en) _metaNames[meta] = en;
-                string badge = memorizes ? (total > 1 || ready != total ? $"{ready}/{total}" : "") : "";
-                var tile = SpellTile(spell, classId, meta, ready > 0, badge, castable: true);
+                bool freeCantrip = unlimited && meta == 0;
+                string badge = freeCantrip ? "∞" : memorizes ? (total > 1 || ready != total ? $"{ready}/{total}" : "") : "";
+                var tile = SpellTile(spell, classId, meta, freeCantrip || ready > 0, badge, castable: true);
                 flow.AddChild(tile);
             }
         }
         if (!any)
         {
-            var t = Ui.Text(memorizes ? "No spells prepared. Open Prepare to choose spells, then rest." : "No spells known at this level.", Ui.TextStyle.Secondary);
+            var t = Ui.Text(memorizes ? "还没有准备法术。切到「准备」选择法术，然后休息。" : "这一环没有已知法术。", Ui.TextStyle.Secondary);
             t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             t.CustomMinimumSize = new Vector2(360, 0);
             _list.AddChild(t);
         }
     }
 
-    Control LevelHeader(int level, int left, int max, string what)
+    Control LevelHeader(int level, int left, int max, string what, bool unlimited = false)
     {
         var row = Ui.HBox(10);
         var title = Ui.Text(LevelName(level).ToUpperInvariant(), Ui.TextStyle.Caption, Palette.AccentDim.Lightened(0.3f));
         title.AddThemeFontOverride("font", Fonts.UiBold);
         row.AddChild(title);
         row.AddChild(new Divider { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, Fade = Divider.FadeMode.End, Color = Palette.LineStrong });
-        if (max > 0)
+        if (unlimited)
+        {
+            // 戏法无限：不画法术位，直接写 ∞
+            var inf = Ui.Text("∞", Ui.TextStyle.Caption, Palette.Magic, 14);
+            inf.TooltipText = "戏法（0 环）不限次数：法术位只决定能准备/学会几种";
+            inf.MouseFilter = MouseFilterEnum.Stop;
+            row.AddChild(inf);
+        }
+        else if (max > 0)
         {
             // Pips: one per slot, lit while unused.
             var pips = Ui.HBox(3);
-            pips.TooltipText = UiLanguage.F("{0} of {1} {2}", left, max, UiLanguage.T(what));
+            pips.TooltipText = $"{left} of {max} {what}";
             pips.MouseFilter = MouseFilterEnum.Stop;
             for (int i = 0; i < Math.Min(max, 12); i++)
             {
@@ -312,19 +724,19 @@ public partial class SpellbookPanel : UiTheme.Window
     Control SpellTile(int spell, int classId, int meta, bool ready, string badge, bool castable, Action? onClick = null, string? tooltip = null)
     {
         var info = _info.GetValueOrDefault(spell);
-        var tile = new SpellTileControl { Name = "SpellTile", CustomMinimumSize = new Vector2(84, 98), MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
+        var tile = new SpellTileControl { Name = "SpellTile", CustomMinimumSize = new Vector2(58, 72), MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
         tile.Drag = castable ? new Godot.Collections.Dictionary { ["kind"] = "spell", ["spell"] = spell, ["class"] = classId, ["meta"] = meta } : null;
         tile.DragIcon = GameIcon(info?.Icon ?? "");
         bool selected = _selected.Spell == spell && _selected.Meta == meta;
-        var normal = Styles.Box(selected ? new Color(0.2f, 0.17f, 0.11f) : Colors.Transparent, Palette.RadiusSmall, selected ? Palette.AccentDim : null, 1, 4, 5);
-        var hover = Styles.Box(Palette.Bg3, Palette.RadiusSmall, Palette.AccentDim, 1, 4, 5);
+        var normal = Styles.Box(selected ? new Color(0.2f, 0.17f, 0.11f) : Colors.Transparent, Palette.RadiusSmall, selected ? Palette.AccentDim : null, 1, 3, 3);
+        var hover = Styles.Box(Palette.Bg3, Palette.RadiusSmall, Palette.AccentDim, 1, 3, 3);
         tile.AddThemeStyleboxOverride("panel", normal);
         tile.MouseEntered += () => { tile.AddThemeStyleboxOverride("panel", hover); Select(spell, classId, meta); };
         tile.MouseExited += () => tile.AddThemeStyleboxOverride("panel", normal);
         var v = Ui.VBox(4);
         v.MouseFilter = MouseFilterEnum.Ignore;
         tile.AddChild(v);
-        var iconBox = new Control { CustomMinimumSize = new Vector2(52, 52), SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
+        var iconBox = new Control { CustomMinimumSize = new Vector2(40, 40), SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
         var frame = new Panel { AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
         frame.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0, 0, 0, 0.5f), 6, meta != 0 ? Palette.Magic : ready ? Palette.LineStrong : Palette.Line, meta != 0 ? 2 : 1, 0));
         iconBox.AddChild(frame);
@@ -350,15 +762,16 @@ public partial class SpellbookPanel : UiTheme.Window
             iconBox.AddChild(m);
         }
         v.AddChild(iconBox);
-        var name = Ui.Text(info?.Name ?? $"Spell {spell}", Ui.TextStyle.Small, ready ? Palette.Text : Palette.TextMuted, 12);
+        var name = Ui.Text(info?.Name ?? $"Spell {spell}", Ui.TextStyle.Small, ready ? Palette.Text : Palette.TextMuted, 10);
         name.HorizontalAlignment = HorizontalAlignment.Center;
-        name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        name.CustomMinimumSize = new Vector2(76, 0);
-        name.MaxLinesVisible = 2;
+        name.AutowrapMode = TextServer.AutowrapMode.Off;
+        name.ClipText = true;
+        name.CustomMinimumSize = new Vector2(54, 0);
+        name.MaxLinesVisible = 1;
         v.AddChild(name);
-        var metaText = meta != 0 ? $" ({MetaList(meta)})" : "";
-        string footer = tooltip ?? (castable ? (ready ? "Click to cast  ·  drag to the action bar  ·  right-click: quickbar" : "No uses left until you rest.") : "");
-        string sub = info == null ? "" : (info.Innate == 0 ? UiLanguage.T("Cantrip") : info.Innate > 0 ? LevelName(info.Innate) : "") + (info.School.Length > 0 ? $" {info.School.ToLowerInvariant()}" : "") + metaText;
+        var metaText = meta != 0 ? $" ({string.Join(", ", MetaNames.Where(x => (meta & x.Bit) != 0).Select(x => x.Name))})" : "";
+        string footer = tooltip ?? (castable ? (ready ? "点击施放  ·  拖到动作条  ·  右键：快捷栏" : "休息前没有剩余次数。") : "");
+        string sub = info == null ? "" : (info.Innate == 0 ? "戏法" : info.Innate > 0 ? $"{info.Innate} 环" : "") + (info.School.Length > 0 ? $" {info.School.ToLowerInvariant()}" : "") + metaText;
         tile.Tooltip = () => Tip.Card(info?.Name ?? $"Spell {spell}", sub, footer: footer, icon: GameIcon(info?.Icon ?? ""), width: 280);
         tile.Clicked = onClick ?? (() => { if (castable && ready) Cast(spell, classId, meta); });
         if (castable) tile.RightClicked = () => AddToQuickbar?.Invoke(spell, classId);
@@ -369,14 +782,22 @@ public partial class SpellbookPanel : UiTheme.Window
     {
         Casting.Cast(spell, classId, meta);
         // Uses left change once the spell goes off.
-        GetTree().CreateTimer(2.5).Timeout += () => { if (Visible) Session.Request("spellbook"); };
+        // 不再定时轮询：服务端在法术书内容变化时会主动推送 "spellbook"（AbilityRequests 比对 JSON），
+        // 定时请求只会让服务端反复重建几百个法术的数据并让客户端重画整本书。
     }
 
     void Select(int spell, int classId, int meta)
     {
         if (_selected == (spell, classId, meta)) return;
         _selected = (spell, classId, meta);
-        if (!_descriptions.ContainsKey(spell)) Session.Request("chargen-describe", new { kind = "spell", id = spell });
+        if (!_descriptions.ContainsKey(spell))
+        {
+            // 招式按 feat 取说明（PRC 把招式描述放在 feat.2da 的 DESCRIPTION），普通法术按 spell
+            if (_maneuverFeat.TryGetValue(spell, out int feat))
+                Session.Request("chargen-describe", new { kind = "feat", id = feat });
+            else
+                Session.Request("chargen-describe", new { kind = "spell", id = spell });
+        }
         RenderDetail();
     }
 
@@ -407,7 +828,8 @@ public partial class SpellbookPanel : UiTheme.Window
             var slots = l.GetProperty("slots").EnumerateArray().ToList();
             if (slots.Count == 0) continue;
             int filled = slots.Count(s => I(s, "spell") >= 0);
-            _list.AddChild(LevelHeader(level, filled, slots.Count, "slots filled"));
+            bool fiveE = l.TryGetProperty("fiveE", out var fv) && fv.ValueKind == JsonValueKind.True;
+            _list.AddChild(LevelHeader(level, filled, slots.Count, fiveE ? "已准备种类" : "已填法术位"));
             var slotRow = new HFlowContainer();
             slotRow.AddThemeConstantOverride("h_separation", 6);
             slotRow.AddThemeConstantOverride("v_separation", 6);
@@ -426,7 +848,7 @@ public partial class SpellbookPanel : UiTheme.Window
             var available = source.ValueKind == JsonValueKind.Object ? source.GetProperty("available").EnumerateArray().Select(x => x.GetInt32()).ToList() : new List<int>();
             if (_meta != 0) available = available.Where(sp => ((_info.GetValueOrDefault(sp)?.Metamagic ?? 0) & _metaFlags) == _metaFlags).ToList();
             var cap = Ui.Text(available.Count == 0 ? (baseLevel < 0 ? "Too low a level for this metamagic." : spellbook ? "No spells of this level in your spellbook." : "Nothing to prepare at this level.")
-                : UiLanguage.T(spellbook ? "From your spellbook" : "Available") + (_meta != 0 ? UiLanguage.F(" · level {0} spells, {1}", baseLevel, MetaList(_meta).ToLowerInvariant()) : ""), Ui.TextStyle.Caption);
+                : $"{(spellbook ? "From your spellbook" : "Available")}{(_meta != 0 ? $" · level {baseLevel} spells, {MetaNames.First(x => x.Bit == _meta).Name.ToLowerInvariant()}" : "")}", Ui.TextStyle.Caption);
             _list.AddChild(cap);
             var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
             flow.AddThemeConstantOverride("h_separation", 8);
@@ -438,7 +860,7 @@ public partial class SpellbookPanel : UiTheme.Window
                 int spell = sp, lvl = level, slot = free;
                 flow.AddChild(SpellTile(sp, classId, _meta, ready: free >= 0, badge: "", castable: false,
                     onClick: () => { if (slot >= 0) Memorize(classId, lvl, slot, spell, _meta); },
-                    tooltip: free >= 0 ? "Click to prepare it in the next free slot." : "Every slot of this level is full: click a prepared slot to empty it."));
+                    tooltip: free >= 0 ? "点击准备到下一个空法术位。" : "这一环的格子都满了：点已准备的格子清空。"));
             }
         }
     }
@@ -491,9 +913,9 @@ public partial class SpellbookPanel : UiTheme.Window
             }
             b.Pressed += () => Memorize(classId, level, index, -1, 0);
             b.MouseEntered += () => Select(spell, classId, meta);
-            var metaText = meta != 0 ? " · " + MetaList(meta) : "";
-            b.Tooltip = () => Tip.Card(info.Name, (domain ? UiLanguage.T("Domain slot") : UiLanguage.F("{0} slot", LevelName(level))) + metaText,
-                footer: UiLanguage.T(ready ? "Ready to cast." : "Prepared: ready after you rest.") + "  " + UiLanguage.T("Click to empty this slot."), icon: GameIcon(info.Icon), width: 260);
+            var metaText = meta != 0 ? " · " + string.Join(", ", MetaNames.Where(x => (meta & x.Bit) != 0).Select(x => x.Name)) : "";
+            b.Tooltip = () => Tip.Card(info.Name, (domain ? "领域法术位" : $"{LevelName(level)}法术位") + metaText,
+                footer: (ready ? "可以施放。" : "已准备：休息后可用。") + "  点击清空此位。", icon: GameIcon(info.Icon), width: 260);
         }
         else
         {
@@ -502,7 +924,7 @@ public partial class SpellbookPanel : UiTheme.Window
             plus.VerticalAlignment = VerticalAlignment.Center;
             plus.AnchorRight = plus.AnchorBottom = 1;
             b.AddChild(plus);
-            b.TooltipText = domain ? "Empty domain slot: prepare one of your domains' spells" : UiLanguage.F("Empty {0} slot: click a spell below to prepare it", LevelName(level).ToLowerInvariant());
+            b.TooltipText = domain ? "空领域法术位：准备一个领域法术" : $"空 {LevelName(level)}法术位：点击下方法术来准备";
         }
         return b;
     }
@@ -547,28 +969,38 @@ public partial class SpellbookPanel : UiTheme.Window
         names.AddChild(title);
         var chips = Ui.HBox(6);
         if (info.School.Length > 0) chips.AddChild(Chip.Create(info.School, Palette.Magic));
-        if (info.Innate >= 0) chips.AddChild(Chip.Create(info.Innate == 0 ? "Cantrip" : LevelName(info.Innate), Palette.TextSecondary));
-        if (info.Hostile) chips.AddChild(Chip.Create("Hostile", Palette.Hostile));
+        if (info.Innate >= 0) chips.AddChild(Chip.Create(info.Innate == 0 ? "戏法" : $"{info.Innate} 环", Palette.TextSecondary));
+        if (info.Hostile) chips.AddChild(Chip.Create("敌对", Palette.Hostile));
         names.AddChild(chips);
         head.AddChild(names);
         _detail.AddChild(new Divider { Color = Palette.AccentDim, CustomMinimumSize = new Vector2(0, 1) });
 
+        // 招式（九剑）：只留「射程 / 目标」。成分、超魔、豁免、DC、持续时间都不显示 ——
+        // PRC 的真实效果写在脚本里，这些列对招式没意义，说明文字里本来也有。
+        bool maneuver = _maneuverFeat.ContainsKey(info.Spell);
         var facts = Ui.VBox(3);
         _detail.AddChild(facts);
-        facts.AddChild(Ui.Stat("Range", info.Range.ToUpperInvariant() switch
+        // 招式不显示射程：spells.2da 里那一列是 PRC 内部法术行的值（比如影跃会写成「远距 40 米」），
+        // 跟招式真正的射程无关（影跃是 50 英尺，写在招式说明里）。
+        if (!maneuver)
+            facts.AddChild(Ui.Stat("射程", info.Range.ToUpperInvariant() switch
+            {
+                "P" => "自身",
+                "T" => "接触",
+                "S" => "近距（8 米）",
+                "M" => "中距（20 米）",
+                "L" => "远距（40 米）",
+                "I" => "无限",
+                _ => info.Range,
+            }));
+        if (!maneuver)
         {
-            "P" => "Personal",
-            "T" => "Touch",
-            "S" => "Short (8 m)",
-            "M" => "Medium (20 m)",
-            "L" => "Long (40 m)",
-            "I" => "Unlimited",
-            _ => info.Range,
-        }));
-        facts.AddChild(Ui.Stat("Components", info.Components.Length == 0 ? "None" : string.Join(", ", info.Components.Select(ch => UiLanguage.T(ch == 'V' ? "Verbal" : ch == 'S' ? "Somatic" : ch.ToString())))));
-        facts.AddChild(Ui.Stat("Target", Targets(info.TargetType)));
-        if (MetaList(info.Metamagic) is { Length: > 0 } metas) facts.AddChild(Ui.Stat("Metamagic", metas));
-        if (_selected.Meta != 0) facts.AddChild(Ui.Stat("Prepared as", MetaList(_selected.Meta), Palette.Magic));
+            facts.AddChild(Ui.Stat("成分", info.Components.Length == 0 ? "无" : string.Join("、", info.Components.Select(ch => ch == 'V' ? "言语" : ch == 'S' ? "姿势" : ch.ToString()))));
+            facts.AddChild(Ui.Stat("目标", Targets(info.TargetType)));
+            var metas = MetaNames.Where(x => (info.Metamagic & x.Bit) != 0).Select(x => x.Name).ToList();
+            if (metas.Count > 0) facts.AddChild(Ui.Stat("超魔", string.Join(", ", metas)));
+        }
+        if (_selected.Meta != 0) facts.AddChild(Ui.Stat("准备为", string.Join(", ", MetaNames.Where(x => (_selected.Meta & x.Bit) != 0).Select(x => x.Name)), Palette.Magic));
 
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         _detail.AddChild(scroll);
@@ -595,16 +1027,16 @@ public partial class SpellbookPanel : UiTheme.Window
 
     static string Targets(int t)
     {
-        if (t is 0 or 1) return "Yourself";
+        if (t is 0 or 1) return "自身";
         var parts = new List<string>();
-        if ((t & 1) != 0) parts.Add("self");
-        if ((t & 2) != 0) parts.Add("creature");
-        if ((t & 4) != 0) parts.Add("area");
-        if ((t & 8) != 0) parts.Add("item");
-        if ((t & 16) != 0) parts.Add("door");
-        if ((t & 32) != 0) parts.Add("placeable");
-        if ((t & 64) != 0) parts.Add("trigger");
-        var s = string.Join(", ", parts.Select(UiLanguage.T));
+        if ((t & 1) != 0) parts.Add("自身");
+        if ((t & 2) != 0) parts.Add("生物");
+        if ((t & 4) != 0) parts.Add("区域");
+        if ((t & 8) != 0) parts.Add("物品");
+        if ((t & 16) != 0) parts.Add("门");
+        if ((t & 32) != 0) parts.Add("可放置物");
+        if ((t & 64) != 0) parts.Add("触发区");
+        var s = string.Join(", ", parts);
         return s.Length > 0 ? char.ToUpperInvariant(s[0]) + s[1..] : "—";
     }
 

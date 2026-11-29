@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OpenWinter.Client.Preferences;
 using OpenWinter.Client.UI.CharGen;
 using OpenWinter.Client.UI.Kit;
 using Godot;
@@ -626,9 +627,11 @@ public abstract partial class CgFlow
 
     void OpenAssociate(bool companion)
     {
-        string table = companion ? "hen_companion" : "hen_familiar";
+        bool pnp = !companion && Settings.Current.Gameplay.PnpFamiliars && Model?.PnpFamiliars.Count > 0;
+        if (!companion) Choice.PnpFamiliars = pnp;
+        string table = companion ? "hen_companion" : pnp ? "prc_familiar" : "hen_familiar";
         if (ShowScreen("cg_familiar", Title(companion ? A.Tlk(1933) : A.Tlk(5607))) is not { } p || Model == null) return;
-        var entries = companion ? Model.Companions : Model.Familiars;
+        var entries = companion ? Model.Companions : pnp ? Model.PnpFamiliars : Model.Familiars;
         WireStepButtons();
         var list = CgList.Attach(p, "FamListBox");
         // The record's combat box ends 197 px below the panel's origin, 10 above OK (l04).
@@ -657,6 +660,11 @@ public abstract partial class CgFlow
             RefreshScreen?.Invoke();
         }
         if (Current() < 0) { if (companion) Choice.Companion = DefaultAssociate(true); else Choice.Familiar = DefaultAssociate(false); }
+        if (!entries.ContainsKey(Current()))
+        {
+            int first = entries.Keys.OrderBy(k => k).FirstOrDefault();
+            if (companion) Choice.Companion = first; else Choice.Familiar = first;
+        }
         string name = companion ? Choice.CompanionName : Choice.FamiliarName;
         if (name.Length == 0) { name = CurrentAssociateName(companion); if (name.Length == 0) name = Generated(); }
         if (edit != null) edit.Text = name;

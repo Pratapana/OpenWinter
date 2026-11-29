@@ -25,9 +25,9 @@ public static class ForkUpdate
     /// The package in GitHub's reply, or null if it has none with a SHA-256 to check it against. The address is built
     /// here from the tag; nothing in the reply decides where the download comes from.
     /// </summary>
-    public static Asset? AssetOf(string json)
+    public static Asset? AssetOf(string json, bool allowDev = false)
     {
-        if (ForkRelease.TagOf(json) is not { } tag) return null;
+        if (ForkRelease.TagOf(json, allowDev) is not { } tag) return null;
         using var doc = JsonDocument.Parse(json);
         if (!doc.RootElement.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array) return null;
         foreach (var a in assets.EnumerateArray())

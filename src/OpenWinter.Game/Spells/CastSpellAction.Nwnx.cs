@@ -72,14 +72,20 @@ public sealed partial class CastSpellAction
     /// <summary>NWNX_ON_DECREMENT_SPELL_COUNT around spending the slot. False when skipped (the slot is kept).</summary>
     bool DecrementEvent(World world, Creature c)
     {
+        // 无限戏法：事件照发（脚本看得到这次施法），但槽不扣、也不算「花掉过」（这样打断时不会误退还一个位）
+        bool free = _slot != null && SpellSlots.FreeCantrip(world, c, _slot.SpellLevel, _slot.Meta);
         var ev = NwnxEvent.Begin(world, "NWNX_ON_DECREMENT_SPELL_COUNT", c);
-        if (ev == null) { SpellSlots.Spend(world, c, _slot!); return true; }
+        if (ev == null)
+        {
+            if (!free) SpellSlots.Spend(world, c, _slot!);
+            return !free;
+        }
         ev.Add("SPELL_ID", Spell).Add("CLASS", SlotClass(c)).Add("DOMAIN", _slot!.Domain ? _slot.SlotLevel : 0).Add("METAMAGIC", _slot.Meta)
             .Add("CASTERLEVEL", _slot.Kind == SlotKind.Ability && _slot.Ability is { } a ? a.CasterLevel : 255);
         bool skipped = ev.Before();
-        if (!skipped) SpellSlots.Spend(world, c, _slot);
+        if (!skipped && !free) SpellSlots.Spend(world, c, _slot);
         ev.After();
-        return !skipped;
+        return !skipped && !free;
     }
 
     /// <summary>NWNX_ON_CAST_SPELL at the release. False when skipped (the spell has no impact).</summary>

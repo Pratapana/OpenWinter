@@ -193,6 +193,9 @@ public static class HitPoints
 
         int total = dealt.Values.Where(v => v > 0).Sum();
         if (total <= 0) return 0;
+        // 九剑：冥想恢复被打断（规则上「一旦被打断，这次恢复就作废」）
+        if (target is Creature { IsPC: true } meditating && PrcManeuvers.InterruptMeditation(meditating))
+            world.Output?.FloatingText(meditating, "冥想被打断，恢复失败", false);
         if (target is Creature { IsPC: true } trader) world.System<Requests.BarterService>().Interrupt(trader);
         // A master hurt while its player controls the familiar takes control back first, so the player
         // character rules (dying, OnPlayerDying/Death, no corpse decay) apply to it.
@@ -347,6 +350,8 @@ public static class HitPoints
     {
         int hp = Current(target);
         if (hp > 0 || IsDead(target)) return;
+        // 死亡：架势结束（濒死也不再算保持架势）
+        if (target is Creature { IsPC: true } stanceDead) OpenWinter.Game.Rules.PrcManeuvers.ClearStances(stanceDead);
         if (target is Creature possessed) world.System<Players.FamiliarPossession>().ReleaseControl(possessed);
         if (target is Creature { IsPC: true } pc && hp > DeathThreshold(world, pc))
         {

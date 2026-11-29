@@ -1,6 +1,7 @@
 using OpenWinter.Client.Gameplay;
 using OpenWinter.Client.UI.Kit;
 using Godot;
+using System.Text.Json;
 
 namespace OpenWinter.Client.UI.HudParts;
 
@@ -153,13 +154,135 @@ public partial class PartyFrames : VBoxContainer
     /// <summary>Right-click on a member: its radial menu (an associate's commands, docs/ASSOCIATE_COMMANDS.md).</summary>
     public Action<uint, Vector2>? OpenRadial;
     string _layout = "";
-    readonly Dictionary<uint, (Bar Hp, TextureRect Portrait, Label Name, PanelContainer Row)> _rows = new();
+    readonly Dictionary<uint, (Bar Hp, TextureRect Portrait, Label Name, PanelContainer Row, HBoxContainer Icons)> _rows = new();
+    /// <summary>每个队友身上的效果（来自 "active-effects" 通知的 party 段），按生物 id。</summary>
+    readonly Dictionary<uint, List<(int Spell, int Icon, double Remaining)>> _buffList = new();
+    readonly Dictionary<uint, string> _buffSig = new();
+    /// <summary>每个队友图标下的倒计时标签（以及服务端给出剩余秒数那一刻的时间戳）。</summary>
+    readonly Dictionary<uint, List<(Label Label, double Left)>> _buffTime = new();
+    double _buffStamp;
 
     public override void _Ready()
     {
         AddThemeConstantOverride("separation", 6);
         MouseFilter = MouseFilterEnum.Ignore;
         State.Changed += Refresh;
+        Session.NotifyReceived += OnNotify;
+        TreeExiting += () => { State.Changed -= Refresh; Session.NotifyReceived -= OnNotify; };
+    }
+
+    void OnNotify(Net.NotifyMessage m)
+    {
+        if (m.Kind != "active-effects") return;
+        _buffList.Clear();
+        using var doc = JsonDocument.Parse(m.Json);
+        if (doc.RootElement.TryGetProperty("party", out var party) && party.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var p in party.EnumerateArray())
+            {
+                if (!p.TryGetProperty("id", out var idEl) || !idEl.TryGetUInt32(out uint id)) continue;
+                if (!p.TryGetProperty("effects", out var effs) || effs.ValueKind != JsonValueKind.Array) continue;
+                var list = new List<(int, int, double)>();
+                foreach (var e in effs.EnumerateArray())
+                {
+                    int spell = e.TryGetProperty("spell", out var sp) ? sp.GetInt32() : -1;
+                    int icon = e.TryGetProperty("icon", out var ic) ? ic.GetInt32() : -1;
+                    double left = e.TryGetProperty("remaining", out var rm) ? rm.GetDouble() : -1;
+                    list.Add((spell, icon, left));
+                }
+                if (list.Count > 0) _buffList[id] = list;
+            }
+        }
+        ApplyBuffs();
+    }
+
+    /// <summary>把每个队友的效果图标重画一遍（同法术合并，最多 5 个，多的显示 +N）。</summary>
+    void ApplyBuffs()
+    {
+        foreach (var (id, row) in _rows)
+        {
+            var list = _buffList.GetValueOrDefault(id) ?? new();
+            var merged = list.GroupBy(b => b.Spell).Select(g => (
+                Spell: g.Key,
+                Icon: g.First().Icon,
+                Remaining: g.Any(b => b.Remaining < 0) ? -1 : g.Max(b => b.Remaining))).ToList();
+            string sig = string.Join(",", merged.Select(m => m.Spell + ":" + m.Icon));
+            if (_buffSig.GetValueOrDefault(id) == sig) continue;
+            _buffSig[id] = sig;
+
+            foreach (var c in row.Icons.GetChildren()) { row.Icons.RemoveChild(c); c.QueueFree(); }
+            _buffTime.Remove(id);
+            var timers = new List<(Label Label, double Left)>();
+            foreach (var m in merged.Take(8))
+            {
+                var tex = EffectIcon(m.Spell, m.Icon);
+                // 一列：图标 + 剩余秒数；tooltip 挂在列上（图标本身 MouseFilter=Ignore 就没法弹提示）
+                var cell = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass };
+                cell.AddThemeConstantOverride("separation", 0);
+                var img = new TextureRect
+                {
+                    Texture = tex, CustomMinimumSize = new Vector2(15, 15),
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    MouseFilter = MouseFilterEnum.Ignore,
+                };
+                cell.AddChild(img);
+                string name = EffectName(m.Spell, m.Icon);
+                var time = Ui.Text(m.Remaining < 0 ? "" : Seconds(m.Remaining), Ui.TextStyle.Caption, Palette.TextSecondary, 9);
+                time.HorizontalAlignment = HorizontalAlignment.Center;
+                time.MouseFilter = MouseFilterEnum.Ignore;
+                cell.AddChild(time);
+                cell.TooltipText = name + (m.Remaining < 0 ? "（永久）" : "");
+                row.Icons.AddChild(cell);
+                if (m.Remaining >= 0) timers.Add((time, m.Remaining));
+            }
+            if (timers.Count > 0) _buffTime[id] = timers;
+            if (merged.Count > 8)
+                row.Icons.AddChild(Ui.Text($"+{merged.Count - 8}", Ui.TextStyle.Caption, Palette.TextSecondary, 11));
+        }
+        _buffStamp = Time.GetTicksMsec() / 1000.0;
+    }
+
+    /// <summary>剩余秒数到文字：不到一分钟按秒，往上按分、按小时。</summary>
+    static string Seconds(double s) => s < 60 ? $"{Math.Ceiling(s):0}s" : s < 3600 ? $"{s / 60:0}m" : $"{s / 3600:0.0}h";
+
+    /// <summary>每秒把倒计时刷一遍（服务端每秒给一次新值，这里做本地平滑）。</summary>
+    public override void _Process(double delta)
+    {
+        if (_buffTime.Count == 0) return;
+        double elapsed = Time.GetTicksMsec() / 1000.0 - _buffStamp;
+        foreach (var (id, timers) in _buffTime)
+        {
+            if (!_rows.ContainsKey(id)) continue;
+            foreach (var (label, left) in timers)
+                if (IsInstanceValid(label)) label.Text = Seconds(Math.Max(0, left - elapsed));
+        }
+    }
+
+    Texture2D? EffectIcon(int spell, int icon)
+    {
+        var content = Session.Content;
+        if (content == null) return null;
+        var spells = content.Resources.TwoDA("spells");
+        var icons = content.Resources.TwoDA("effecticons");
+        string resref = spells.Get(spell, "IconResRef").ToLowerInvariant();
+        if (resref is "****" or "") resref = icons.Get(icon, "Icon").ToLowerInvariant();
+        return resref.Length == 0 ? null : content.Textures.Get(resref)?.Texture;
+    }
+
+    string EffectName(int spell, int icon)
+    {
+        var content = Session.Content;
+        if (content == null) return "";
+        var spells = content.Resources.TwoDA("spells");
+        int strref = spells.GetInt(spell, "Name", -1);
+        if (strref < 0)
+        {
+            var icons = content.Resources.TwoDA("effecticons");
+            strref = icons.GetInt(icon, "StrRef", -1);
+            if (strref < 0) return icons.Get(icon, "Label");
+        }
+        return NwnText.Strip(content.Resources.TlkString(unchecked((uint)strref)));
     }
 
     void Refresh()
@@ -170,7 +293,9 @@ public partial class PartyFrames : VBoxContainer
             _layout = layout;
             foreach (var c in GetChildren()) c.QueueFree();
             _rows.Clear();
+            _buffSig.Clear();
             foreach (var p in State.Party) _rows[p.Id] = Build(p);
+            ApplyBuffs();
         }
         foreach (var p in State.Party)
         {
@@ -184,8 +309,9 @@ public partial class PartyFrames : VBoxContainer
 
     static StyleBoxFlat WithBorder(StyleBoxFlat s) { s.BorderColor = Palette.Accent; return s; }
 
-    (Bar, TextureRect, Label, PanelContainer) Build(Vitals p)
+    (Bar, TextureRect, Label, PanelContainer, HBoxContainer) Build(Vitals p)
     {
+        // 卡片宽度回到原来的 214：效果图标挪到框**外面**了
         var row = new PanelContainer { MouseFilter = MouseFilterEnum.Stop, CustomMinimumSize = new Vector2(214, 0) };
         Ui.Glass(row, Styles.Hud(6, 8));
         uint id = p.Id;
@@ -213,8 +339,17 @@ public partial class PartyFrames : VBoxContainer
         var bar = new Bar { CustomMinimumSize = new Vector2(0, 7), ShowText = false, Radius = 3 };
         col.AddChild(bar);
         row.TooltipText = p.Associate switch { 1 => "Henchman", 2 => "Animal companion", 3 => "Familiar", 4 => "Summoned", 5 => "Dominated", _ => p.Pc ? "Party member" : "" };
-        AddChild(row);
-        return (bar, portrait, name, row);
+
+        // 效果图标挂在卡片**框外**右侧，从左到右排（框内只留头像/名字/血条）
+        var outer = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        outer.AddThemeConstantOverride("separation", 6);
+        outer.AddChild(row);
+        var icons = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        icons.AddThemeConstantOverride("separation", 2);
+        icons.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        outer.AddChild(icons);
+        AddChild(outer);
+        return (bar, portrait, name, row, icons);
     }
 }
 

@@ -17,6 +17,31 @@ public sealed partial class World
 {
     public const float HeartbeatInterval = 6f;
 
+    /// <summary>
+    /// 便利性调整（mod）：戏法（0 环）无限次。由宿主按玩家设置开关，直接影响施法位判定；
+    /// 只对 PC 生效。默认关闭。
+    /// </summary>
+    public bool UnlimitedCantrips;
+
+    /// <summary>
+    /// 选装 mod「传奇攻击次数」（选项 → 便利性调整，默认关）：传奇等级给的 BAB 也计入迭代攻击，
+    /// 武僧不再走 3 点快速进程，即无冬之夜 2 的成长方式。由宿主按玩家设置开关。
+    /// </summary>
+    public bool EpicAttackProgression;
+
+    /// <summary>
+    /// 选装 mod「卷宗全表选法术」（选项 → 便利性调整，默认关）：卷宗升级时从 cls_spell_archv 的
+    /// 全部条目选（含 Advanced Learning 与纯奥术），不再只列 AL=0 的牧师/普通表。
+    /// 只影响升级；抄录仍按「只能学神术」的规则走。
+    /// </summary>
+    public bool ArchvAllSpells;
+
+    /// <summary>
+    /// 选装 mod「5 版风格准备」（选项 → 便利性调整，默认关）：准备型职业只准备「种类」，
+    /// 同环不重复；施放任意已准备的法术时按环位扣一次法术位，而不是消耗某个具体准备的次数。
+    /// </summary>
+    public bool FiveESpellPrep;
+
     readonly Dictionary<uint, GameObject> _objects = new();
     readonly Dictionary<string, List<GameObject>> _byTag = new(StringComparer.OrdinalIgnoreCase);
     uint _nextId = 1;
@@ -276,6 +301,9 @@ public sealed partial class World
     public void Jump(GameObject o, Location loc)
     {
         if (Get(loc.Area) is not Area area) return;
+        // 临时诊断：谁把谁跳到哪里（排查「一动就被传送回去」这类问题）
+        if (o is Creature dbg && dbg.IsPC)
+            Console.WriteLine($"[jump] {dbg.Name} {o.Area?.ResRef} -> {area.ResRef} at {loc.Position.X:0.0},{loc.Position.Y:0.0},{loc.Position.Z:0.0}");
         if (o is Creature { IsPC: true } jumper) System<Requests.BarterService>().Interrupt(jumper);
         // Landing from a jump is a standing stop: the idle stance out of combat (Creature.IdleStance).
         if (o is Creature lander) lander.IdleStance = !lander.InCombat;
@@ -295,9 +323,37 @@ public sealed partial class World
             ObjectChanged?.Invoke(o);
         }
         else AddToArea(o, area, pos, loc.FacingDegrees * MathF.PI / 180f);
+        // 落点正好在某个触发器里时，**不触发**它的 OnEnter，只记成「已经在里面」。
+        // 原版就是这样：传送/跳跃「出现」在触发器里不会引发进入事件（Swordflight 第三章的船甲板
+        // 到达航点就在返回船舱的 AreaTransition 触发器里，不这样处理会被立刻弹回去）。
+        if (o is Creature landed && landed.Area == area) SeedTriggers(area, landed);
         AreaTransition?.Invoke(o, area);
         if (o is Creature mover && from != null && from != area) CreatureLeftArea?.Invoke(mover, from);
     }
+
+    /// <summary>
+    /// 记下某只生物此刻所在的触发器（不跑 OnEnter）：传送落点/刚放进区域时用，
+    /// 免得「出现」在触发器里被当成「走进来」。同时也把已经不在里面的触发器清掉，但不跑 OnExit。
+    /// </summary>
+    void SeedTriggers(Area area, Creature c)
+    {
+        var triggers = area.TriggerCache ??= area.Objects.OfType<Trigger>().ToArray();
+        int seeded = 0;
+        foreach (var t in triggers)
+        {
+            if (t.IsDestroyed || t.Area != area) continue;
+            if (t.Contains(c.Position)) { t.Inside.Add(c.Id); seeded++; }
+            else t.Inside.Remove(c.Id);
+        }
+        // 临时诊断
+        if (c.IsPC) Console.WriteLine($"[seed] {c.Name} in {area.ResRef} at {c.Position.X:0.0},{c.Position.Y:0.0},{c.Position.Z:0.0} seeded={seeded}/{triggers.Length}");
+    }
+
+    /// <summary>
+    /// 玩家跨区域是「延迟进入」（等客户端渲染完才真正落地，见 GameServer.AreaLoading），
+    /// 落地点不是 Jump 里设的那一下，所以真正放到区域里之后要再记一次，见 GameServer.CommitAreaEntry。
+    /// </summary>
+    public void SeedTriggersAtLanding(Area area, Creature c) => SeedTriggers(area, c);
 
     /// <summary>A creature jumped from an area to another (its player's client may still be loading the new one).</summary>
     public event Action<Creature, Area>? CreatureLeftArea;
@@ -382,6 +438,20 @@ public sealed partial class World
 
     /// <summary>Advances the simulation by <paramref name="dt"/> seconds.</summary>
     public void Step(float dt)
+    {
+        long tickStart = Environment.TickCount64;
+        try
+        {
+            StepCore(dt);
+        }
+        finally
+        {
+            long ms = Environment.TickCount64 - tickStart;
+            if (ms >= 20) Diagnostics.PerfLog.Append($"[tick] {ms} ms");
+        }
+    }
+
+    void StepCore(float dt)
     {
         Time += dt;
         Clock.Advance(dt);
@@ -570,6 +640,8 @@ public sealed partial class World
             }
             else if (inside && t.Inside.Add(c.Id))
             {
+                // 临时诊断：记录触发器进入（谁、哪个触发器、跑哪个脚本）
+                Console.WriteLine($"[trig] {c.Name} entered '{t.Tag}' in {area.ResRef} script='{t.Script("ScriptOnEnter")}' at {c.Position.X:0.0},{c.Position.Y:0.0},{c.Position.Z:0.0}");
                 RunEvent(t, "ScriptOnEnter", new EventContext().Set("Entering", c.Id));
                 TriggerEntered?.Invoke(t, c);
             }

@@ -44,8 +44,12 @@ public static partial class CreatureRules
         if (master.Area is not { } area) return null;
         bool familiar = associateType == NwRules.AssociateFamiliar;
         int type = familiar ? master.FamiliarType : master.CompanionType;
-        if (type < 0 || type == 255) type = 0;
-        var baseRef = w.Resources.TwoDA(familiar ? "hen_familiar" : "hen_companion").Get(type, "BASERESREF");
+        bool pnp = familiar && FamiliarTables.IsPnp(w, master);
+        string table = familiar ? FamiliarTables.For(w, master) : "hen_companion";
+        if (familiar && (type < 0 || type == 255 || !FamiliarTables.Valid(w, pnp, type)))
+            type = FamiliarTables.Default(w, pnp);
+        if (!familiar && (type < 0 || type == 255)) type = 0;
+        var baseRef = w.Resources.TwoDA(table).Get(type, "BASERESREF");
         if (baseRef.Length == 0) return null;
 
         Creature? summoned = null;
