@@ -647,6 +647,7 @@ public sealed partial class CastSpellAction : GameAction
                 return;
             }
             world.System<SpellSystem>().RunImpact(caster, info);
+            if (caster is Creature sharer) Combat.ForkCompanion.Share(world, sharer, info, Spell, FeatId);
         }
         // The original's 1 ms flight (a speed of zero or less) lands in the same update as the release.
         SafeProjectile(world, owner);

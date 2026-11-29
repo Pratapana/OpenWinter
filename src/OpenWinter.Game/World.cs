@@ -396,6 +396,7 @@ public sealed partial class World
                 {
                     var before = c.Position;
                     Movement.Step(this, c, dt);
+                    Combat.ForkCompanion.CheckShared(this, c);
                     if (c.Position != before)
                     {
                         Triggers(area, c);

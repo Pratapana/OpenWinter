@@ -200,6 +200,9 @@ public static partial class CreatureRules
         c.CurrentHitPoints = c.MaxHitPoints;
         RestoreSpells(w, c);
         RestoreFeatUses(w, c);
+        // A module's "until you rest" marks (a fork convention, e.g. a fallen companion that can't be called back yet).
+        foreach (var name in c.Locals.Ints.Keys.Where(k => k.StartsWith("OW_UNTIL_REST_", StringComparison.Ordinal)).ToList())
+            c.Locals.Ints.Remove(name);
         w.MarkChanged(c);
     }
 

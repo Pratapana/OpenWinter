@@ -306,6 +306,19 @@ public sealed class UseFeatAction : GameAction
         if (!UseFeatEvent(world, c, Feat, SubFeat, Target, TargetLocation)) return ActionStatus.Failed;
         var feats = world.Resources.TwoDA("feat");
         int spell = SubFeat > 0 ? SubFeat : feats.GetInt(Feat, "SPELLID", -1);
+        int casterLevel = c.TotalLevel;
+        if (Feat == Combat.ForkCompanion.FeatKnack)
+        {
+            // Only a spell picked from the knack's own list; the first one is the choice, and it costs no use to be refused.
+            var why = SubFeat <= 0 ? "Pick the spell from the feat's list." : Combat.ForkCompanion.KnackRefusal(world, c, spell);
+            if (why != null)
+            {
+                if (c.IsPC) world.Output?.SendMessage(c, why);
+                return ActionStatus.Failed;
+            }
+            Combat.ForkCompanion.KnackChosen(c, spell);
+            casterLevel = Combat.ForkCompanion.KnackCasterLevel(world, c);
+        }
         // Native turn_queue: Turn Undead spends its use at the end of preparation,
         // not when it enters the queue. Other feat families remain unmeasured.
         if (Feat != NwRules.FeatTurnUndead || spell < 0)
@@ -325,7 +338,7 @@ public sealed class UseFeatAction : GameAction
         // Feat spells are cast like spell-like abilities (no slot) at the feat's target.
         _cast = new Spells.CastSpellAction
         {
-            Spell = spell, Target = Target, TargetLocation = TargetLocation, FeatId = Feat, CasterLevel = c.TotalLevel,
+            Spell = spell, Target = Target, TargetLocation = TargetLocation, FeatId = Feat, CasterLevel = casterLevel,
             Class = -1, Cheat = true,
         };
         return _cast.Step(world, owner, dt);
