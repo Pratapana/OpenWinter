@@ -137,6 +137,11 @@ public static class AbilityRequests
         int sub = r.Int("sub", 0);
         if (sub != 0 && !SubOptions(w, feat).Any(s => s.Id == sub)) return; // only the feat's own sub-radial choices
         if (!Aim(r, out var target, out var location)) return;
+        if (feat == Combat.FiveFootStep.Feat) // at once, so whatever the character is doing goes on
+        {
+            Combat.FiveFootStep.Take(w, pc, w.Get(target) is { } at ? at.Position : location.Position);
+            return;
+        }
         ActionQueues.EnqueuePlayerTask(w, pc, new Scripting.Functions.UseFeatAction { Feat = feat, SubFeat = sub, Target = target, TargetLocation = location });
         w.System<AbilitiesFeed>().Soon(pc);
     }

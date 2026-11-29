@@ -268,6 +268,11 @@ public sealed class UseFeatAction : GameAction
     /// </summary>
     public static void Order(World world, Creature self, int feat, int subFeat, uint target, Location location)
     {
+        if (feat == Combat.FiveFootStep.Feat)
+        {
+            if (CreatureRules.OwnsFeat(world, self, feat)) Combat.FiveFootStep.Take(world, self, world.Get(target) is { } at ? at.Position : location.Position);
+            return;
+        }
         if (world.Get(target) != null && IsMeleeFeat(world, feat) && CreatureRules.HasFeat(world, self, feat)
             && Combat.AttackAction.Retarget(world, self, target))
         {

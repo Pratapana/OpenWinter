@@ -13,4 +13,8 @@ public sealed partial class Creature
     /// the clients are sent Position plus this.
     /// </summary>
     public float FlightAltitude;
+
+    /// <summary>When this creature last walked (a 5-foot step doesn't count), and its 5-foot steps this round.</summary>
+    public double LastWalkAt = double.NegativeInfinity, StepRoundStart = double.NegativeInfinity, StepRootUntil = double.NegativeInfinity;
+    public int StepsThisRound;
 }
