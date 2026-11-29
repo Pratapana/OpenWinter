@@ -115,7 +115,7 @@ public static class AbilityRequests
         return effect == null || effect.Ints[1] != 0 ? null : effect;
     }
 
-    /// <summary>同步客户端的 DND3R 规则集开关：{pnp = 回合动作, armor = 护甲/盾牌加值, powerAttack = 猛力攻击挡位}。</summary>
+    /// <summary>同步客户端的 DND3R 规则集开关：{pnp = 回合动作, armor = 护甲/盾牌加值, powerAttack = 猛力攻击挡位, skillBonuses = 翻滚/法术辨识不加成}。</summary>
     [ClientRequest("turn-rules")]
     static void TurnRules(Request r)
     {
@@ -125,6 +125,7 @@ public static class AbilityRequests
         Combat.RulesToggles.PnpArmorBonus = r.Bool("armor");
         Combat.RulesToggles.PnpPowerAttack = r.Bool("powerAttack");
         Combat.RulesToggles.PnpExpertise = r.Bool("expertise");
+        Combat.RulesToggles.PnpSkillBonuses = r.Bool("skillBonuses");
         Combat.RulesToggles.PnpCritNoStack = r.Bool("critNoStack");
         Combat.RulesToggles.PnpFamiliars = r.Bool("pnpFamiliars");
         Combat.RulesToggles.LooseManeuverRecovery = r.Bool("looseManeuverRecovery");
@@ -678,7 +679,7 @@ public static class AbilityRequests
             itemHeight = groundItem == null ? 0 : w.Inventory.Footprint(groundItem).H,
             equipGround = groundItem != null && equipmentSlots != 0,
             equipOffhand = groundItem != null && (equipmentSlots & (EquipSlot.RightHand | EquipSlot.LeftHand)) == (EquipSlot.RightHand | EquipSlot.LeftHand)
-                && !w.Inventory.Rules.IsTwoHanded(groundItem.BaseItem, pc.Size),
+                && !w.Inventory.Rules.IsTwoHanded(groundItem.BaseItem, pc),
             locked = lockable?.IsLocked == true,
             lockable = lockable?.Lock.Lockable == true,
             keyRequired = lockable?.KeyRequiredFlag == true,

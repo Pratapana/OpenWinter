@@ -55,6 +55,7 @@ public sealed partial class GameServer
                 EpicAttackProgression = old.EpicAttackProgression,
                 ArchvAllSpells = old.ArchvAllSpells,
                 FiveESpellPrep = old.FiveESpellPrep,
+                BuffInstant = old.BuffInstant,
             };
             next.System<PersistenceSystem>().RootOverride = old.System<PersistenceSystem>().RootOverride;
             if (old.Scripts != null)
