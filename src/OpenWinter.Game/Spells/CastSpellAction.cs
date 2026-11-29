@@ -289,6 +289,7 @@ public sealed partial class CastSpellAction : GameAction
             if (c.IsPC && c.PolymorphForm != null) return false;
             _slot = SpellSlots.Find(world, c, Spell, MetaMagic, Class, DomainLevel, Spontaneous, anyMetaInClass: FromPlayer);
             if (_slot == null) return Feedback(world, owner, "You cannot cast that spell now.");
+            if (!Rules.ForkSchools.MayCast(world, c, _slot.Class, Spell)) return Feedback(world, owner, "That school of magic is prohibited to you.");
         }
         if (!Fake && owner is Creature cc && UsesSlot)
         {

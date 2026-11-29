@@ -263,7 +263,7 @@ public static partial class ProgressionRules
                     ? KnownCount(w, cls, cc.Level, lvl) - KnownCount(w, cls, cc.Level - 1, lvl)
                     : KnownCount(w, cls, cc.Level, lvl) - cc.KnownSpells[lvl].Count;
                 if (need <= 0) continue;
-                var options = ClassSpells(w, cls, lvl).Where(sp => !cc.KnownSpells[lvl].Contains(sp)).ToList();
+                var options = ClassSpells(w, cls, lvl).Where(sp => !cc.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
                 pick.PerLevel[lvl] = Math.Min(need, options.Count);
                 pick.Choices[lvl] = options;
             }
@@ -279,12 +279,12 @@ public static partial class ProgressionRules
             int school = cc.School;
             if (cc.Level == 1)
             {
-                var cantrips = ClassSpells(w, cls, 0, school).Where(sp => !cc.KnownSpells[0].Contains(sp)).ToList();
+                var cantrips = ClassSpells(w, cls, 0, school).Where(sp => !cc.KnownSpells[0].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
                 if (cantrips.Count > 0) pick.Granted[0] = cantrips;
                 // 卷宗的 classes.2da 里 SpellcastingAbil 是空的，但它按智力算（PRC 用 ABILITY_INTELLIGENCE）
                 int ability = archivist ? NwRules.AbilityInt : NwRules.AbilityFromLabel(Classes(w).Get(cls, "SpellcastingAbil"));
                 int mod = ability >= 0 ? CreatureRules.Modifier(CreatureRules.AbilityScore(w, s, ability, baseOnly: true)) : 0;
-                var options = ClassSpells(w, cls, 1, school).Where(sp => !cc.KnownSpells[1].Contains(sp)).ToList();
+                var options = ClassSpells(w, cls, 1, school).Where(sp => !cc.KnownSpells[1].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
                 pick.PerLevel[1] = Math.Min(Math.Max(0, 3 + mod), options.Count);
                 pick.Choices[1] = options;
             }
@@ -294,7 +294,7 @@ public static partial class ProgressionRules
                 int available = 0;
                 for (int lvl = 0; lvl <= pick.MaxLevel; lvl++)
                 {
-                    var options = ClassSpells(w, cls, lvl, school).Where(sp => !cc.KnownSpells[lvl].Contains(sp)).ToList();
+                    var options = ClassSpells(w, cls, lvl, school).Where(sp => !cc.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
                     if (options.Count == 0) continue;
                     pick.Choices[lvl] = options;
                     available += options.Count;
