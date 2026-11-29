@@ -91,6 +91,7 @@ public sealed partial class CreatureCombatRules
                 case CombatK.IpDecreasedEnhancement or CombatK.IpDecreasedAttack: penalty += Math.Abs(Value(p)); break;
             }
         }
+        if (OtherEnd(a) is var (weapon, other)) best = Math.Max(other, weapon.Locals.Ints.GetValueOrDefault(ForkClassRules.SecondEndAttackLocal));
         return Math.Max(best, EnchantArrow(a)) - penalty;
     }
 

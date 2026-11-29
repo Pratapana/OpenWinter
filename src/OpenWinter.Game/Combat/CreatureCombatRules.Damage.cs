@@ -41,7 +41,7 @@ public sealed partial class CreatureCombatRules
         // Not multiplied.
         if (critical)
         {
-            foreach (var p in Props(WeaponItem(a)))
+            foreach (var p in Props(OtherEnd(a) == null ? WeaponItem(a) : null))
                 if (p.Type == CombatK.IpMassiveCriticals) d.Add(baseType, RollDamageCost(a.Dice, p.CostTableValue));
             if (HasWeaponFeat(c, s, WeaponFeat.OverwhelmingCritical)) d.Add(baseType, a.Dice.Roll(Math.Max(1, mult - 1), 6));
         }
@@ -267,6 +267,19 @@ public sealed partial class CreatureCombatRules
     public Dictionary<int, int> ItemDamageBonuses(Item? item, AttackContext a, int baseType)
     {
         var result = new Dictionary<int, int>();
+        void Take(int typeRow, int costRow)
+        {
+            int bits = ItemPropertyRules.DamageTypeBits(typeRow);
+            if (bits == 0) return;
+            if ((bits & CombatK.PhysicalDamage) == CombatK.PhysicalDamage) bits = baseType; // "physical"
+            int amount = RollDamageCost(a.Dice, costRow);
+            result[bits] = Math.Max(result.GetValueOrDefault(bits), amount);
+        }
+        if (item != null && OtherEnd(a)?.Weapon == item)
+        {
+            foreach (var (type, cost) in ForkClassRules.OtherEndDamageBonuses(item)) Take(type, cost);
+            return result;
+        }
         foreach (var p in Props(item))
         {
             int typeRow;
@@ -279,11 +292,7 @@ public sealed partial class CreatureCombatRules
                     break;
                 default: continue;
             }
-            int bits = ItemPropertyRules.DamageTypeBits(typeRow);
-            if (bits == 0) continue;
-            if ((bits & CombatK.PhysicalDamage) == CombatK.PhysicalDamage) bits = baseType; // "physical"
-            int amount = RollDamageCost(a.Dice, p.CostTableValue);
-            result[bits] = Math.Max(result.GetValueOrDefault(bits), amount);
+            Take(typeRow, p.CostTableValue);
         }
         return result;
     }

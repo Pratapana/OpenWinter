@@ -347,7 +347,9 @@ public static class ForkClassRules
     /// A double weapon's two ends (tabletop rules; classic keeps one enhancement for the whole item). The item local OW_END2 is
     /// the other end's enhancement plus one (unset or 0: the same as the first end, as in the original). The other end is the
     /// one an off-hand attack strikes with, and the one an extra attack (Flurry of Strikes) or a throw uses while the
-    /// creature's local OW_END is 1. Returns the enhancement to use instead of the item's own, or null.
+    /// creature's local OW_END is 1. An end with its own enhancement is enchanted on its own: its attack bonus is that
+    /// enhancement or OW_END2_ATK, its damage bonuses are <see cref="OtherEndDamageBonuses"/>, and the first end's attack,
+    /// damage and massive critical properties don't carry over. Returns the enhancement to use instead of the item's own, or null.
     /// </summary>
     public static int? OtherEndEnhancement(World w, Creature attacker, Item? weapon, bool offHand, bool extra)
     {
@@ -355,6 +357,23 @@ public static class ForkClassRules
         int second = weapon.Locals.Ints.GetValueOrDefault(SecondEndLocal);
         if (second <= 0) return null;
         return offHand || (extra && attacker.Locals.Ints.GetValueOrDefault(EndLocal) == 1) ? second - 1 : null;
+    }
+
+    public const string SecondEndBonusLocal = "OW_END2_BONUS", SecondEndAttackLocal = "OW_END2_ATK";
+
+    /// <summary>
+    /// The other end's own damage bonuses, from the item string local OW_END2_BONUS: "type:bonus" pairs separated by
+    /// commas, the two numbers ItemPropertyDamageBonus takes (IP_CONST_DAMAGETYPE_* and IP_CONST_DAMAGEBONUS_*).
+    /// Pairs that don't read as two numbers are skipped.
+    /// </summary>
+    public static IEnumerable<(int TypeRow, int CostRow)> OtherEndDamageBonuses(Item weapon)
+    {
+        foreach (var pair in weapon.Locals.Strings.GetValueOrDefault(SecondEndBonusLocal, "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = pair.Split(':', StringSplitOptions.TrimEntries);
+            if (parts.Length == 2 && int.TryParse(parts[0], out int type) && int.TryParse(parts[1], out int cost) && type >= 0 && cost >= 0)
+                yield return (type, cost);
+        }
     }
 
     /// <summary>

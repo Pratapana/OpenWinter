@@ -367,8 +367,15 @@ public sealed partial class CreatureCombatRules : ICombatRules
                 case CombatK.IpDecreasedEnhancement: penalty += Math.Abs(Value(p)); break;
             }
         }
-        if (ForkClassRules.OtherEndEnhancement(_w, a.Attacker, WeaponItem(a) ?? a.Attacker.Equipment.GetValueOrDefault(EquipSlot.RightHand), a.OffHand, a.ExtraAttack) is int other) best = other;
+        if (OtherEnd(a) is var (_, other)) best = other;
         return best - penalty;
+    }
+
+    /// <summary>The double weapon and its other end's enhancement, when this attack strikes with that end.</summary>
+    (Item Weapon, int Enhancement)? OtherEnd(AttackContext a)
+    {
+        var weapon = WeaponItem(a) ?? a.Attacker.Equipment.GetValueOrDefault(EquipSlot.RightHand);
+        return ForkClassRules.OtherEndEnhancement(_w, a.Attacker, weapon, a.OffHand, a.ExtraAttack) is int e ? (weapon!, e) : null;
     }
 
     /// <summary>Highest arcane archer Enchant Arrow bonus (applies to arrows from bows).</summary>

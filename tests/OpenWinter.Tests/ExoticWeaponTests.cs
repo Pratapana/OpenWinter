@@ -227,4 +227,40 @@ public class ExoticWeaponTests
         w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         Assert.Null(ForkClassRules.OtherEndEnhancement(w, pc, staff, true, false));          // classic: one enhancement for the item
     }
+
+    [DataFact]
+    public void ADoubleWeaponsOtherEndHasItsOwnAttackAndDamageBonuses()
+    {
+        var (fx, pc, w, rules) = Setup(); using var _ = fx;
+        const int Fire = 10, Acid = 6, OneD6 = 7, Two = 2;                                  // IP_CONST_DAMAGETYPE_* / DAMAGEBONUS_*
+        var staff = Weapon(w, TwoBladed);
+        staff.Properties.Clear();
+        staff.Properties.Add(new OpenWinter.Game.Scripting.ItemProperty { Type = CombatK.IpEnhancement, CostTableValue = 4 });
+        staff.Properties.Add(new OpenWinter.Game.Scripting.ItemProperty { Type = CombatK.IpDamageBonus, SubType = Acid, CostTable = 4, CostTableValue = Two });
+        pc.Equipment[EquipSlot.RightHand] = staff;
+        var main = Ctx(w, pc, staff, false);
+        var off = Ctx(w, pc, staff, true);
+        int acid = Assert.Single(rules.ItemDamageBonuses(staff, main, 1)).Key;
+        Assert.Equal(4, rules.WeaponAttackBonus(off));                                      // no OW_END2: both ends alike
+        Assert.Equal(acid, Assert.Single(rules.ItemDamageBonuses(staff, off, 1)).Key);
+
+        staff.Locals.Ints[ForkClassRules.SecondEndLocal] = 2;                               // the other end is +1, nothing else
+        Assert.Equal(4, rules.WeaponAttackBonus(main));
+        Assert.Equal(1, rules.WeaponAttackBonus(off));                                      // the attack roll uses that end too
+        Assert.Equal(1, rules.Enhancement(off));
+        Assert.Empty(rules.ItemDamageBonuses(staff, off, 1));                               // the first end's acid stays there
+        Assert.Equal(2, Assert.Single(rules.ItemDamageBonuses(staff, main, 1)).Value);
+
+        staff.Locals.Strings[ForkClassRules.SecondEndBonusLocal] = $"{Fire}:{OneD6}, junk, 5:";
+        staff.Locals.Ints[ForkClassRules.SecondEndAttackLocal] = 3;
+        var fire = Assert.Single(rules.ItemDamageBonuses(staff, off, 1));
+        Assert.NotEqual(acid, fire.Key);
+        Assert.Equal(3, fire.Value);                                                        // 1d6 on the middle die
+        Assert.Equal(3, rules.WeaponAttackBonus(off));                                      // the better of +1 and attack +3
+        Assert.Equal(1, rules.Enhancement(off));                                            // an attack bonus is not enhancement
+
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Equal(4, rules.WeaponAttackBonus(off));
+        Assert.Equal(acid, Assert.Single(rules.ItemDamageBonuses(staff, off, 1)).Key);
+    }
 }
