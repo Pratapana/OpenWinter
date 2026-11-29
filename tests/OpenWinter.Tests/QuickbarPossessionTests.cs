@@ -31,7 +31,8 @@ public class QuickbarPossessionTests
             Request(kind);
             var notices = ModuleTransitionTests.Fixture.Drain(client).Where(p => (MessageType)p[0] == MessageType.Notify)
                 .Select(p => NotifyMessage.Read(new MessageReader(p))).Where(n => n.Kind == kind).ToList();
-            var notice = Assert.Single(notices);
+            // A change just before may have scheduled an early push of the same kind (AbilitiesFeed.Soon): the last one answers.
+            var notice = notices.Last();
             Assert.Equal(session.Creature!.Id, notice.Subject);
             return JsonSerializer.Deserialize<JsonElement>(notice.Json);
         }

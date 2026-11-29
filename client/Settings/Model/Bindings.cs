@@ -160,7 +160,7 @@ public static class ActionCatalog
             new(Journal, "Journal", "Windows", [K("J")]),
             new(Map, "Map", "Windows", [K("M")]),
             new(Spellbook, "Spellbook", "Windows", [K("B")]),
-            new(QuickCast, "Quick cast", "Windows", [K("Z")]),
+            new(QuickCast, "Quick cast", "Windows", [K("Y")]),
             new(PlayerList, "Player list (PvP)", "Windows", [K("P")]),
             new(QuickChat, "Quick chat", "Windows", [K("V")]),
             new(Options, "Options", "Windows", [K("O")]),

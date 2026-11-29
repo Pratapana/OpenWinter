@@ -156,7 +156,8 @@ public sealed class ContainerService : IWorldSystem
         // Into a chosen backpack cell ({x, y}: dragged there), else wherever it fits.
         if (Cell(r) is { } cell) r.World.Inventory.MoveToCell(item, r.Player, cell.Item1, cell.Item2, actor: r.Player);
         else r.World.Inventory.MoveTo(item, r.Player, actor: r.Player, source: container);
-        self.Refresh(r.Player);
+        // A companion's pack has no placeable events to refresh it; a placeable already publishes through them.
+        if (container is Creature) self.Refresh(r.Player);
     }
 
     /// <summary>Takes everything (the loot window's "Take all").</summary>
@@ -167,7 +168,8 @@ public sealed class ContainerService : IWorldSystem
         if (self.OpenFor(r.Player) is not { } container) return;
         foreach (var item in r.World.Inventory.Items(container).ToList())
             r.World.Inventory.MoveTo(item, r.Player, actor: r.Player, source: container);
-        self.Refresh(r.Player);
+        // A companion's pack has no placeable events to refresh it; a placeable already publishes through them.
+        if (container is Creature) self.Refresh(r.Player);
     }
 
     [ClientRequest("container-put")]
@@ -178,7 +180,8 @@ public sealed class ContainerService : IWorldSystem
         if (!r.Owns(item) || r.Player.Equipment.ContainsValue(item)) return;
         if (Cell(r) is { } cell) r.World.Inventory.MoveToCell(item, container, cell.Item1, cell.Item2, actor: r.Player);
         else r.World.Inventory.MoveTo(item, container, actor: r.Player, source: r.Player);
-        self.Refresh(r.Player);
+        // A companion's pack has no placeable events to refresh it; a placeable already publishes through them.
+        if (container is Creature) self.Refresh(r.Player);
     }
 
     [ClientRequest("container-close")]

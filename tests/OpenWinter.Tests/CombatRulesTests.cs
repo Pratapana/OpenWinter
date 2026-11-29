@@ -1260,7 +1260,7 @@ public class CombatRulesTests
         Equip(f, a, Longsword, EquipSlot.RightHand);
         var t = Target(f, new Vector3(11, 10, 0));
         t.Scripts["ScriptAttacked"] = "none";
-        f.Dice(15, 5);
+        f.Dice(20, 15, 5); // going into combat rolls initiative first (20 or more: the first blow at the earliest, 0.2 s)
         f.Combat.Attack(a, t);
         for (int i = 0; i < 3; i++) f.W.Step(0.1f); // the swing, 0.2 s into the round
         var swing = Assert.Single(f.Output.Attacks);
