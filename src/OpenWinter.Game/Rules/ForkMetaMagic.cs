@@ -175,19 +175,30 @@ public static class ForkMetaMagic
         return bits;
     }
 
-    /// <summary>The creature local the Sudden Empower and Sudden Maximize abilities set: the metamagic the next spell cast from a slot gets for free.</summary>
+    /// <summary>
+    /// The creature local the Sudden ... abilities (Complete Arcane) set: METAMAGIC bits, each one bit, that the next spell cast from a slot
+    /// gets for free.
+    /// </summary>
     public const string SuddenLocal = "OW_SUDDEN_META";
 
     /// <summary>
-    /// Takes the pending Sudden metamagic (Empower or Maximize) for this cast: only when the slot's spell has no metamagic of its own and the spell
-    /// can take it. The pending choice is used up either way.
+    /// The pending Sudden metamagic a cast of this spell would get: the bits the spell can take and its slot doesn't have already
+    /// (a Sudden feat works on any spell, so it adds to the slot's own metamagic).
     /// </summary>
+    public static int PendingSudden(World w, Creature c, int spell, int slotMeta) =>
+        !c.Locals.Ints.TryGetValue(SuddenLocal, out int pending) || pending == 0 || Classic(w) ? 0
+            : pending & Spells.SpellTable.MetaMagicMask(w, spell) & ~slotMeta;
+
+    /// <summary><see cref="PendingSudden"/>, using up what it gives; the rest waits for a spell that can take it.</summary>
     public static int TakeSudden(World w, Creature c, int spell, int slotMeta)
     {
-        if (!c.Locals.Ints.TryGetValue(SuddenLocal, out int meta) || meta == 0) return 0;
-        c.Locals.Ints.Remove(SuddenLocal);
-        if (Classic(w) || slotMeta != 0 || (Spells.SpellTable.MetaMagicMask(w, spell) & meta) != meta) return 0;
-        return meta;
+        int taken = PendingSudden(w, c, spell, slotMeta);
+        if (taken == 0) return 0;
+        int left = c.Locals.Ints.GetValueOrDefault(SuddenLocal) & ~taken;
+        if (left != 0) c.Locals.Ints[SuddenLocal] = left;
+        else c.Locals.Ints.Remove(SuddenLocal);
+        c.Locals.Touch(SuddenLocal);
+        return taken;
     }
 
     /// <summary>Spell levels the creature's feats take off a metamagic's cost.</summary>
