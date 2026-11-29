@@ -57,6 +57,7 @@ public static class PackageBuilder
             ch.Domain2 = d2;
         }
         if (plan.PickSchool && ch.School < 0) ch.School = Math.Max(0, packages.GetInt(pkg, "School", 0));
+        if (plan.PickSchool && ch.Barred.Count == 0) ch.Barred = Rules.ForkSchools.DefaultBarred(w, ch.School);
 
         if (fillSkills && ch.Skills.Count == 0)
         {
@@ -147,7 +148,8 @@ public static class PackageBuilder
     {
         Class = p.Class, Ability = p.Ability, Skills = new(p.Skills), Feats = new(p.Feats),
         Spells = p.Spells.ToDictionary(k => k.Key, k => new List<int>(k.Value)),
-        Domain1 = p.Domain1, Domain2 = p.Domain2, School = p.School, Familiar = p.Familiar, Companion = p.Companion,
+        Domain1 = p.Domain1, Domain2 = p.Domain2, School = p.School, Barred = new(p.Barred), NoBarred = p.NoBarred,
+        Familiar = p.Familiar, Companion = p.Companion,
         FamiliarName = p.FamiliarName, CompanionName = p.CompanionName, Package = p.Package,
     };
 

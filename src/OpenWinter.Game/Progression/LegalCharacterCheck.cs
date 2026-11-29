@@ -55,6 +55,7 @@ public static class LegalCharacterCheck
                 Class = cls,
                 Ability = e.Has("LvlStatAbility") ? (int)e.GetInt("LvlStatAbility") : -1,
                 Domain1 = final?.Domain1 ?? -1, Domain2 = final?.Domain2 ?? -1, School = final?.School ?? -1,
+                Barred = new(final?.Barred ?? []), NoBarred = final == null || final.Barred.Count == 0,
             };
             var ranks = e.GetList("SkillList");
             for (int sk = 0; sk < ranks.Count; sk++) if (ranks[sk].GetInt("Rank") is > 0 and var r) ch.Skills[sk] = (int)r;

@@ -282,7 +282,7 @@ public static class ChargenData
                 choices = s.Choices.ToDictionary(k => k.Key.ToString(), k => k.Value),
                 granted = s.Granted.ToDictionary(k => k.Key.ToString(), k => k.Value),
             }).ToArray(),
-            pickDomains = p.PickDomains, pickSchool = p.PickSchool, pickFamiliar = p.PickFamiliar, pickCompanion = p.PickCompanion,
+            pickDomains = p.PickDomains, pickSchool = p.PickSchool, barredSchools = p.BarredSchools, pickFamiliar = p.PickFamiliar, pickCompanion = p.PickCompanion,
             stats = hasClass ? new
             {
                 abilities = Enumerable.Range(0, 6).Select(i => CreatureRules.AbilityScore(w, a, i, baseOnly: true)).ToArray(),

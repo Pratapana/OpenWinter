@@ -19,6 +19,10 @@ public sealed class LevelChoice
     /// <summary>New known spells by spell level (spontaneous casters' picks, wizard spellbook additions).</summary>
     public Dictionary<int, List<int>> Spells = new();
     public int Domain1 = -1, Domain2 = -1, School = -1;
+    /// <summary>The schools a specialist gives up (tabletop rules): two, one for a diviner.</summary>
+    public List<int> Barred = new();
+    /// <summary>Set when replaying a character made without barred schools: don't ask for them.</summary>
+    public bool NoBarred;
     public int Familiar = -1, Companion = -1;
     public string FamiliarName = "", CompanionName = "";
     /// <summary>packages.2da row the build follows (recorded as StartingPackage at creation), or -1.</summary>
@@ -35,6 +39,8 @@ public sealed class LevelChoice
         c.Domain1 = Int(e, "domain1", -1);
         c.Domain2 = Int(e, "domain2", -1);
         c.School = Int(e, "school", -1);
+        if (e.TryGetProperty("barred", out var barred) && barred.ValueKind == JsonValueKind.Array)
+            foreach (var v in barred.EnumerateArray().Take(8)) if (v.TryGetInt32(out int b)) c.Barred.Add(b);
         c.Familiar = Int(e, "familiar", -1);
         c.Companion = Int(e, "companion", -1);
         c.Package = Int(e, "package", -1);
@@ -87,7 +93,7 @@ public sealed class LevelChoice
         skills = Skills.ToDictionary(k => k.Key.ToString(), k => k.Value),
         feats = Feats,
         spells = Spells.ToDictionary(k => k.Key.ToString(), k => k.Value),
-        domain1 = Domain1, domain2 = Domain2, school = School,
+        domain1 = Domain1, domain2 = Domain2, school = School, barred = Barred,
         familiar = Familiar, familiarName = FamiliarName, companion = Companion, companionName = CompanionName,
         package = Package,
     };

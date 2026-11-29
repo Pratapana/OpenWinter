@@ -42,6 +42,8 @@ public sealed class LevelPlan
     public readonly List<int> BonusFeatChoices = new();
     public readonly List<SpellPick> Spells = new();
     public bool PickDomains, PickSchool, PickFamiliar, PickCompanion;
+    /// <summary>How many schools a specialist of the chosen school must give up at this level (0: none).</summary>
+    public int BarredSchools;
     public readonly List<RuleError> Errors = new();
     /// <summary>A copy of the creature after the level (not part of the world).</summary>
     public Creature After = new();
@@ -108,6 +110,12 @@ public static partial class ProgressionRules
             var schools = w.Resources.TwoDA("spellschools");
             if (ch.School < 0 || ch.School >= schools.RowCount || schools.Get(ch.School, "Label").Length == 0) plan.Errors.Add(new("school", "Choose a school of magic."));
             else cc.School = ch.School;
+            plan.BarredSchools = ch.NoBarred ? 0 : ForkSchools.BarredNeeded(w, cc.School);
+            if (plan.BarredSchools > 0)
+            {
+                if (ForkSchools.BarredError(w, cc.School, ch.Barred) is { } why) plan.Errors.Add(new("school", why));
+                else cc.Barred.AddRange(ch.Barred);
+            }
         }
 
         PlanSkills(w, c, s, ch, plan, carriedSkillPoints);
@@ -276,7 +284,8 @@ public static partial class ProgressionRules
             int archvIntCap = archivist
                 ? CreatureRules.AbilityScore(w, s, NwRules.AbilityInt, baseOnly: true) - 10
                 : 9;
-            int school = cc.School;
+            // A specialist who chose its barred schools learns by those (MayLearn); otherwise the school's fixed opposite.
+            int school = ForkSchools.ChoseBarred(w, cc) ? -1 : cc.School;
             if (cc.Level == 1)
             {
                 var cantrips = ClassSpells(w, cls, 0, school).Where(sp => !cc.KnownSpells[0].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
@@ -348,6 +357,7 @@ public static partial class ProgressionRules
         foreach (var cc in c.Classes)
         {
             var copy = new CreatureClass { Class = cc.Class, Level = cc.Level, Domain1 = cc.Domain1, Domain2 = cc.Domain2, School = cc.School };
+            copy.Barred.AddRange(cc.Barred);
             for (int l = 0; l < 10; l++) copy.KnownSpells[l].AddRange(cc.KnownSpells[l]);
             s.Classes.Add(copy);
         }

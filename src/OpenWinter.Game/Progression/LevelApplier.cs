@@ -51,7 +51,12 @@ public static class LevelApplier
         if (cc == null) c.Classes.Add(cc = new CreatureClass { Class = cls });
         cc.Level++;
         if (cc.Level == 1 && plan.PickDomains) { cc.Domain1 = ch.Domain1; cc.Domain2 = ch.Domain2; }
-        if (cc.Level == 1 && plan.PickSchool) cc.School = ch.School;
+        if (cc.Level == 1 && plan.PickSchool)
+        {
+            cc.School = ch.School;
+            cc.Barred.Clear();
+            if (plan.BarredSchools > 0) cc.Barred.AddRange(ch.Barred);
+        }
         int level = c.TotalLevel;
 
         bool raised = plan.AbilityIncrease && ch.Ability is >= 0 and <= 5;
