@@ -26,7 +26,11 @@ public sealed partial class World
     public CreatureFactory Creatures { get; }
     public ItemFactory Items { get; }
     public Module Module { get; } = new();
-    public readonly List<Area> Areas = new();
+    /// <summary>
+    /// The areas. Never changed in place once the module runs: a script can add or destroy a scene (CreateArea) while
+    /// the step is going through them, so the list is replaced and whoever is going through the old one finishes it.
+    /// </summary>
+    public List<Area> Areas = new();
     /// <summary>Seconds since the module started.</summary>
     public double Time { get; private set; }
     /// <summary>The world timer delayed commands run on: Time plus the jumps SetTime and SetCalendar made.</summary>

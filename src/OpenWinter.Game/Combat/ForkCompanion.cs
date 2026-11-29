@@ -6,8 +6,9 @@ using OpenWinter.Game.Spells;
 namespace OpenWinter.Game.Combat;
 
 /// <summary>
-/// The parts of a bonded companion (Dragonkith's dragon) the module's scripts can't do: Sorcerous Knack and Share
-/// Spells. The scripts keep the bond itself; the character's local object <see cref="DragonLocal"/> names the dragon.
+/// The parts of a bonded companion (Dragonkith's dragon) the module's scripts can't do: the energy resistance its
+/// breath gives, Sorcerous Knack and Share Spells. The scripts keep the bond itself; the character's local object
+/// <see cref="DragonLocal"/> names the dragon. Tabletop rules follow the book; classic rules keep the simpler versions.
 /// </summary>
 public static class ForkCompanion
 {
@@ -15,7 +16,35 @@ public static class ForkCompanion
 
     /// <summary>On the character: the bonded dragon. On the dragon: who shared a spell with it, and which spells.</summary>
     public const string DragonLocal = "ZH_DK_DRAGON", SharedByLocal = "OW_SHARED_BY", SharedSpellsLocal = "OW_SHARED_SPELLS",
-        KnackLocal = "OW_KNACK";
+        KnackLocal = "OW_KNACK", ColorLocal = "ZH_DK_COLOR", OwnerLocal = "ZH_DK_OWNER", ShareOffLocal = "OW_SHARE_OFF";
+
+    /// <summary>The module script that lets the player choose the knack's spell from the dragon's own (tabletop rules).</summary>
+    public const string KnackPickScript = "zh_cl_dk_kpick";
+
+    /// <summary>
+    /// The DAMAGE_TYPE_* of the bonded dragon's breath, by colour number (brass, copper, bronze, silver, gold, red,
+    /// blue, black, green, white), or 0 with no dragon chosen. The character local holds the number plus one.
+    /// </summary>
+    public static int BreathType(Creature c)
+    {
+        const int Acid = 64, Cold = 128, Electric = 512, Fire = 1024;
+        int[] breath = [Fire, Acid, Electric, Cold, Fire, Fire, Electric, Acid, Acid, Cold];
+        int n = c.Locals.Ints.GetValueOrDefault(ColorLocal) - 1;
+        return (uint)n < breath.Length ? breath[n] : 0;
+    }
+
+    /// <summary>The spell chosen for the knack, or -1.</summary>
+    public static int KnackSpell(Creature c) => c.Locals.Ints.GetValueOrDefault(KnackLocal) - 1;
+
+    /// <summary>fork_knacklist.2da (Color, Spell): the arcane spells each colour of dragon knows.</summary>
+    public static bool DragonKnows(World w, Creature c, int spell)
+    {
+        var table = w.Resources.TwoDA("fork_knacklist");
+        int color = c.Locals.Ints.GetValueOrDefault(ColorLocal) - 1;
+        for (int i = 0; i < table.RowCount; i++)
+            if (table.GetInt(i, "Color", -1) == color && table.GetInt(i, "Spell", -1) == spell) return true;
+        return false;
+    }
 
     /// <summary>Sharing a spell takes a touch; a lasting one ends when the two get more than 100 feet apart.</summary>
     public const float Touch = 2.5f, Apart = 30.48f;
@@ -26,8 +55,10 @@ public static class ForkCompanion
     /// </summary>
     public static string? KnackRefusal(World w, Creature c, int spell)
     {
-        int chosen = c.Locals.Ints.GetValueOrDefault(KnackLocal) - 1;
+        int chosen = KnackSpell(c);
         if (chosen >= 0 && chosen != spell) return "Your Sorcerous Knack is a different spell; that choice can't change.";
+        // Tabletop rules: only a spell the bonded dragon knows.
+        if (ForkClassRules.Pnp(w) && !DragonKnows(w, c, spell)) return "Your dragon doesn't know that spell.";
         int level = Math.Max(0, w.Resources.TwoDA("spells").GetInt(spell, "Wiz_Sorc", SpellTable.Innate(w, spell)));
         return CreatureRules.AbilityScore(w, c, NwRules.AbilityCha) < 10 + level
             ? $"You need Charisma {10 + level} for that spell." : null;
@@ -45,22 +76,32 @@ public static class ForkCompanion
     }
 
     /// <summary>
-    /// Share Spells: a spell the character casts on itself also takes effect on its dragon, when the two are touching.
-    /// Called once the spell has gone off on the caster.
+    /// Share Spells: a spell one of the two casts on itself also takes effect on the other, when they are touching.
+    /// Tabletop rules: either way round, unless the character has turned sharing off. Classic rules: the character's
+    /// spells reach the dragon, always. Called once the spell has gone off on its caster.
     /// </summary>
     public static void Share(World w, Creature caster, SpellCastInfo info, int spell, int feat)
     {
-        if (info.Target != caster.Id || feat >= 0 || !CreatureRules.HasFeat(w, caster, FeatShareSpells, ignoreUses: true)) return;
-        if (w.Get(caster.Locals.Objects.GetValueOrDefault(DragonLocal, GameObject.InvalidId)) is not Creature dragon
-            || dragon.IsDead || dragon.Area == null || dragon.Area != caster.Area || Vector3.Distance(caster.Position, dragon.Position) > Touch) return;
+        if (info.Target != caster.Id || feat >= 0) return;
+        bool pnp = ForkClassRules.Pnp(w);
+        Creature? owner = caster, other = null;
+        if (pnp && caster.Locals.Objects.TryGetValue(OwnerLocal, out uint ownerId))
+        {
+            owner = w.Get(ownerId) as Creature;
+            if (owner?.Locals.Objects.GetValueOrDefault(DragonLocal, GameObject.InvalidId) == caster.Id) other = owner;
+        }
+        else other = w.Get(caster.Locals.Objects.GetValueOrDefault(DragonLocal, GameObject.InvalidId)) as Creature;
+        if (owner == null || other == null || !CreatureRules.HasFeat(w, owner, FeatShareSpells, ignoreUses: true)
+            || pnp && owner.Locals.Ints.GetValueOrDefault(ShareOffLocal) != 0
+            || other.IsDead || other.Area == null || other.Area != caster.Area || Vector3.Distance(caster.Position, other.Position) > Touch) return;
         var again = info.Copy();
-        again.Target = dragon.Id;
-        again.TargetLocation = dragon.Location;
+        again.Target = other.Id;
+        again.TargetLocation = other.Location;
         w.System<SpellSystem>().RunImpact(caster, again);
-        dragon.Locals.Objects[SharedByLocal] = caster.Id;
-        var shared = Shared(dragon);
+        other.Locals.Objects[SharedByLocal] = caster.Id;
+        var shared = Shared(other);
         shared.Add(spell);
-        dragon.Locals.Strings[SharedSpellsLocal] = string.Join(",", shared);
+        other.Locals.Strings[SharedSpellsLocal] = string.Join(",", shared);
     }
 
     static HashSet<int> Shared(Creature dragon) =>

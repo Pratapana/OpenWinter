@@ -135,7 +135,7 @@ public static class AbilityRequests
             return;
         }
         int sub = r.Int("sub", 0);
-        if (sub != 0 && !SubOptions(w, feat).Any(s => s.Id == sub)) return; // only the feat's own sub-radial choices
+        if (sub != 0 && !SubOptions(w, feat, pc).Any(s => s.Id == sub)) return; // only the feat's own sub-radial choices
         if (!Aim(r, out var target, out var location)) return;
         if (Combat.ForkClassRules.UseInstantFeat(w, pc, feat, target, location)) return; // at once, so whatever the character is doing goes on
         ActionQueues.EnqueuePlayerTask(w, pc, new Scripting.Functions.UseFeatAction { Feat = feat, SubFeat = sub, Target = target, TargetLocation = location });
@@ -392,7 +392,7 @@ public static class AbilityRequests
                 master,
                 masterName = master >= 0 ? Tlk(w, masters.GetInt(master, "STRREF", -1)) : "",
                 masterIcon = master >= 0 ? Lower(masters.Get(master, "ICON")) : "",
-                subs = SubOptions(w, feat).Select(s => new { id = s.Id, name = s.Name, icon = s.Icon, targetType = s.TargetType }).ToArray(),
+                subs = SubOptions(w, feat, c).Select(s => new { id = s.Id, name = s.Name, icon = s.Icon, targetType = s.TargetType }).ToArray(),
             });
         }
         return list;
@@ -595,7 +595,7 @@ public static class AbilityRequests
     }
 
     /// <summary>The choices a feat offers on its sub-ring: its spell's SubRadSpell1..5 (wild shapes), or called shot's leg and arm.</summary>
-    public static List<(int Id, string Name, string Icon, int TargetType)> SubOptions(World w, int feat)
+    public static List<(int Id, string Name, string Icon, int TargetType)> SubOptions(World w, int feat, Creature? user = null)
     {
         var list = new List<(int, string, string, int)>();
         if (feat == CombatK.FeatCalledShot)
@@ -607,12 +607,14 @@ public static class AbilityRequests
         var spells = SpellTable.Table(w);
         int spell = w.Resources.TwoDA("feat").GetInt(feat, "SPELLID", -1);
         if (spell < 0) return list;
-        for (int i = 1; i <= 5; i++)
+        void Add(int sub)
         {
-            int sub = spells.GetInt(spell, "SubRadSpell" + i, -1);
-            if (sub <= 0 || !SpellTable.Exists(w, sub)) continue;
+            if (sub <= 0 || !SpellTable.Exists(w, sub)) return;
             list.Add((sub, Tlk(w, spells.GetInt(sub, "Name", -1), spells.Get(sub, "Label")), Lower(spells.Get(sub, "IconResRef")), SpellTargetType(w, sub)));
         }
+        // Tabletop rules: Sorcerous Knack offers the spell chosen from the dragon's own (none yet: using it opens the choice).
+        if (feat == ForkCompanion.FeatKnack && user != null && ForkClassRules.Pnp(w)) Add(ForkCompanion.KnackSpell(user));
+        else for (int i = 1; i <= 5; i++) Add(spells.GetInt(spell, "SubRadSpell" + i, -1));
         return list;
     }
 

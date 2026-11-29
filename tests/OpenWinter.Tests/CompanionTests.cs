@@ -22,6 +22,7 @@ public class CompanionTests
         using var f = new ModuleTransitionTests.Fixture();
         var (session, _) = f.Join("Kith");
         var w = f.Server.World; var pc = session.Creature!;
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         // the character's final Charisma, whatever its race adds or takes
         void Charisma(int score) => pc.Abilities[NwRules.AbilityCha] += score - CreatureRules.AbilityScore(w, pc, NwRules.AbilityCha);
         Charisma(11);
@@ -81,6 +82,76 @@ public class CompanionTests
         dragon.Position = pc.Position + new Vector3(10, 0, 0);                              // not touching
         CastOnSelf();
         Assert.False(Has(dragon));
+    }
+
+    [DataFact]
+    public void TabletopRulesTakeTheKnackAndTheResistanceFromTheDragon()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Kith");
+        var w = f.Server.World; var pc = session.Creature!;
+        pc.Abilities[NwRules.AbilityCha] += 18 - CreatureRules.AbilityScore(w, pc, NwRules.AbilityCha);
+        const int Red = 6, White = 10;                                                       // ZH_DK_COLOR: colour number plus one
+        var source = new MemorySource("fork dragon");
+        source.Set(ResKey.Of("fork_knacklist", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            $"2DA V2.0\r\n\r\n   Color Spell\r\n0  {Red - 1} {Fireball}\r\n1  {White - 1} {MageArmor}\r\n"));
+        source.Set(ResKey.Of("fork_resist", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   Feat Class Type MinLevel Amount Companion\r\n0  27060 4 64 1 5 1\r\n"));
+        w.Resources.AddFirst(source);
+        pc.Classes.Clear(); pc.Classes.Add(new CreatureClass { Class = 4, Level = 6 });
+        pc.Feats.Add(27060);                                                                // picked "acid"
+        const int Acid = 64, Cold = 128, Fire = 1024;
+
+        pc.Locals.Ints[ForkCompanion.ColorLocal] = Red;
+        Assert.Contains("doesn't know", ForkCompanion.KnackRefusal(w, pc, MageArmor));
+        Assert.Null(ForkCompanion.KnackRefusal(w, pc, Fireball));
+        Assert.Equal(5, ForkClassRules.FeatResistance(w, pc, Fire));                        // a red dragon: fire, not the acid picked
+        Assert.Equal(0, ForkClassRules.FeatResistance(w, pc, Acid));
+        pc.Locals.Ints[ForkCompanion.ColorLocal] = White;
+        Assert.Equal(5, ForkClassRules.FeatResistance(w, pc, Cold));
+        pc.Locals.Ints.Remove(ForkCompanion.ColorLocal);
+        Assert.Equal(0, ForkClassRules.FeatResistance(w, pc, Cold));                        // no dragon, no resistance
+
+        Assert.Empty(OpenWinter.Game.Requests.AbilityRequests.SubOptions(w, ForkCompanion.FeatKnack, pc));   // not chosen yet
+        ForkCompanion.KnackChosen(pc, Fireball);
+        Assert.Equal(Fireball, ForkCompanion.KnackSpell(pc));
+
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Equal(5, ForkClassRules.FeatResistance(w, pc, Acid));                        // classic: the element picked
+    }
+
+    [DataFact]
+    public void TabletopSharingGoesBothWaysAndCanBeTurnedOff()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Kith");
+        var w = f.Server.World; var pc = session.Creature!;
+        w.EnableScripts();
+        var dragon = w.Creatures.FromBlueprint("x0_wyrmling_red")!;
+        w.AddToArea(dragon, pc.Area!, pc.Position + new Vector3(1, 0, 0), 0);
+        pc.Locals.Objects[ForkCompanion.DragonLocal] = dragon.Id;
+        dragon.Locals.Objects[ForkCompanion.OwnerLocal] = pc.Id;
+        pc.Feats.Add(ForkCompanion.FeatShareSpells);
+        void OnSelf(Creature who)
+        {
+            who.Actions.Clear();
+            who.Actions.Add(new CastSpellAction { Spell = MageArmor, Cheat = true, Instant = true, Target = who.Id, CasterLevel = 5 });
+            for (int i = 0; i < 90; i++) f.Server.Tick(1f / GameServer.TickRate);
+        }
+        void Clear() { pc.Effects.RemoveAll(e => e.SpellId == MageArmor); dragon.Effects.RemoveAll(e => e.SpellId == MageArmor); }
+        bool Has(Creature c) => c.Effects.Any(e => e.SpellId == MageArmor);
+
+        OnSelf(dragon);
+        Assert.True(Has(pc));                                                               // the dragon's spell reaches its friend
+        Clear();
+        pc.Locals.Ints[ForkCompanion.ShareOffLocal] = 1;
+        OnSelf(pc);
+        Assert.False(Has(dragon));                                                          // turned off
+        pc.Locals.Ints.Remove(ForkCompanion.ShareOffLocal);
+        Clear();
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        OnSelf(dragon);
+        Assert.False(Has(pc));                                                              // classic: one way only
     }
 
     [DataFact]

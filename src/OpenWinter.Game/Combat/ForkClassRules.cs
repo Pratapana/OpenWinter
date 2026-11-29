@@ -208,9 +208,13 @@ public static class ForkClassRules
         var table = w.Resources.TwoDA("fork_resist");
         int best = 0;
         for (int i = 0; i < table.RowCount; i++)
-            if ((table.GetInt(i, "Type", 0) & damageType) != 0 && table.GetInt(i, "Amount", 0) > best
+        {
+            // Tabletop rules: a companion's row resists what the bonded dragon breathes, whatever element was picked.
+            int type = table.GetInt(i, "Companion", 0) == 1 && Pnp(w) ? ForkCompanion.BreathType(c) : table.GetInt(i, "Type", 0);
+            if ((type & damageType) != 0 && table.GetInt(i, "Amount", 0) > best
                 && CreatureRules.ClassLevel(c, table.GetInt(i, "Class", -1)) >= table.GetInt(i, "MinLevel", 1)
                 && CreatureRules.HasFeat(w, c, table.GetInt(i, "Feat", -1), ignoreUses: true)) best = table.GetInt(i, "Amount", 0);
+        }
         return best;
     }
 
@@ -416,6 +420,7 @@ public static class ForkClassRules
     {
         if (feat == FiveFootStep.Feat) FiveFootStep.Take(w, c, w.Get(target) is { } at ? at.Position : location.Position);
         else if (feat == FeatTurnDoubleWeapon) TurnDoubleWeapon(w, c);
+        else if (feat == ForkCompanion.FeatKnack && Pnp(w) && ForkCompanion.KnackSpell(c) < 0) w.Scripts?.Run(ForkCompanion.KnackPickScript, c.Id);
         else return false;
         return true;
     }

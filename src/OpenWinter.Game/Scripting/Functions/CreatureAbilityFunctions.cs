@@ -305,6 +305,7 @@ public sealed class UseFeatAction : GameAction
         if (owner is not Creature c || !Spells.CastSpellAction.CanAct(world, c) || !CreatureRules.HasFeat(world, c, Feat)) return ActionStatus.Failed;
         if (!UseFeatEvent(world, c, Feat, SubFeat, Target, TargetLocation)) return ActionStatus.Failed;
         var feats = world.Resources.TwoDA("feat");
+        if (Feat == Combat.ForkCompanion.FeatKnack && SubFeat <= 0 && Combat.ForkClassRules.Pnp(world)) SubFeat = Math.Max(0, Combat.ForkCompanion.KnackSpell(c));
         int spell = SubFeat > 0 ? SubFeat : feats.GetInt(Feat, "SPELLID", -1);
         int casterLevel = c.TotalLevel;
         if (Feat == Combat.ForkCompanion.FeatKnack)
