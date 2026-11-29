@@ -54,6 +54,12 @@ public sealed partial class SpellSystem
     public Effect AdjustDamage(Effect e, GameObject target)
     {
         DamageSeen = true;
+        // Nonlethal Substitution: a spell's energy damage counts as nonlethal (marked here, counted when it lands).
+        if (e.SpellId >= 0 && ForkMetaMagic.IsEnergyDamage(e.Ints[1]) && ForkMetaMagic.CastsNonlethal(_world, _world.Get(e.Creator)))
+        {
+            e = e.Clone();
+            e.Tag = Rules.Nonlethal.DamageTag;
+        }
         var ctx = ContextFor(e.Creator, e.SpellId, target.Id);
         if (ctx == null) return e;
         bool swap = ctx.Energy != 0 && ForkMetaMagic.IsEnergyDamage(e.Ints[1]) && e.Ints[1] != ctx.Energy;
