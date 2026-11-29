@@ -125,7 +125,7 @@ public sealed class SettingsTests
         Assert.False(controls.Bindings.ContainsKey(ActionCatalog.Inventory));
         set.ResetAll();
         Assert.Empty(controls.Bindings);
-        Assert.Equal(new KeyBind("F"), set.Get(ActionCatalog.Attack, 0));
+        Assert.Equal(new KeyBind("Y"), set.Get(ActionCatalog.Attack, 0)); // F is the quick cast window
     }
 
     [Fact]

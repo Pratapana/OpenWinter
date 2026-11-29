@@ -139,7 +139,7 @@ public static class ActionCatalog
             new(CameraDownFull, "Camera down full", "Camera", [K("Delete")]),
             new(CameraMode, "Toggle camera mode", "Camera", [K("KpMultiply")]),
 
-            new(Attack, "Attack", "Actions", [K("F")]),
+            new(Attack, "Attack", "Actions", [K("Y")]),
             new(ToggleStance, "Combat stance", "Actions", [K("X")]),
             new(StopAttack, "Stop attacking (end this round)", "Actions", [K("Z")]),
             new(Gesture, "Gesture", "Actions", []),
@@ -160,7 +160,7 @@ public static class ActionCatalog
             new(Journal, "Journal", "Windows", [K("J")]),
             new(Map, "Map", "Windows", [K("M")]),
             new(Spellbook, "Spellbook", "Windows", [K("B")]),
-            new(QuickCast, "Quick cast", "Windows", [K("Y")]),
+            new(QuickCast, "Quick cast", "Windows", [K("F")]),
             new(PlayerList, "Player list (PvP)", "Windows", [K("P")]),
             new(QuickChat, "Quick chat", "Windows", [K("V")]),
             new(Options, "Options", "Windows", [K("O")]),
