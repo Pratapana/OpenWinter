@@ -215,7 +215,7 @@ public sealed partial class CreatureCombatRules
         if (str <= 0) return str;
         if (a.OffHand) return str / 2;
         if (!s.Unarmed && !s.Creature && a.Weapon != null && Weapons(c) is var (_, offHand, _) && ForkClassRules.UncannyBlow(_w, c, a.Weapon, offHand)) return str * 2;
-        if (!s.Unarmed && !s.Creature && !s.IsDouble && TwoHandedWeapons.NeedsBothHands(BaseItems, s.BaseItem, c.Size, TwoHandedWeapons.HasMonkeyGrip(_w, c))) return str * 3 / 2;
+        if (!s.Unarmed && !s.Creature && !s.IsDouble && TwoHandedWeapons.NeedsBothHands(BaseItems, s.BaseItem, c.Size, TwoHandedWeapons.UsesMonkeyGrip(_w, c))) return str * 3 / 2;
         return str;
     }
 
@@ -242,7 +242,7 @@ public sealed partial class CreatureCombatRules
     bool UsesTwoHands(Creature c, WeaponStats s)
     {
         if (s.Unarmed || s.Creature) return false;
-        if (TwoHandedWeapons.NeedsBothHands(BaseItems, s.BaseItem, c.Size, TwoHandedWeapons.HasMonkeyGrip(_w, c))) return true;
+        if (TwoHandedWeapons.NeedsBothHands(BaseItems, s.BaseItem, c.Size, TwoHandedWeapons.UsesMonkeyGrip(_w, c))) return true;
         if (s.Wield != WieldOneHandedItem) return false;
         var off = c.Equipment.GetValueOrDefault(EquipSlot.LeftHand);
         if (off == null) return true;

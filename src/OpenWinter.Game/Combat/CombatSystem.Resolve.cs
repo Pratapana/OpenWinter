@@ -717,6 +717,6 @@ public sealed partial class CombatSystem
     {
         int Base(int slot) => c.Equipment.GetValueOrDefault(slot) is { } item ? item.BaseItem : -1;
         return WeaponStances.For(_world.Resources.TwoDA("baseitems"), c.Size, Base(EquipSlot.RightHand), Base(EquipSlot.LeftHand),
-            monkeyGrip: TwoHandedWeapons.HasMonkeyGrip(_world, c));
+            monkeyGrip: TwoHandedWeapons.UsesMonkeyGrip(_world, c));
     }
 }

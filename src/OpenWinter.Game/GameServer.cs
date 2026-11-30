@@ -1245,8 +1245,8 @@ public sealed partial class GameServer : IWorldOutput
                 {
                     Type = c.AppearanceType, Gender = c.Gender, Phenotype = c.Phenotype, BodyParts = c.BodyParts, Colors = c.Colors,
                     Tail = c.Tail, Wings = c.Wings,
-                    // 猴爪：客户端据此把巨剑等按单手握持画（规则层的双手判定不受影响）
-                    MonkeyGrip = Combat.TwoHandedWeapons.HasMonkeyGrip(World, c),
+                    // 猴爪且副手有东西：客户端据此把巨剑等按单手握持画
+                    MonkeyGrip = Combat.TwoHandedWeapons.UsesMonkeyGrip(World, c),
                     Equipment = c.Equipment.Select(kv => ItemFactory.Visual(kv.Key, kv.Value, Rules.CreatureRules.TorchLightScale(World, c))).ToList(),
                 };
                 msg.WalkSpeed = c.WalkRate;
