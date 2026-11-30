@@ -120,7 +120,7 @@ public static partial class CreatureRules
     {
         var classes = w.Resources.TwoDA("classes");
         var races = w.Resources.TwoDA("racialtypes");
-        int favored = c.Race < races.RowCount ? races.GetInt(c.Race, "Favored", -1) : -1;
+        int favored = c.Race < races.RowCount ? ForkRacePnp.RaceInt(w, c.Race, "Favored", "ForkPnpFavored", -1) : -1;
         var counted = c.Classes.Where(cc => cc.Level > 0 && cc.Class != favored && classes.GetInt(cc.Class, "XPPenalty", 0) != 0)
             .Select(cc => cc.Level).OrderByDescending(l => l).ToList();
         // With no fixed favoured class, the highest class is the favoured one.

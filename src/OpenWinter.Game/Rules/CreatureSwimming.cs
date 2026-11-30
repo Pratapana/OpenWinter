@@ -20,7 +20,7 @@ public static partial class CreatureRules
 
     /// <summary>Swim speed in feet; 0 for creatures that can't swim (every race without the column).</summary>
     public static int SwimSpeed(World world, Creature c) => Math.Max(c.Locals.Ints.GetValueOrDefault("OW_SWIM"),      // its own
-        Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkSwim", 0)));
+        Math.Max(0, ForkRacePnp.RaceInt(world, c.Race, "ForkSwim", "ForkPnpSwim")));
 
     public const string LocalSwimRound = "OW_SWIM_ROUND", LocalSwimPass = "OW_SWIM_OK", LocalUnderwater = "OW_SWIM_UNDER",
         LocalBreath = "OW_SWIM_BREATH", LocalDrowning = "OW_SWIM_DROWN";

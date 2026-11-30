@@ -217,7 +217,8 @@ public static partial class ProgressionRules
 
     public static int PointBuyTotal(World w, int[] scores) => scores.Sum(s => PointBuyCost(w, s));
 
-    public static int RacialAdjustment(World w, int race, int ability) => Races(w).GetInt(race, AbilityColumns[ability] + "Adjust");
+    public static int RacialAdjustment(World w, int race, int ability) =>
+        Rules.ForkRacePnp.RaceInt(w, race, AbilityColumns[ability] + "Adjust", "ForkPnp" + AbilityColumns[ability] + "Adjust");
 
     // ------------------------------------------------------------------ skills
 
@@ -320,8 +321,11 @@ public static partial class ProgressionRules
         if (firstCharacterLevel)
         {
             var rt = Sub(w, Races(w).Get(race, "FeatsTable"));
+            var own = new List<int>();
             for (int r = 0; r < rt.RowCount; r++)
-                if (rt.GetInt(r, "FeatIndex", -1) is int f and >= 0 && FeatExists(w, f)) list.Add(f);
+                if (rt.GetInt(r, "FeatIndex", -1) is int f and >= 0) own.Add(f);
+            Rules.ForkRacePnp.AdjustRaceFeats(w, race, own);
+            list.AddRange(own.Where(f => FeatExists(w, f)));
         }
         var domains = w.Resources.TwoDA("domains");
         foreach (var d in new[] { domain1, domain2 })

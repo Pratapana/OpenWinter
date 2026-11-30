@@ -293,9 +293,6 @@ public static partial class CreatureRules
         return (Math.Max(0, inc), Math.Max(0, dec));
     }
 
-    /// <summary>GetAbilityScore: base score plus item and effect adjustments within the bonus/penalty limits (never below 3).</summary>
-    static readonly string[] RacialAdjustColumns = { "StrAdjust", "DexAdjust", "ConAdjust", "IntAdjust", "WisAdjust", "ChaAdjust" };
-
     /// <summary>
     /// Base ability score: the stored score plus the racial adjustment (racialtypes.2da). Character
     /// and creature files store scores before racial adjustments; the engine applies them at runtime.
@@ -312,12 +309,13 @@ public static partial class CreatureRules
                 score += c.Locals.Ints.GetValueOrDefault(ability == NwRules.AbilityStr ? "OW_FORM_STR" : ability == NwRules.AbilityCon ? "OW_FORM_CON" : "OW_FORM_DEX");
             else if (v > 0) score = v;
         }
-        return score + w.Resources.TwoDA("racialtypes").GetInt(c.Race, RacialAdjustColumns[ability]);
+        return score + Progression.ProgressionRules.RacialAdjustment(w, c.Race, ability);
     }
 
     /// <summary>The polymorph a creature is under (EffectPolymorph), or null.</summary>
     public static PolymorphState? Polymorph(World w, Creature c) => c.PolymorphForm;
 
+    /// <summary>GetAbilityScore: base score plus item and effect adjustments within the bonus/penalty limits (never below 3).</summary>
     /// <param name="helpless">Whether a helpless creature's Dexterity counts as 3 (combat leaves that to entanglement).</param>
     public static int AbilityScore(World w, Creature c, int ability, bool baseOnly = false, bool effects = true, bool helpless = true, bool items = true)
     {
