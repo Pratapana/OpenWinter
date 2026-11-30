@@ -226,6 +226,8 @@ public partial class Main : Node3D
             }
             world.EnableScripts();
             world.Scripts!.Log = line => { GD.Print(line); VisualLog(line); };
+            // A loaded game keeps the rules it was saved with; a new one starts with the player's choice.
+            if (!_args.ContainsKey("load")) world.ClassicChoice = Settings.Current.Gameplay.ClassicRules;
             world.LoadModule();
             _server = new GameServer(world, new ServerOptions
             {
@@ -383,6 +385,17 @@ public partial class Main : Node3D
         var select = CharacterSelectPanel.Create(_session, System.IO.Path.Combine(cfg.UserRoot, "localvault"));
         // New characters are saved to the sandboxed user folder in development runs.
         if (cfg.WriteRoot != null) select.ExtraVaults.Add(System.IO.Path.Combine(cfg.WriteRoot, "localvault"));
+        if (_server != null)
+            select.Rules = new CharacterSelectPanel.RulesChooser(
+                () => _server.World.ClassicRules,
+                () => _server.World.RulesFixedByModule,
+                classic =>
+                {
+                    _server.World.ChooseRules(classic);
+                    Settings.Update(s => s.Gameplay.ClassicRules = classic);
+                },
+                () => !Settings.Current.Gameplay.HideRulesNotice,
+                () => Settings.Update(s => s.Gameplay.HideRulesNotice = true));
         hud.AddChild(select);
         var chargen = UI.CharGen.CharGenWindow.Create(_session);
         hud.AddChild(chargen);

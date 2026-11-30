@@ -334,6 +334,11 @@ public sealed class GameplaySettings
     /// <summary>Single player's game difficulty (GAME_DIFFICULTY_*): 1 Easy (the original's default), 2 Normal,
     /// 3 D&amp;D Hardcore Rules, 4 Very Difficult. A server uses its own setting.</summary>
     public int Difficulty { get; set; } = 1;
+    /// <summary>The rules a new single-player or hosted game starts with, chosen on the character selection screen:
+    /// false = the tabletop (PnP) rules, true = the classic rules.</summary>
+    public bool ClassicRules { get; set; }
+    /// <summary>"Don't remind me again" on the character selection screen's note about the two rule sets.</summary>
+    public bool HideRulesNotice { get; set; }
     /// <summary>DND3R 护甲/盾牌加值修正：装备基础 AC 与附魔合成一个护甲（盾牌）加值，同类型取最高。</summary>
     public bool PnpArmorBonus { get; set; }
     /// <summary>DND3R PnP 魔宠：使用 PRC 的 prc_familiar（3.5 标准魔宠）；关闭时用 NWN 的 hen_familiar（皮克精等）。</summary>
