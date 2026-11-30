@@ -96,11 +96,11 @@ public class CompanionTests
         source.Set(ResKey.Of("fork_knacklist", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
             $"2DA V2.0\r\n\r\n   Color Spell\r\n0  {Red - 1} {Fireball}\r\n1  {White - 1} {MageArmor}\r\n"));
         source.Set(ResKey.Of("fork_resist", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
-            "2DA V2.0\r\n\r\n   Feat Class Type MinLevel Amount Companion\r\n0  27060 4 64 1 5 1\r\n"));
+            "2DA V2.0\r\n\r\n   Feat Class Type MinLevel Amount Companion\r\n0  27060 4 16 1 5 1\r\n"));
         w.Resources.AddFirst(source);
         pc.Classes.Clear(); pc.Classes.Add(new CreatureClass { Class = 4, Level = 6 });
         pc.Feats.Add(27060);                                                                // picked "acid"
-        const int Acid = 64, Cold = 128, Fire = 1024;
+        const int Acid = 16, Cold = 32, Fire = 256;                                         // DAMAGE_TYPE_*
 
         pc.Locals.Ints[ForkCompanion.ColorLocal] = Red;
         Assert.Contains("doesn't know", ForkCompanion.KnackRefusal(w, pc, MageArmor));
@@ -114,7 +114,7 @@ public class CompanionTests
         Assert.Contains("accepted", ForkCompanion.KnackRefusal(w, pc, Fireball));
         pc.Locals.Ints.Remove(ForkCompanion.TrialLocal);
         pc.Locals.Ints[ForkCompanion.ColorLocal] = 14;                                      // sapphire: sonic
-        Assert.Equal(8192, ForkCompanion.BreathType(pc));
+        Assert.Equal(2048, ForkCompanion.BreathType(pc));
         pc.Locals.Ints[ForkCompanion.ColorLocal] = 12;                                      // crystal: light, no energy type
         Assert.Equal(0, ForkClassRules.FeatResistance(w, pc, Cold));
         pc.Locals.Ints.Remove(ForkCompanion.ColorLocal);

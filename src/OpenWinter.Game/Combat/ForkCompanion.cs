@@ -33,7 +33,8 @@ public static class ForkCompanion
     /// </summary>
     public static int BreathType(Creature c)
     {
-        const int Magical = 8, Acid = 64, Cold = 128, Electric = 512, Fire = 1024, Sonic = 8192;
+        const int Magical = CombatK.DamageMagical, Acid = CombatK.DamageAcid, Cold = CombatK.DamageCold,
+            Electric = CombatK.DamageElectrical, Fire = CombatK.DamageFire, Sonic = CombatK.DamageSonic;
         int[] breath = [Fire, Acid, Electric, Cold, Fire, Fire, Electric, Acid, Acid, Cold, Magical, 0, Sonic, Sonic, 0];
         if (c.Locals.Ints.GetValueOrDefault(TrialLocal) != 0) return 0;      // the dragon hasn't accepted them yet
         int n = c.Locals.Ints.GetValueOrDefault(ColorLocal) - 1;

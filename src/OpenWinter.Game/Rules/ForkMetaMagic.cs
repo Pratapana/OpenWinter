@@ -49,7 +49,7 @@ public static partial class ForkMetaMagic
     public static int EnergyMeta(int type) => EnergySub | (type << EnergyShift);
     /// <summary>1 acid, 2 cold, 3 electricity, 4 fire, 5 sonic (0 when it isn't Energy Substitution).</summary>
     public static int EnergyOf(int meta) => Base(meta) == EnergySub ? (meta >> EnergyShift) & 7 : 0;
-    static readonly int[] EnergyDamage = { 0, 32, 64, 128, 256, 512 };   // DAMAGE_TYPE_ACID, COLD, ELECTRICAL, FIRE, SONIC
+    static readonly int[] EnergyDamage = { 0, Combat.CombatK.DamageAcid, Combat.CombatK.DamageCold, Combat.CombatK.DamageElectrical, Combat.CombatK.DamageFire, Combat.CombatK.DamageSonic };
     public static int EnergyDamageType(int energy) => EnergyDamage[energy];
     // PRC8's DESCRIPTOR_ACID, COLD, ELECTRICITY, FIRE and SONIC, in the same order.
     static readonly int[] EnergyDescriptor = { 0, 0x1, 0x8, 0x80, 0x400, 0x20000 };

@@ -202,6 +202,7 @@ public class ForkIncantatrixTests
     public void EnergySubstitutionChangesTheDescriptorWithTheDamage()
     {
         const int Fire = 0x400, Cold = 0x8, Sonic = 0x20000, Evil = 0x100;
+        Assert.Equal([16, 32, 128, 256, 2048], Enumerable.Range(1, 5).Select(ForkMetaMagic.EnergyDamageType));   // DAMAGE_TYPE_ACID, COLD, ELECTRICAL, FIRE, SONIC
         Assert.Equal(Cold, ForkMetaMagic.SubstituteDescriptor(Fire, ForkMetaMagic.EnergyDamageType(2)));
         Assert.Equal(Sonic | Evil, ForkMetaMagic.SubstituteDescriptor(Fire | Evil, ForkMetaMagic.EnergyDamageType(5)));
         Assert.Equal(Evil, ForkMetaMagic.SubstituteDescriptor(Evil, ForkMetaMagic.EnergyDamageType(2)));   // no energy to change
