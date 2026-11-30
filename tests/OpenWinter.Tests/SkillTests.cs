@@ -226,7 +226,7 @@ public class SkillTests
         int animal = Enumerable.Range(0, appearances.RowCount).First(i => !appearances.Get(i, "MODELTYPE").Equals("P", StringComparison.OrdinalIgnoreCase) && appearances.Get(i, "MODELTYPE").Length > 0);
         model.AppearanceType = animal; model.Race = 8;   // an animal
         Assert.False(Disguise.CanImitate(f.World, me, model, out var why));
-        Assert.Contains("人形", why);
+        Assert.Contains("humanoid", why);
         Assert.False(Disguise.CanImitate(f.World, me, me, out _));
         model.AppearanceType = 1;
         Assert.True(Disguise.CanImitate(f.World, me, model, out _));

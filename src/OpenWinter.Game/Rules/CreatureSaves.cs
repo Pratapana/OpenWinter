@@ -107,12 +107,12 @@ public static partial class CreatureRules
         SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell, versus) + PartySaveBonus(w, c, spell);
 
     /// <summary>
-    /// Spellcraft's save bonus: NWN gives +1 to saves against spells per 5 base ranks (it helps against the spell's
-    /// DC); the PnP ruleset option turns it off. Only spell saves get it (see <see cref="RollSpellSave"/>).
+    /// Spellcraft's save bonus: the classic rules give +1 to saves against spells per 5 base ranks, as NWN does;
+    /// by the book (the default rules) there is none. Only spell saves get it (see <see cref="RollSpellSave"/>).
     /// </summary>
     public static int SpellcraftSaveBonus(World w, Creature c)
     {
-        if (Combat.RulesToggles.PnpSkillBonuses) return 0;
+        if (w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) == 0) return 0;
         return SkillRankBase(c, Skills.SkillIds.Spellcraft) / SkillBonusStep(w, "SPELLCRAFT_NUM_RANKS_PER_SAVE_BONUS");
     }
 

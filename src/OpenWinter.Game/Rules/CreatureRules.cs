@@ -683,19 +683,19 @@ public static partial class CreatureRules
     };
 
     /// <summary>
-    /// Tumble's AC bonus: NWN gives +1 dodge AC per 5 base ranks; the PnP ruleset option turns it off
-    /// (3.5's Tumble gives no passive AC).
+    /// Tumble's AC bonus: the classic rules give +1 dodge AC per 5 base ranks, as NWN does; by the book
+    /// (the default rules) Tumble gives no passive AC.
     /// </summary>
     public static int TumbleAcBonus(World w, Creature c)
     {
-        if (Combat.RulesToggles.PnpSkillBonuses) return 0;
+        if (w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) == 0) return 0;
         return SkillRankBase(c, NwRules.SkillTumble) / SkillBonusStep(w, "TUMBLE_NUM_RANKS_PER_AC_BONUS");
     }
 
     /// <summary>
     /// Ranks per +1 for a skill bonus. PRC8's ruleset.2da writes 99 into these keys as its way of turning the bonus
-    /// off (prc8_2das.hak: TUMBLE_NUM_RANKS_PER_AC_BONUS / SPELLCRAFT_NUM_RANKS_PER_SAVE_BONUS = 99). That switch now
-    /// belongs to the PnP ruleset option, so PRC's "pretend it's off" value is intercepted and read as the NWN 5; a
+    /// off (prc8_2das.hak: TUMBLE_NUM_RANKS_PER_AC_BONUS / SPELLCRAFT_NUM_RANKS_PER_SAVE_BONUS = 99). That choice now
+    /// belongs to the classic/PnP rules, so PRC's "pretend it's off" value is intercepted and read as the NWN 5; a
     /// module's other deliberate values (e.g. 10) still count.
     /// </summary>
     public static int SkillBonusStep(World w, string key)
