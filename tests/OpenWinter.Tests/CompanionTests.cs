@@ -157,6 +157,11 @@ public class CompanionTests
         Assert.False(Has(dragon));                                                          // turned off
         pc.Locals.Ints.Remove(ForkCompanion.ShareOffLocal);
         Clear();
+        pc.Locals.Ints[ForkCompanion.ColdLocal] = 1;
+        OnSelf(pc);
+        Assert.False(Has(dragon));                                                          // a cold dragon takes no share
+        pc.Locals.Ints.Remove(ForkCompanion.ColdLocal);
+        Clear();
         w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         OnSelf(dragon);
         Assert.False(Has(pc));                                                              // classic: one way only
@@ -208,6 +213,23 @@ public class CompanionTests
     }
 
     [DataFact]
+    public void NobodyCanReachACreatureUnderTheGround()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Kith");
+        var w = f.Server.World; var pc = session.Creature!;
+        w.EnableScripts();
+        var dragon = w.Creatures.FromBlueprint("x0_wyrmling_red")!;
+        w.AddToArea(dragon, pc.Area!, pc.Position + new Vector3(1, 0, 0), 0);
+        CreatureRules.EnsureInit(w, dragon);
+        dragon.Locals.Ints[CreatureRules.BurrowingLocal] = 1;
+        var attack = new AttackAction { Target = dragon.Id };
+        Assert.Equal(ActionStatus.Failed, attack.Step(w, pc, 0.05f));
+        dragon.Locals.Ints.Remove(CreatureRules.BurrowingLocal);
+        Assert.NotEqual(ActionStatus.Failed, new AttackAction { Target = dragon.Id }.Step(w, pc, 0.05f));
+    }
+
+    [DataFact]
     public void ACastBreathStartsItsOwnRecharge()
     {
         using var f = new ModuleTransitionTests.Fixture();
@@ -240,8 +262,11 @@ public class CompanionTests
         dragon.Locals.Ints["OW_SWIM"] = 60;
         dragon.Locals.Ints["OW_WATERBREATH"] = 1;
         Assert.Equal(600, CreatureRules.DarkvisionFeetOf(w, dragon));
-        Assert.Equal(4, ForkCompanion.ForceSaveBonus(dragon, MagicMissile));              // a force spell
-        Assert.Equal(0, ForkCompanion.ForceSaveBonus(dragon, Fireball));
+        Assert.Equal(4, ForkCompanion.ForceSaveBonus(w, dragon, MagicMissile));           // a force spell
+        Assert.Equal(0, ForkCompanion.ForceSaveBonus(w, dragon, Fireball));
+        Assert.True(ForkCompanion.IsForceSpell("Bigbys_Crushing_Hand"));
+        Assert.True(ForkCompanion.IsForceSpell("Isaacs_Greater_Missile_Storm"));
+        Assert.False(ForkCompanion.IsForceSpell("Flame_Arrow"));
         Assert.Equal(40, CreatureRules.RaceSpeedFeet(w, dragon));
         Assert.Equal(60, CreatureRules.SwimSpeed(w, dragon));
         Assert.True(CreatureRules.BreathesWater(w, dragon));

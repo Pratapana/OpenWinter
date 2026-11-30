@@ -472,6 +472,7 @@ public sealed partial class World
                     Movement.Step(this, c, dt);
                     Combat.ForkCompanion.CheckShared(this, c);
                     Combat.ForkCompanion.CheckRecharge(this, c);
+                    Rules.CreatureRules.StepBurrow(this, c);
                     if (c.Position != before)
                     {
                         Triggers(area, c);

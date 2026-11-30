@@ -280,6 +280,8 @@ public sealed class PerceptionSystem : IWorldSystem
             // Ethereal creatures are hidden from foes only: the original's player sees an ethereal merchant
             // (parity/visual scene conditions, row f).
             if (Has(t, EffectEthereal) && _world.Factions.ReputationOf(c, t) <= FactionTable.HostileTo) continue;
+            // under the ground: a foe has no way to notice it (friends still know where it is)
+            if (Rules.CreatureRules.IsBurrowing(t) && _world.Factions.ReputationOf(c, t) <= FactionTable.HostileTo) continue;
             float dist = Vector3.Distance(c.Position, t.Position);
             if (dist > sight && dist > hearing) continue;
             // In an interior area a creature in a room sealed off from the observer's is neither seen nor heard;

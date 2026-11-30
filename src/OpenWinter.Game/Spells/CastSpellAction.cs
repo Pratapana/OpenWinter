@@ -283,6 +283,9 @@ public sealed partial class CastSpellAction : GameAction
         }
         else if (TargetLocation.Area != owner.Area.Id) return false;
 
+        if (owner is Creature under && Rules.CreatureRules.IsBurrowing(under)) return Feedback(world, owner, "You can't do that while burrowing.");
+        if (target is Creature below && below != owner && Rules.CreatureRules.IsBurrowing(below)) return Feedback(world, owner, "You can't reach it under the ground.");
+
         if (FormAbility && (owner is not Creature formed || !Rules.EffectSystem.FormAbilities(world, formed).Contains(Spell))) return false;
         if (!Fake && !Cheat && FeatId < 0 && !IsItem && !FormAbility)
         {

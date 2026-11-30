@@ -17,7 +17,7 @@ public static class ForkCompanion
     /// <summary>On the character: the bonded dragon. On the dragon: who shared a spell with it, and which spells.</summary>
     public const string DragonLocal = "ZH_DK_DRAGON", SharedByLocal = "OW_SHARED_BY", SharedSpellsLocal = "OW_SHARED_SPELLS",
         KnackLocal = "OW_KNACK", ColorLocal = "ZH_DK_COLOR", OwnerLocal = "ZH_DK_OWNER", ShareOffLocal = "OW_SHARE_OFF",
-        TrialLocal = "ZH_DK_TRIAL";
+        TrialLocal = "ZH_DK_TRIAL", ColdLocal = "ZH_DK_COLD";
 
     /// <summary>The module script that lets the player choose the knack's spell from the dragon's own (tabletop rules).</summary>
     public const string KnackPickScript = "zh_cl_dk_kpick";
@@ -44,8 +44,17 @@ public static class ForkCompanion
     /// Force Resistant (amethyst dragon): a creature with the local OW_FORCE_RESIST adds it to saves against force
     /// spells. The game has no force descriptor, so these are the spells: magic missile, the missile storms, Bigby's hands.
     /// </summary>
-    public static int ForceSaveBonus(Creature c, int spell) =>
-        spell is 107 or 447 or 448 or >= 459 and <= 463 ? Math.Max(0, c.Locals.Ints.GetValueOrDefault("OW_FORCE_RESIST")) : 0;
+    public static int ForceSaveBonus(World w, Creature c, int spell)
+    {
+        int bonus = c.Locals.Ints.GetValueOrDefault("OW_FORCE_RESIST");
+        return bonus > 0 && spell >= 0 && IsForceSpell(w.Resources.TwoDA("spells").Get(spell, "Label")) ? bonus : 0;
+    }
+
+    /// <summary>The game has no force descriptor: force spells are told by their spells.2da label.</summary>
+    public static bool IsForceSpell(string label) =>
+        new[] { "magic_missile", "magicmissile", "missile_storm", "missilestorm", "bigby", "force_missile", "forcemissile",
+                "wall_of_force", "wallofforce", "forcecage", "force_cage", "forceful_hand" }
+            .Any(k => label.Contains(k, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>On a bonded dragon: the world time its breath is back.</summary>
     public const string RechargeLocal = "OW_RECHARGE_AT";
@@ -128,6 +137,7 @@ public static class ForkCompanion
         else other = w.Get(caster.Locals.Objects.GetValueOrDefault(DragonLocal, GameObject.InvalidId)) as Creature;
         if (owner == null || other == null || !CreatureRules.HasFeat(w, owner, FeatShareSpells, ignoreUses: true)
             || pnp && owner.Locals.Ints.GetValueOrDefault(ShareOffLocal) != 0
+            || pnp && owner.Locals.Ints.GetValueOrDefault(ColdLocal) != 0          // the dragon is cold towards them
             || other.IsDead || other.Area == null || other.Area != caster.Area || Vector3.Distance(caster.Position, other.Position) > Touch) return;
         var again = info.Copy();
         again.Target = other.Id;
