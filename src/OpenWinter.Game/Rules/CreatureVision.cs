@@ -28,7 +28,7 @@ public static partial class CreatureRules
         // The ultravision effect (the Darkvision spell, true seeing's relatives) sees at least as well.
         if (c.Effects.Any(e => e.Type == Combat.CombatK.EffectUltravision)) return NightSight.Dark;
         if (!HasFeat(world, c, FeatLowLightVision, ignoreUses: true)) return NightSight.None;
-        return world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkLowLight", 0) >= 2 ? NightSight.AdvancedLowLight : NightSight.LowLight;
+        return ForkRacePnp.RaceInt(world, c.Race, "ForkLowLight", "ForkPnpLowLight") >= 2 ? NightSight.AdvancedLowLight : NightSight.LowLight;
     }
 
     /// <summary>The feet from a ForkDarkvision value: "90", or "30;6=60;9=120" (30, 60 from 6 hit dice, 120 from 9).</summary>
@@ -65,6 +65,8 @@ public static partial class CreatureRules
     /// <summary>Blindsight in feet (the race's ForkBlindsight); int.MaxValue under classic rules, where it stands for seeing invisible creatures at any distance.</summary>
     public static int BlindsightFeet(World world, Creature c)
     {
+        // Echolocation (ForkPnpBlindWater): under tabletop rules only while the creature is in the water.
+        if (Tabletop(world) && world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpBlindWater", 0) > 0 && !IsSwimming(world, c)) return 0;
         int feet = world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkBlindsight", 0);
         return feet > 0 && !Tabletop(world) ? int.MaxValue : feet;
     }

@@ -14,7 +14,7 @@ namespace OpenWinter.Tests;
 public class ForkRacePnpTests
 {
     const int Elf = 1, Fighter = 4, Rogue = 8, Wizard = 10, Toughness = 40;
-    static readonly string[] Columns = { "ForkSwim", "ForkPnpSwim", "ForkPnpStrAdjust", "ForkPnpConAdjust", "ForkPnpIntAdjust", "ForkPnpFavored" };
+    static readonly string[] Columns = { "ForkSwim", "ForkPnpSwim", "ForkPnpStrAdjust", "ForkPnpConAdjust", "ForkPnpIntAdjust", "ForkPnpFavored", "ForkLowLight", "ForkPnpLowLight", "ForkBlindsight", "ForkPnpBlindWater", "ForkPnpBreath", "ForkPnpDry" };
 
     static ResMan Base()
     {
@@ -43,7 +43,7 @@ public class ForkRacePnpTests
         var rm = Base();
         var source = new MemorySource("fork race pnp");
         //                                   swim  pnpSwim  pnpStr  pnpCon  pnpInt  pnpFavored
-        source.Set(ResKey.Of("racialtypes", ResType.TwoDA), RaceTable(rm, new[] { "20", "0", "****", "0", "-2", Fighter.ToString() }));
+        source.Set(ResKey.Of("racialtypes", ResType.TwoDA), RaceTable(rm, new[] { "20", "0", "****", "0", "-2", Fighter.ToString(), "****", "2", "20", "1", "8", "2" }));
         if (raceFeats != null)
             source.Set(ResKey.Of("fork_race_pnp", ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\r\n\r\n    Race Feat Op\r\n" + raceFeats));
         rm.AddFirst(source);
@@ -104,5 +104,58 @@ public class ForkRacePnpTests
 
         Assert.Equal(plain, ProgressionRules.GrantedFeats(Make(true, table), Elf, Fighter, 1, true));
         Assert.DoesNotContain(Toughness, ProgressionRules.GrantedFeats(Make(false, table), Elf, Fighter, 2, false));
+    }
+
+    [DataTheory]
+    [InlineData(false, NightSight.AdvancedLowLight, 0)]   // the blindsight only works in the water
+    [InlineData(true, NightSight.LowLight, int.MaxValue)]
+    public void SightFollowsTheRules(bool classic, NightSight sight, int blindsight)
+    {
+        var w = Make(classic);
+        var c = new Creature { Race = Elf };
+        c.Feats.Add(CreatureRules.FeatLowLightVision);
+        Assert.Equal(sight, CreatureRules.NightSightOf(w, c));
+        Assert.Equal(blindsight, CreatureRules.BlindsightFeet(w, c));
+    }
+
+    [DataFact]
+    public void BreathLastsTheRacesMultipleOfConstitution()
+    {
+        var w = Make(false);
+        Assert.Equal(96, CreatureRules.BreathRounds(w, With(Elf, 12)));
+        Assert.Equal(24, CreatureRules.BreathRounds(w, With(6, 12)));       // no column: twice
+    }
+
+    [DataTheory]
+    [InlineData(false, 24)]
+    [InlineData(true, 0)]
+    public void OnlyTabletopRulesMakeARaceSuffocateOutOfTheWater(bool classic, int rounds)
+    {
+        var w = Make(classic);
+        Assert.Equal(rounds, CreatureRules.DryRounds(w, With(Elf, 12)));
+        Assert.Equal(0, CreatureRules.DryRounds(w, With(6, 12)));
+    }
+
+    [DataFact]
+    public void SuffocatingTakesThreeFailedChecksAfterTheBreathRunsOut()
+    {
+        var w = Make(false);
+        var c = With(Elf, 12);
+        w.Register(c);
+        c.MaxHitPoints = c.CurrentHitPoints = 8;
+        var swimming = new SwimmingSystem(w);
+        for (int i = 0; i < 24; i++) swimming.DryRound(c, 1);
+        Assert.Equal(0, c.Locals.Ints.GetValueOrDefault(CreatureRules.LocalDrowning));
+        swimming.DryRound(c, 20);
+        Assert.Equal(0, c.Locals.Ints.GetValueOrDefault(CreatureRules.LocalDrowning));
+        swimming.DryRound(c, 1);
+        Assert.Equal(1, c.Locals.Ints.GetValueOrDefault(CreatureRules.LocalDrowning));
+    }
+
+    static Creature With(int race, int con)
+    {
+        var c = new Creature { Race = (ushort)race };
+        c.Abilities[NwRules.AbilityCon] = con;
+        return c;
     }
 }
