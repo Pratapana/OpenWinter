@@ -317,14 +317,13 @@ public static class ForkClassRules
 
     // ------------------------------------------------------------------ Bear Warrior
     public const int FeatRagePlus = 27028, FeatScent = 4795, FeatBarbarianRage = 293;
-    const float ScentFeet = 30f;
 
     /// <summary>Rage +1/Day: one more use of the barbarian rage (the rage feat and its ranks 326-331).</summary>
     public static int RageUsesBonus(World w, Creature c) => Owns(w, c, FeatRagePlus) ? 1 : 0;
 
-    /// <summary>Scent: a creature with the ability notices any creature within 30 feet, hidden or not (PnP rules).</summary>
-    public static bool ScentDetects(World w, Creature observer, float distanceMetres) =>
-        distanceMetres <= ScentFeet * MetresPerFoot && Pnp(w) && Owns(w, observer, FeatScent);
+    /// <summary>Scent: a creature with the ability notices any creature in range (30 feet, changed by the wind), hidden or not (PnP rules).</summary>
+    public static bool ScentDetects(World w, Creature observer, Creature scented, float distanceMetres) =>
+        Pnp(w) && Owns(w, observer, FeatScent) && distanceMetres <= ForkScent.RangeFeet(w, observer, scented) * MetresPerFoot;
 
     /// <summary>
     /// Stunning Fist is for bare hands in the tabletop rules; Stunning Blow lets a melee exotic weapon use it too. (The original
@@ -459,7 +458,7 @@ public static class ForkClassRules
             if (table.GetInt(i, "Feat", -1) is >= 0 and var feat && !c.Feats.Contains(feat)) c.Feats.Add(feat);
     }
 
-    /// <summary>Shaken (Show Off): -2 on ability checks, which here are the opposed Strength and grapple checks.</summary>
+    /// <summary>Shaken (Show Off): -2 on ability checks: here opposed Strength and grapple checks, initiative, the Strength swim and the drowning checks.</summary>
     public static int AbilityCheckPenalty(Creature c) => c.Effects.Any(e => e.Tag == ShakenTag) ? -2 : 0;
 
     /// <summary>The tripper's choice after a failed trip (a feat on the bar toggles it): drop the weapon, or fall.</summary>
