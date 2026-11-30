@@ -612,7 +612,7 @@ public sealed partial class CombatSystem : IWorldSystem
     /// 3.3 m from a goblin, 4.1 m from a red dragon).
     /// </summary>
     public float MaxAttackRange(Creature c, GameObject target) =>
-        Creature is { } r && r.Weapons(c).Main is { } w && r.Stats(w).Ranged ? RangedReach : MeleeDistance(c, target) + 1.5f;
+        Creature is { } r && r.Weapons(c).Main is { } w && r.Stats(w).Ranged ? (NetWeapon.IsPnpNet(_world, w) ? NetWeapon.RangeMetres : RangedReach) : MeleeDistance(c, target) + 1.5f;
 
     /// <summary>Measured ranged closing distance: authored PrefAttackDist plus target HITDIST, kept inside the ranged reach.</summary>
     public float RangedDistance(Creature c, GameObject target)
@@ -628,6 +628,7 @@ public sealed partial class CombatSystem : IWorldSystem
 
     /// <summary>How far a ranged weapon reaches: 40 m, or what a module set for its base item (NWNX_Weapon, parity suite nwnx_weapon).</summary>
     float RangedReachOf(Item? weapon) =>
+        NetWeapon.IsPnpNet(_world, weapon) ? NetWeapon.RangeMetres :
         weapon != null && WeaponOverrides.RangedDistance.TryGetValue(weapon.BaseItem, out var over) ? over.Max : RangedReach;
 
     /// <summary>How far a creature can be and still hit in melee: a little beyond where it stands to fight.</summary>

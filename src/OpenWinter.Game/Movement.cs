@@ -13,7 +13,7 @@ namespace OpenWinter.Game;
 public static class Movement
 {
     const float TurnRate = 10f;
-    const float MaxStep = 0.9f;
+    internal const float MaxStep = 0.9f;
 
     const int EffectForceWalk = 90; // EFFECT_TYPE_FORCE_WALK
 
