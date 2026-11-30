@@ -219,6 +219,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (HasFeat(c, FeatBlooded)) bonus += RI("BLOODED_INITIATIVE_BONUS", 2);
         if (HasFeat(c, FeatThug)) bonus += RI("THUG_INITIATIVE_BONUS", 2);
         bonus += c.Overrides?.InitiativeModifier ?? 0;
+        if (ForkClassRules.Pnp(_world)) bonus += ForkClassRules.AbilityCheckPenalty(c);   // initiative is a Dexterity check
         int roll = Dice.Roll(20);
         _world.Output?.SendFeedback(c, $"{Name(c)} : Initiative Roll : {roll + bonus} : ({roll} + {bonus} = {roll + bonus})", FeedbackKind.Initiative);
     }

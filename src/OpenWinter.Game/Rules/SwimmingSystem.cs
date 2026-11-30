@@ -65,7 +65,7 @@ public sealed class SwimmingSystem : IWorldSystem
         int over = breath - 2 * Math.Max(1, c.Abilities[NwRules.AbilityCon]);
         if (over <= 0) return;
         // The check's DC is 10, and 1 more each round: the first round past the breath is 10.
-        if (breathRoll + CreatureRules.Modifier(c.Abilities[NwRules.AbilityCon]) >= 9 + over) return;
+        if (breathRoll + CreatureRules.Modifier(c.Abilities[NwRules.AbilityCon]) + Combat.ForkClassRules.AbilityCheckPenalty(c) >= 9 + over) return;
         Drown(c);
     }
 
