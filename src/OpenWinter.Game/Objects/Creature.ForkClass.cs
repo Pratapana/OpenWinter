@@ -20,4 +20,12 @@ public sealed partial class Creature
 
     /// <summary>When this creature last cast a quickened spell (tabletop rules allow one a round).</summary>
     public double LastQuickCastAt = double.NegativeInfinity;
+
+    /// <summary>A Dervish's dance this round: feet moved, the square just left, whether the movement has drawn its attacks of opportunity, and whether the last step failed.</summary>
+    public float DanceMoved;
+    public System.Numerics.Vector2 DanceFrom;
+    public bool DanceProvoked, DanceMissedStep;
+
+    /// <summary>A Thousand Cuts has doubled a round already (it ends at the next).</summary>
+    public bool CutsUsed;
 }

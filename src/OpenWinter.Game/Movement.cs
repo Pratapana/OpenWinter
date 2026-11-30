@@ -32,7 +32,7 @@ public static class Movement
     {
         float factor = Rules.CreatureRules.MovementSpeedFactor(world, c) * (Rules.CreatureRules.IsBurrowing(c)
             ? Rules.CreatureRules.BurrowSpeedFactor(world, c)
-            : Rules.CreatureRules.SwimSpeedFactor(world, c) * Rules.CreatureRules.RaceSpeedFactor(world, c));
+            : Rules.CreatureRules.SwimSpeedFactor(world, c) * Rules.CreatureRules.RaceSpeedFactor(world, c) * Combat.DervishRules.SpeedFactor(world, c));
         bool walk = c.WalkRequested || c.AlwaysWalk || Rules.CreatureRules.IsSlowed(c) || c.Effects.Any(e => e.Type is EffectForceWalk or Combat.CombatK.EffectDazed);
         int stage = Math.Max(walk ? 1 : 0, Skills.SkillSystem.ModeStages(world, c) + (c.IsPC ? c.LoadStage : 0));
         walking = stage > 0;
@@ -209,6 +209,17 @@ public static class Movement
         c.Area.CreatureGrid.Update(c);
         world.MarkChanged(c);
         return true;
+    }
+
+    /// <summary>Whether <see cref="StepTo"/> would succeed, with no creature standing where it ends.</summary>
+    internal static bool CanStepTo(World world, Creature c, Vector2 step)
+    {
+        if (c.Area == null) return false;
+        var ground = Rules.CreatureRules.GroundFor(world, c);
+        float maxStep = Rules.CreatureRules.IsFlying(c) ? Rules.CreatureRules.FlyStep : MaxStep;
+        var end = c.Position + new Vector3(step, 0);
+        return ground.ClosedDoorBetween(c.Position, end, maxStep) == 0 && ground.Trace(c.Position, end, maxStep) >= 0.999f
+            && TryMove(world, c, step) is { } p && PersonalSpace.Free(world, c.Area, c, p.X, p.Y, p.Z);
     }
 
     /// <summary>The step, unless a creature is in the way (idle ones are pushed aside).</summary>

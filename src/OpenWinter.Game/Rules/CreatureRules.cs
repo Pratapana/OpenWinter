@@ -803,7 +803,7 @@ public static partial class CreatureRules
             p.ArmourEnchant = best[NwRules.AcArmour];
             p.ShieldEnchant = best[NwRules.AcShield];
         }
-        p.Deflection = Math.Max(best[NwRules.AcDeflection], ForkDragons.Deflection(w, c)) - worst[NwRules.AcDeflection];
+        p.Deflection = Math.Max(best[NwRules.AcDeflection], ForkDragons.Deflection(w, c)) - worst[NwRules.AcDeflection] + Combat.DervishRules.ArmorBonus(w, c);   // like it, kept against touch and when flat-footed
         p.Dodge = Math.Min(dodge, Ruleset.Int(w, "MAX_AC_DODGE_MOD", 20)) - dodgePenalty;
         p.Penalty = worst[NwRules.AcNatural] + worst[NwRules.AcArmour] + worst[NwRules.AcShield];
         return p;

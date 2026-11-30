@@ -45,7 +45,7 @@ public sealed class AttackAction : GameAction
         // 1.4 m away her attack ended). An NPC's attack ends even with an enemy beside it (playerkill npc, npcp).
         if (Rules.HitPoints.IsDead(t))
         {
-            if (!c.IsPC || NearestEnemyInReach(world, c, t) is not { } next) return ActionStatus.Done;
+            if (!c.IsPC || (NearestEnemyInReach(world, c, t) ?? DervishRules.NextFoe(world, c, t)) is not { } next) return ActionStatus.Done;
             Target = next.Id;
             Passive = true;
             world.System<CombatSystem>().Stop(c, leaveCombat: false);
