@@ -112,9 +112,11 @@ public static partial class ProgressionRules
                     if (CreatureRules.SkillRankBase(c, i1) < i2) errors.Add(new("prereq", $"Requires {i2} ranks in {SkillName(w, i1)}."));
                     break;
                 case "BAB":
-                    if (CreatureRules.BaseAttackBonus(w, c) < i1) errors.Add(new("prereq", $"Requires a base attack bonus of +{i1}."));
+                    if (Math.Max(CreatureRules.BaseAttackBonus(w, c), ForkDragons.HitDiceAttack(w, c)) < i1) errors.Add(new("prereq", $"Requires a base attack bonus of +{i1}."));
                     break;
                 case "VAR":
+                    // PRC8 closes a racial class at the race's starting Hit Dice; a true dragon ages by going on in it.
+                    if (cls == ForkDragons.DragonClass && ForkDragons.IsTrueDragon(w, c)) break;
                     if (checkVariables && c.Locals.Ints.GetValueOrDefault(p1) != i2) errors.Add(new("prereq", $"This class is not allowed here ({p1})."));
                     break;
                 case "ARCSPELL":

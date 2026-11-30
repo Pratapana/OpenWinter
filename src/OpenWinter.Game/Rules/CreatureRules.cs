@@ -304,7 +304,7 @@ public static partial class CreatureRules
     {
         // A polymorphed creature has its form's Strength, Constitution and Dexterity; the racial adjustments are
         // the form's race's either way (a drow form has the elf's +2 Dexterity and -2 Constitution).
-        int score = c.Abilities[ability];
+        int score = c.Abilities[ability] + ForkDragons.AbilityGrowth(w, c, ability);
         if (ability is NwRules.AbilityStr or NwRules.AbilityCon or NwRules.AbilityDex && Polymorph(w, c) is { } p)
         {
             int v = ability == NwRules.AbilityStr ? p.Str : ability == NwRules.AbilityCon ? p.Con : p.Dex;
@@ -758,7 +758,7 @@ public static partial class CreatureRules
         if (Has(NwRules.FeatEpicArmorSkin)) natural += Ruleset.Int(w, "EPIC_ARMOR_SKIN_NATURAL_AC_BONUS", 2);
         if (Has(NwRules.FeatBoneSkin6)) natural += 6; else if (Has(NwRules.FeatBoneSkin4)) natural += 4; else if (Has(NwRules.FeatBoneSkin2)) natural += 2;
         int rdd = ClassLevel(c, NwRules.ClassDragonDisciple);
-        natural += Combat.ForkClassRules.ScaleArmor(w, c);
+        natural += Combat.ForkClassRules.ScaleArmor(w, c) + ForkDragons.NaturalArmor(w, c);
         if (rdd > 0 && Has(NwRules.FeatDragonArmor)) natural += rdd >= 10 ? 4 + (rdd - 10) / 5 : rdd >= 8 ? 3 : rdd >= 5 ? 2 : 1;
 
         if (Has(NwRules.FeatShouDodge3)) dodge += Ruleset.Int(w, "SHOU_DISCIPLE_DODGE_AC_BONUS_3", 3);
@@ -784,7 +784,7 @@ public static partial class CreatureRules
             p.ArmourEnchant = best[NwRules.AcArmour];
             p.ShieldEnchant = best[NwRules.AcShield];
         }
-        p.Deflection = best[NwRules.AcDeflection] - worst[NwRules.AcDeflection];
+        p.Deflection = Math.Max(best[NwRules.AcDeflection], ForkDragons.Deflection(w, c)) - worst[NwRules.AcDeflection];
         p.Dodge = Math.Min(dodge, Ruleset.Int(w, "MAX_AC_DODGE_MOD", 20)) - dodgePenalty;
         p.Penalty = worst[NwRules.AcNatural] + worst[NwRules.AcArmour] + worst[NwRules.AcShield];
         return p;
@@ -1001,7 +1001,7 @@ public static partial class CreatureRules
             feat += Ruleset.Int(w, $"EPIC_SPELL_RESISTANCE_{rank}", 2 * rank);
             break;
         }
-        best = Math.Max(best, feat);
+        best = Math.Max(Math.Max(best, feat), ForkDragons.SpellResistance(w, c));
         // A spell resistance a script set stands until the creature's spell resistance effects change, and then is
         // gone (nwserver nwnx_creature_spells: 15 set, 20 from an effect, 0 once it ended).
         if (c.Overrides?.SpellResistance is int set)
