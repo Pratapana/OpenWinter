@@ -40,6 +40,13 @@ public static class ForkCompanion
         return (uint)n < breath.Length ? breath[n] : 0;
     }
 
+    /// <summary>
+    /// Force Resistant (amethyst dragon): a creature with the local OW_FORCE_RESIST adds it to saves against force
+    /// spells. The game has no force descriptor, so these are the spells: magic missile, the missile storms, Bigby's hands.
+    /// </summary>
+    public static int ForceSaveBonus(Creature c, int spell) =>
+        spell is 107 or 447 or 448 or >= 459 and <= 463 ? Math.Max(0, c.Locals.Ints.GetValueOrDefault("OW_FORCE_RESIST")) : 0;
+
     /// <summary>On a bonded dragon: the world time its breath is back.</summary>
     public const string RechargeLocal = "OW_RECHARGE_AT";
 

@@ -191,6 +191,23 @@ public class CompanionTests
     }
 
     [DataFact]
+    public void BlindsensePinpointsAHiddenCreatureWithoutSeeingIt()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Kith");
+        var w = f.Server.World; var pc = session.Creature!;
+        var dragon = w.Creatures.FromBlueprint("x0_wyrmling_red")!;
+        w.AddToArea(dragon, pc.Area!, pc.Position + new Vector3(5, 0, 0), 0);
+        CreatureRules.EnsureInit(w, pc);
+        pc.Effects.Add(new OpenWinter.Game.Scripting.Effect { Type = CombatK.EffectInvisibility });
+        void Look() { dragon.Society.MustRecheck.Add(pc.Id); for (int i = 0; i < 6 * GameServer.TickRate; i++) f.Server.Tick(1f / GameServer.TickRate); }
+        dragon.Locals.Ints["OW_BLINDSENSE"] = 60;
+        Look();
+        Assert.Contains(pc.Id, dragon.Society.Heard);                                       // it knows where
+        Assert.False(CombatVision.CanSee(w, dragon, pc));                                   // but still can't see
+    }
+
+    [DataFact]
     public void ACastBreathStartsItsOwnRecharge()
     {
         using var f = new ModuleTransitionTests.Fixture();
@@ -218,12 +235,13 @@ public class CompanionTests
         var w = f.Server.World;
         var dragon = w.Creatures.FromBlueprint("x0_wyrmling_red")!;
         dragon.Locals.Ints["OW_DARKVISION"] = 600;
-        dragon.Locals.Ints["OW_BLINDSIGHT"] = 180;
+        dragon.Locals.Ints["OW_FORCE_RESIST"] = 4;
         dragon.Locals.Ints["OW_SPEED"] = 40;
         dragon.Locals.Ints["OW_SWIM"] = 60;
         dragon.Locals.Ints["OW_WATERBREATH"] = 1;
         Assert.Equal(600, CreatureRules.DarkvisionFeetOf(w, dragon));
-        Assert.Equal(180, CreatureRules.BlindsightFeet(w, dragon));
+        Assert.Equal(4, ForkCompanion.ForceSaveBonus(dragon, MagicMissile));              // a force spell
+        Assert.Equal(0, ForkCompanion.ForceSaveBonus(dragon, Fireball));
         Assert.Equal(40, CreatureRules.RaceSpeedFeet(w, dragon));
         Assert.Equal(60, CreatureRules.SwimSpeed(w, dragon));
         Assert.True(CreatureRules.BreathesWater(w, dragon));

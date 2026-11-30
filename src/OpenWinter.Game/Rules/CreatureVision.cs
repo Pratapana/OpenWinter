@@ -65,8 +65,7 @@ public static partial class CreatureRules
     /// <summary>Blindsight in feet (the race's ForkBlindsight); int.MaxValue under classic rules, where it stands for seeing invisible creatures at any distance.</summary>
     public static int BlindsightFeet(World world, Creature c)
     {
-        int feet = Math.Max(c.Locals.Ints.GetValueOrDefault("OW_BLINDSIGHT"),
-            world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkBlindsight", 0));
+        int feet = world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkBlindsight", 0);
         return feet > 0 && !Tabletop(world) ? int.MaxValue : feet;
     }
 
