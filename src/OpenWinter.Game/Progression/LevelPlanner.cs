@@ -14,6 +14,8 @@ public sealed class SpellPick
     public readonly Dictionary<int, int> PerLevel = new();
     /// <summary>Spells to pick from any level up to <see cref="MaxLevel"/> (a wizard's later levels).</summary>
     public int AnyLevel;
+    /// <summary>The class that learns the picks, when it isn't the one levelling (a prestige class raising a manifester); -1 for the levelling class.</summary>
+    public int LearnInto = -1;
     public int MaxLevel = -1;
     /// <summary>Learnable spells per level (not yet known, on the class list, not of an opposed school).</summary>
     public readonly Dictionary<int, List<int>> Choices = new();
@@ -282,6 +284,7 @@ public static partial class ProgressionRules
     static void PlanSpells(World w, Creature s, LevelChoice ch, LevelPlan plan, CreatureClass cc, bool player)
     {
         int cls = ch.Class;
+        if (PlanPowers(w, s, ch, plan)) return;
         // 武术（ToB）：学招式走「已知法术」那套（术士式），名额/候选来自 cls_mvkn / cls_move。
         if (Rules.ManeuverLearning.Applies(w, cls)) { ManeuverPlanner.Plan(w, s, ch, plan, cls, cc); return; }
         if (!CreatureRules.IsSpellCaster(w, cls)) { RejectSpells(w, ch, plan); return; }
@@ -368,6 +371,40 @@ public static partial class ProgressionRules
         foreach (var (lvl, list) in pick.Granted) cc.KnownSpells[lvl].AddRange(list);
     }
 
+    /// <summary>
+    /// The fork's own psionics (tabletop rules): a manifesting level, or a prestige level raising a manifesting class,
+    /// picks new powers of any level it can manifest; they are learnt by that class. False when the level isn't psionic.
+    /// </summary>
+    static bool PlanPowers(World w, Creature s, LevelChoice ch, LevelPlan plan)
+    {
+        if (Rules.ForkPsionics.PickFor(w, s, ch.Class) is not { } powers)
+        {
+            if (!Rules.ForkPsionics.IsManifester(w, ch.Class)) return false;
+            RejectSpells(w, ch, plan);
+            return true;
+        }
+        var pick = new SpellPick { Class = ch.Class, LearnInto = powers.Target, AnyLevel = powers.Count, MaxLevel = powers.Choices.Keys.Max() };
+        foreach (var (lvl, list) in powers.Choices) pick.Choices[lvl] = list;
+        plan.Spells.Add(pick);
+        var into = s.Classes.First(k => k.Class == powers.Target);
+        var seen = new HashSet<int>();
+        int picked = 0;
+        foreach (var (lvl, list) in ch.Spells)
+        {
+            var options = pick.Choices.GetValueOrDefault(lvl) ?? new List<int>();
+            foreach (var sp in list)
+            {
+                if (!seen.Add(sp)) { plan.Errors.Add(new("spells", $"{SpellName(w, sp)} chosen twice.")); continue; }
+                if (!options.Contains(sp)) { plan.Errors.Add(new("spells", $"{SpellName(w, sp)} can't be learnt as a level {lvl} power now.")); continue; }
+                picked++;
+                into.KnownSpells[lvl].Add(sp);
+            }
+        }
+        if (picked != powers.Count)
+            plan.Errors.Add(new("spells", picked < powers.Count ? $"Choose {powers.Count - picked} more power(s)." : $"Only {powers.Count} new powers can be learnt."));
+        return true;
+    }
+
     static void RejectSpells(World w, LevelChoice ch, LevelPlan plan)
     {
         if (ch.Spells.Values.Any(l => l.Count > 0)) plan.Errors.Add(new("spells", $"No new spells are learnt at this level."));
@@ -391,6 +428,8 @@ public static partial class ProgressionRules
             s.Classes.Add(copy);
         }
         s.Feats.AddRange(c.Feats);
+        foreach (var (name, value) in c.Locals.Ints)
+            if (name.StartsWith(Rules.ForkPsionics.LocalAdvance, StringComparison.Ordinal)) s.Locals.Ints[name] = value;
         s.Skills = (int[])c.Skills.Clone();
         foreach (var (k, v) in c.Locals.Ints) s.Locals.Ints[k] = v;
         return s;

@@ -485,6 +485,7 @@ public static partial class CreatureRules
         EnsureInit(w, c);
         for (int lvl = 0; lvl < 10; lvl++) ReadySpellLevel(w, c, lvl, NwRules.ClassInvalid, 255);
         c.SpellSlotsLeft.Clear();
+        ForkPsionics.Rest(c);
         foreach (var a in c.SpellAbilities) a.Ready = true;
     }
 }
