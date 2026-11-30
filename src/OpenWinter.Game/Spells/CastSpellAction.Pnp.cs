@@ -23,10 +23,14 @@ public sealed partial class CastSpellAction
 
     /// <summary>The free metamagic this cast mustn't take: a second Quicken in the round, Silent on a bard spell.</summary>
     int Held(World w) =>
+        IsPower ? ~0 :                                   // no metamagic of any kind rides on a psionic power
         (_noQuicken ? NwRules.MetaQuicken : 0)
         | (_slot != null && SpellSlots.BardMayNotSilence(w, _slot.Class) ? NwRules.MetaSilent : 0);
 
     int Allowed(World w, int meta) => meta & ~Held(w);
+
+    /// <summary>A psionic power of the fork's psionics: no verbal or somatic parts, no counterspelling, its own script.</summary>
+    bool IsPower => _slot?.Kind == SlotKind.Power;
 
     static bool QuickSpent(World w, GameObject owner) =>
         ForkClassRules.Pnp(w) && owner is Creature c && w.Time - c.LastQuickCastAt < QuickRound;

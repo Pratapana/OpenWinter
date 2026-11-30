@@ -51,6 +51,14 @@ public static class SpellbookRequests
     [ClientRequest("spellbook")]
     static void Spellbook(Request r) => SendBook(r);
 
+    /// <summary>Sets how many extra power points go into each power manifested ({points}). Answers with the spellbook.</summary>
+    [ClientRequest("psi-augment")]
+    static void Augment(Request r)
+    {
+        ForkPsionics.SetAugment(r.Player, Math.Clamp(r.Int("points", 0), 0, 99));
+        SendBook(r);
+    }
+
     static void SendBook(Request r)
     {
         if (r.World.Output is not { } output) return;
@@ -442,7 +450,8 @@ public static class SpellbookRequests
         {
             var cl = c.Classes[ci];
             // 武术职业没有法术，但九剑招式要显示在书里，所以也列进来
-            if (!CreatureRules.IsSpellCaster(w, cl.Class) && !PrcManeuvers.Exists(w, cl.Class)) continue;
+            var manifest = ForkPsionics.BookOf(w, cl.Class);   // the fork's psionics: powers and points, no slots
+            if (manifest == null && !CreatureRules.IsSpellCaster(w, cl.Class) && !PrcManeuvers.Exists(w, cl.Class)) continue;
             bool memorizes = CreatureRules.MemorizesSpells(w, cl.Class);
             var (manSummary, manLevels, manSpells) = Maneuvers(w, c, cl.Class);
             // 招式的真实效果 spell 也要进 info，否则客户端只显示「法术 17360」且没有图标
@@ -463,7 +472,19 @@ public static class SpellbookRequests
                 // 便利性调整：0 环无限次 —— 客户端把这一环的计数显示成 ∞、格子始终可点
                 bool unlimited = level == 0 && w.UnlimitedCantrips;
                 bool fiveE = w.FiveESpellPrep && memorizes;
-                if (memorizes)
+                if (manifest != null)
+                {
+                    max = ForkPsionics.MaxPoints(w, c);
+                    left = ForkPsionics.PointsLeft(w, c);
+                    foreach (var spell in cl.KnownSpells[level].Where(s => SpellTable.Exists(w, s)))
+                    {
+                        used.Add(spell);
+                        // how many more times at this level's plain cost; 0 for a power that can't be manifested
+                        bool can = ForkPsionics.FindPower(w, c, ci, spell) != null;
+                        entries.Add(new { spell, meta = 0, ready = can ? Math.Max(1, left / Math.Max(1, 2 * level - 1)) : 0, total = max });
+                    }
+                }
+                else if (memorizes)
                 {
                     max = CreatureRules.MemorizedSlotCount(w, c, cl.Class, level);
                     var mem = cl.Memorized[level];
@@ -518,8 +539,14 @@ public static class SpellbookRequests
                 name = res.TlkString(unchecked((uint)classTable.GetInt(cl.Class, "Name", 0))),
                 icon = classTable.Get(cl.Class, "Icon").ToLowerInvariant(),
                 level = cl.Level,
-                casterLevel = CreatureRules.CasterLevel(w, c, cl.Class),
-                ability = classTable.Get(cl.Class, "SpellcastingAbil").ToUpperInvariant(),
+                casterLevel = manifest != null ? ForkPsionics.ManifesterLevel(w, c, cl.Class) : CreatureRules.CasterLevel(w, c, cl.Class),
+                ability = manifest is { Ability: >= 0 } psi ? new[] { "STR", "DEX", "CON", "INT", "WIS", "CHA" }[psi.Ability]
+                    : classTable.Get(cl.Class, "SpellcastingAbil").ToUpperInvariant(),
+                psionic = manifest == null ? null : new
+                {
+                    points = ForkPsionics.PointsLeft(w, c), maxPoints = ForkPsionics.MaxPoints(w, c),
+                    augment = c.Locals.Ints.GetValueOrDefault(ForkPsionics.LocalAugment),
+                },
                 memorizes,
                 fiveE = w.FiveESpellPrep && memorizes,
                 spellbook = ProgressionRules.HasSpellbook(w, cl.Class),

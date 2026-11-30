@@ -61,6 +61,9 @@ public partial class SpellbookPanel : UiTheme.Window
         return p;
     }
 
+    /// <summary>The class shown manifests powers for power points (the fork's psionics).</summary>
+    bool _psionic;
+
     public override void _Ready()
     {
         // The HUD is a CanvasLayer, which stops the root window's theme reaching its windows.
@@ -292,6 +295,17 @@ public partial class SpellbookPanel : UiTheme.Window
             }
             _classInfo.AddChild(Chip.Create(UiLanguage.F("Stances {0}/{1}", sm, smax), Palette.TextSecondary, tooltip: UiLanguage.T("A stance is ready as soon as it is learned; it needs no preparation")));
         }
+        else if (cls.TryGetProperty("psionic", out var psi) && psi.ValueKind == JsonValueKind.Object)
+        {
+            int augment = I(psi, "augment");
+            _classInfo.AddChild(Chip.Create(UiLanguage.F("Manifester level {0}", I(cls, "casterLevel")), Palette.Magic));
+            if (S(cls, "ability") is { Length: > 0 } key) _classInfo.AddChild(Chip.Create(key, Palette.TextSecondary, tooltip: UiLanguage.F("This class's powers depend on {0}", key)));
+            _classInfo.AddChild(Chip.Create(UiLanguage.F("Power points {0}/{1}", I(psi, "points"), I(psi, "maxPoints")), Palette.Magic));
+            AugmentButton("−", augment - 1, augment > 0);
+            _classInfo.AddChild(Chip.Create(UiLanguage.F("Augment +{0}", augment), Palette.TextSecondary,
+                tooltip: UiLanguage.T("Extra power points put into each power: only whole steps the power allows, and never more than your manifester level.")));
+            AugmentButton("+", augment + 1, true);
+        }
         else
         {
             _classInfo.AddChild(Chip.Create(UiLanguage.F("Caster level {0}", I(cls, "casterLevel")), Palette.Magic));
@@ -300,6 +314,7 @@ public partial class SpellbookPanel : UiTheme.Window
                 tooltip: memorizes ? UiLanguage.T("Prepare spells in advance; each spell slot casts once after rest.") : UiLanguage.T("Spend a slot of the same level to cast any known spell.")));
         }
 
+        _psionic = cls.TryGetProperty("psionic", out var pt) && pt.ValueKind == JsonValueKind.Object;
         var levels = cls.GetProperty("levels").EnumerateArray().ToList();
         _levelTabs.Clear();
         if (hasManeuvers)
@@ -650,6 +665,13 @@ public partial class SpellbookPanel : UiTheme.Window
 
     bool LevelShown(JsonElement l) => _levelFilter < 0 || I(l, "level") == _levelFilter;
 
+    void AugmentButton(string text, int points, bool enabled)
+    {
+        var button = new Button { Text = text, Disabled = !enabled, CustomMinimumSize = new Vector2(28, 0) };
+        button.Pressed += () => Session.Request("psi-augment", new { points });
+        _classInfo.AddChild(button);
+    }
+
     void RenderCast(int classId, bool memorizes, List<JsonElement> levels)
     {
         _hint.Text = "Click a spell to cast it  ·  drag it to the action bar  ·  right-click to add it to the quickbar";
@@ -663,7 +685,8 @@ public partial class SpellbookPanel : UiTheme.Window
             var spells = l.GetProperty("spells").EnumerateArray().ToList();
             if (spells.Count == 0) continue;
             any = true;
-            _list.AddChild(LevelHeader(level, left, max, fiveE ? UiLanguage.T("Slots left") : memorizes ? UiLanguage.T("Prepared and ready") : UiLanguage.T("Slots left"), unlimited));
+            bool psionic = _psionic;
+            _list.AddChild(LevelHeader(level, left, max, psionic ? UiLanguage.T("Power points") : fiveE ? UiLanguage.T("Slots left") : memorizes ? UiLanguage.T("Prepared and ready") : UiLanguage.T("Slots left"), unlimited));
             var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
             flow.AddThemeConstantOverride("h_separation", 6);
             flow.AddThemeConstantOverride("v_separation", 6);

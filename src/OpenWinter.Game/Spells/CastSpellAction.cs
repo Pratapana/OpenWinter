@@ -298,7 +298,7 @@ public sealed partial class CastSpellAction : GameAction
         if (!Fake && owner is Creature cc && UsesSlot)
         {
             var k = EffectConstants.Of(world);
-            if (SpellTable.Verbal(world, Spell) && !Has(world, owner, NwRules.MetaSilent) && EffectQueries.Has(cc, k["EFFECT_TYPE_SILENCE"]))
+            if (!IsPower && SpellTable.Verbal(world, Spell) && !Has(world, owner, NwRules.MetaSilent) && EffectQueries.Has(cc, k["EFFECT_TYPE_SILENCE"]))
                 return Feedback(world, owner, "You cannot cast spells while silenced.");
             // A polymorphed NPC still casts the spells it has, and doesn't use them up (parity suite
             // fx_poly_abilities: bear102); a player was refused above.
@@ -507,7 +507,7 @@ public sealed partial class CastSpellAction : GameAction
 
         if (!Fake && !IsItem)
         {
-            var counter = world.System<SpellSystem>().TryCounter(owner, _info);
+            var counter = IsPower ? null : world.System<SpellSystem>().TryCounter(owner, _info);
             if (counter != null) return Lose(world, owner, "countered");
             // Casting a spell provokes attacks of opportunity, for players and NPCs alike, from a class slot or as a
             // cheat cast (nwserver strike_back: an NPC wizard's second Magic Missile next to a creature its first had
@@ -686,7 +686,8 @@ public sealed partial class CastSpellAction : GameAction
                 if (prop != null) world.Inventory.UseItemProperty(caster, item, prop, Target, info.TargetLocation, DecrementCharges);
                 return;
             }
-            world.System<SpellSystem>().RunImpact(caster, info);
+            if (IsPower && caster is Creature mind) Rules.ForkPsionics.Publish(mind, _slot!);   // what the power's script reads
+            world.System<SpellSystem>().RunImpact(caster, info, impactScript: IsPower ? _slot!.Script : null);
             if (caster is Creature sharer) Combat.ForkCompanion.Share(world, sharer, info, Spell, FeatId);
         }
         // The original's 1 ms flight (a speed of zero or less) lands in the same update as the release.
@@ -837,7 +838,7 @@ public sealed partial class CastSpellAction : GameAction
     /// </summary>
     bool DeafFailure(World world, Creature c)
     {
-        if (IsItem || FeatId >= 0 || !SpellTable.Verbal(world, Spell) || Has(world, c, NwRules.MetaSilent)) return false;
+        if (IsPower || IsItem || FeatId >= 0 || !SpellTable.Verbal(world, Spell) || Has(world, c, NwRules.MetaSilent)) return false;
         if (!EffectQueries.Has(c, EffectConstants.Of(world)["EFFECT_TYPE_DEAF"])) return false;
         return Dice(100) < 20;
     }
@@ -849,7 +850,7 @@ public sealed partial class CastSpellAction : GameAction
         var classes = world.Resources.TwoDA("classes");
         bool arcane = _slot != null && _slot.Class != NwRules.ClassInvalid && classes.GetInt(_slot.Class, "Arcane") != 0
             && !Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell);   // channeled from another list
-        if (arcane && classes.GetInt(_slot!.Class, "ASF", 1) != 0 && SpellTable.Somatic(world, Spell) && !Has(world, c, NwRules.MetaStill))
+        if (arcane && !IsPower && classes.GetInt(_slot!.Class, "ASF", 1) != 0 && SpellTable.Somatic(world, Spell) && !Has(world, c, NwRules.MetaStill))
             chance += CreatureRules.ArcaneSpellFailure(world, c);
         var k = EffectConstants.Of(world);
         int school = SpellTable.School(world, Spell);

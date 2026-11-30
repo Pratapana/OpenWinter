@@ -99,6 +99,55 @@ public static class ForkPsionics
         return true;
     }
 
+    public static void GiveBack(Creature c, int points)
+    {
+        c.Locals.Ints[LocalSpent] = Math.Max(0, c.Locals.Ints.GetValueOrDefault(LocalSpent) - points);
+        c.Locals.Touch(LocalSpent);
+    }
+
+    /// <summary>The extra points the creature puts into each power it manifests, as far as the power and its level allow.</summary>
+    public const string LocalAugment = "OW_PSI_AUGMENT";
+
+    public static void SetAugment(Creature c, int points)
+    {
+        c.Locals.Ints[LocalAugment] = Math.Max(0, points);
+        c.Locals.Touch(LocalAugment);
+    }
+
+    /// <summary>
+    /// How to manifest a power the class knows, or null: fork_powers.2da (Spell, Script, Augment = points per
+    /// augmentation step, 0 for none) names the powers whose scripts exist. The cost is 2 x power level - 1 plus the
+    /// augmentation, in whole steps, and the whole cost can't exceed the manifester level.
+    /// </summary>
+    public static Spells.SpellSlot? FindPower(World w, Creature c, int classIndex, int spell)
+    {
+        int cls = c.Classes[classIndex].Class;
+        int level = Array.FindIndex(c.Classes[classIndex].KnownSpells, l => l.Contains(spell));
+        if (level < 1 || level > MaxPowerLevel(w, c, cls)) return null;
+        var powers = w.Resources.TwoDA("fork_powers");
+        int row = 0;
+        while (row < powers.RowCount && powers.GetInt(row, "Spell", -1) != spell) row++;
+        if (row >= powers.RowCount) return null;                     // not written yet
+        int ml = ManifesterLevel(w, c, cls), cost = 2 * level - 1, step = powers.GetInt(row, "Augment");
+        int augment = step > 0 ? Math.Max(0, Math.Min(c.Locals.Ints.GetValueOrDefault(LocalAugment), ml - cost)) / step * step : 0;
+        if (cost > ml || cost + augment > PointsLeft(w, c)) return null;
+        return new Spells.SpellSlot
+        {
+            Kind = Spells.SlotKind.Power, ClassIndex = classIndex, Class = cls, SlotLevel = level, SpellLevel = level,
+            CasterLevel = ml, Points = cost + augment, Augment = augment, Script = powers.Get(row, "Script"),
+        };
+    }
+
+    /// <summary>Leaves on the manifester what a power's script needs: OW_PSI_ML, OW_PSI_LEVEL, OW_PSI_AUGMENT_USED.</summary>
+    public static void Publish(Creature c, Spells.SpellSlot power)
+    {
+        foreach (var (name, value) in new[] { ("OW_PSI_ML", power.CasterLevel), ("OW_PSI_LEVEL", power.SpellLevel), ("OW_PSI_AUGMENT_USED", power.Augment) })
+        {
+            c.Locals.Ints[name] = value;
+            c.Locals.Touch(name);
+        }
+    }
+
     public static void Rest(Creature c)
     {
         if (c.Locals.Ints.Remove(LocalSpent)) c.Locals.Touch(LocalSpent);

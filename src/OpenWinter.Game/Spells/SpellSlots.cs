@@ -4,7 +4,7 @@ using OpenWinter.Game.Rules;
 namespace OpenWinter.Game.Spells;
 
 /// <summary>Where a cast spell comes from.</summary>
-public enum SlotKind { Memorized, Known, Ability }
+public enum SlotKind { Memorized, Known, Ability, Power }
 
 /// <summary>A spell slot (memorised, spontaneous or spell-like ability) chosen for a cast.</summary>
 public sealed class SpellSlot
@@ -26,6 +26,9 @@ public sealed class SpellSlot
     public bool FiveE;
     public SpellAbility? Ability;
     public int CasterLevel;
+    /// <summary>A psionic power (<see cref="SlotKind.Power"/>): the points it costs, how many of them augment it, and its script.</summary>
+    public int Points, Augment;
+    public string? Script;
 }
 
 /// <summary>
@@ -89,6 +92,12 @@ public static class SpellSlots
         {
             var cc = c.Classes[ci];
             if (cls >= 0 && cc.Class != cls) continue;
+            if (Rules.ForkPsionics.IsManifester(w, cc.Class))
+            {
+                if (meta is not (MetaAny or NwRules.MetaNone)) continue;       // metapsionics aren't metamagic
+                if (Rules.ForkPsionics.FindPower(w, c, ci, spell) is { } power) return power;
+                continue;
+            }
             if (!CreatureRules.IsSpellCaster(w, cc.Class)) continue;
             var slot = CreatureRules.MemorizesSpells(w, cc.Class)
                 ? FindMemorized(w, c, ci, spell, meta, domainLevel, spontaneous)
@@ -250,6 +259,9 @@ public static class SpellSlots
         if (slot.Kind != SlotKind.Ability && FreeCantrip(w, c, slot.SpellLevel, slot.Meta)) return;
         switch (slot.Kind)
         {
+            case SlotKind.Power:
+                Rules.ForkPsionics.Spend(w, c, slot.Points);
+                break;
             case SlotKind.Memorized:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
                 if (slot.FiveE)
@@ -278,6 +290,9 @@ public static class SpellSlots
     {
         switch (slot.Kind)
         {
+            case SlotKind.Power:
+                Rules.ForkPsionics.GiveBack(c, slot.Points);
+                break;
             case SlotKind.Memorized:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
                 if (slot.FiveE)
