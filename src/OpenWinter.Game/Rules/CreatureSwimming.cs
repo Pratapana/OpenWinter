@@ -19,7 +19,8 @@ public static partial class CreatureRules
     const float WalkerFeet = 30f;
 
     /// <summary>Swim speed in feet; 0 for creatures that can't swim (every race without the column).</summary>
-    public static int SwimSpeed(World world, Creature c) => Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkSwim", 0));
+    public static int SwimSpeed(World world, Creature c) => Math.Max(c.Locals.Ints.GetValueOrDefault("OW_SWIM"),      // its own
+        Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkSwim", 0)));
 
     public const string LocalSwimRound = "OW_SWIM_ROUND", LocalSwimPass = "OW_SWIM_OK", LocalUnderwater = "OW_SWIM_UNDER",
         LocalBreath = "OW_SWIM_BREATH", LocalDrowning = "OW_SWIM_DROWN";
@@ -65,7 +66,8 @@ public static partial class CreatureRules
     }
 
     /// <summary>A creature that doesn't need to hold its breath under water.</summary>
-    public static bool BreathesWater(World world, Creature c) => HasFeat(world, c, WaterBreathingFeat, ignoreUses: true);
+    public static bool BreathesWater(World world, Creature c) =>
+        c.Locals.Ints.GetValueOrDefault("OW_WATERBREATH") != 0 || HasFeat(world, c, WaterBreathingFeat, ignoreUses: true);
 
     /// <summary>The ground of the creature's area as it can move over it.</summary>
     public static Walkmesh GroundFor(World world, Creature c) =>

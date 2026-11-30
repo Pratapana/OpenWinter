@@ -49,7 +49,9 @@ public static partial class CreatureRules
     {
         bool feat = HasFeat(world, c, FeatDarkvision, ignoreUses: true);
         bool effect = c.Effects.Any(e => e.Type == Combat.CombatK.EffectUltravision);
-        if (!feat && !effect) return 0;
+        // a single creature's own darkvision (a gem dragon's), whatever its race: OW_DARKVISION, in feet
+        int own = c.Locals.Ints.GetValueOrDefault("OW_DARKVISION");
+        if (!feat && !effect && own <= 0) return 0;
         if (!Tabletop(world)) return int.MaxValue;
         int feet = 0;
         if (feat)
@@ -57,13 +59,14 @@ public static partial class CreatureRules
             var spec = world.Resources.TwoDA("racialtypes").Get(c.Race, "ForkDarkvision");
             feet = spec.Length > 0 ? DarkvisionFeet(spec, c.TotalLevel) : StandardDarkvisionFeet;
         }
-        return effect ? Math.Max(feet, StandardDarkvisionFeet) : feet;
+        return Math.Max(own, effect ? Math.Max(feet, StandardDarkvisionFeet) : feet);
     }
 
     /// <summary>Blindsight in feet (the race's ForkBlindsight); int.MaxValue under classic rules, where it stands for seeing invisible creatures at any distance.</summary>
     public static int BlindsightFeet(World world, Creature c)
     {
-        int feet = world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkBlindsight", 0);
+        int feet = Math.Max(c.Locals.Ints.GetValueOrDefault("OW_BLINDSIGHT"),
+            world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkBlindsight", 0));
         return feet > 0 && !Tabletop(world) ? int.MaxValue : feet;
     }
 
