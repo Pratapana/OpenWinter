@@ -22,7 +22,8 @@ public static partial class CreatureRules
     public static int SwimSpeed(World world, Creature c) => Math.Max(0, ForkRacePnp.RaceInt(world, c.Race, "ForkSwim", "ForkPnpSwim"));
 
     public const string LocalSwimRound = "OW_SWIM_ROUND", LocalSwimPass = "OW_SWIM_OK", LocalUnderwater = "OW_SWIM_UNDER",
-        LocalBreath = "OW_SWIM_BREATH", LocalDrowning = "OW_SWIM_DROWN";
+        LocalBreath = "OW_SWIM_BREATH", LocalDrowning = "OW_SWIM_DROWN",
+        LocalDryRound = "OW_DRY_ROUND", LocalDryCount = "OW_DRY_COUNT";
     public const int SwimDc = 10, WaterBreathingFeat = 4793;
     public const double SwimRoundSeconds = 6.0;
 
@@ -63,6 +64,17 @@ public static partial class CreatureRules
         var ints = c.Locals.Ints;
         return ints.GetValueOrDefault(LocalSwimRound, -1) != round || ints.GetValueOrDefault(LocalSwimPass, 1) != 0;
     }
+
+    /// <summary>Rounds a creature holds its breath: twice its Constitution, or the race's ForkPnpBreath times it (8: sea-kin, darfellan).</summary>
+    public static int BreathRounds(World world, Creature c) =>
+        Math.Max(1, world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpBreath", 2)) * Math.Max(1, c.Abilities[NwRules.AbilityCon]);
+
+    /// <summary>
+    /// Rounds a water breather that can't breathe air lives out of the water (tabletop rules): the race's ForkPnpDry times
+    /// its Constitution; 0 for creatures that breathe air.
+    /// </summary>
+    public static int DryRounds(World world, Creature c) =>
+        Tabletop(world) ? Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpDry", 0)) * Math.Max(1, c.Abilities[NwRules.AbilityCon]) : 0;
 
     /// <summary>A creature that doesn't need to hold its breath under water.</summary>
     public static bool BreathesWater(World world, Creature c) => HasFeat(world, c, WaterBreathingFeat, ignoreUses: true);
