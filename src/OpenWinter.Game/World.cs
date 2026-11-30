@@ -42,6 +42,12 @@ public sealed partial class World
     /// </summary>
     public bool FiveESpellPrep;
 
+    /// <summary>
+    /// 便利性调整「快速增益：瞬间施放」（默认关）。由主机的设置决定：多人时客户端请求里的 instant
+    /// 只能在主机开了这项时生效，客户端自己不能打开。
+    /// </summary>
+    public bool BuffInstant;
+
     readonly Dictionary<uint, GameObject> _objects = new();
     readonly Dictionary<string, List<GameObject>> _byTag = new(StringComparer.OrdinalIgnoreCase);
     uint _nextId = 1;

@@ -419,7 +419,12 @@ public static class SpellbookRequests
             for (int l = 0; l < 10; l++)
             {
                 sb.Append(c.SpellSlotsLeft.TryGetValue((ci, l), out int left) ? left : 0).Append(',');
-                sb.Append(cc.Memorized[l].Count).Append(',');
+                // 准备型职业的「已用/已换法术」只改 Memorized 的内容，不改变 Count，
+                // 也不写 SpellSlotsLeft；必须把每个格的 spell/meta/ready 编进签名，
+                // 否则法师放完法术后书和快捷施法栏不会收到刷新。
+                sb.Append(cc.Memorized[l].Count).Append(':');
+                foreach (var m in cc.Memorized[l])
+                    sb.Append(m.Spell).Append('/').Append(m.Meta).Append('/').Append(m.Ready ? '1' : '0').Append(',');
                 sb.Append(cc.KnownSpells[l].Count).Append(',');
             }
         }
@@ -539,7 +544,7 @@ public static class SpellbookRequests
                 name = res.TlkString(unchecked((uint)classTable.GetInt(cl.Class, "Name", 0))),
                 icon = classTable.Get(cl.Class, "Icon").ToLowerInvariant(),
                 level = cl.Level,
-                casterLevel = manifest != null ? ForkPsionics.ManifesterLevel(w, c, cl.Class) : CreatureRules.CasterLevel(w, c, cl.Class),
+                casterLevel = manifest != null ? ForkPsionics.ManifesterLevel(w, c, cl.Class) : SpellSlots.ClassCasterLevel(w, c, cl.Class),
                 ability = manifest is { Ability: >= 0 } psi ? new[] { "STR", "DEX", "CON", "INT", "WIS", "CHA" }[psi.Ability]
                     : classTable.Get(cl.Class, "SpellcastingAbil").ToUpperInvariant(),
                 psionic = manifest == null ? null : new

@@ -347,6 +347,8 @@ public sealed class GameplaySettings
     public bool PnpPowerAttack { get; set; }
     /// <summary>DND3R 寓守于攻：可选挡位，-N 命中 / +N AC（上限 5）。</summary>
     public bool PnpExpertise { get; set; }
+    /// <summary>DND3R 技能加值：翻滚不再每 5 级给 +1 AC，法术辨识不再每 5 级给 +1 对法术的豁免（NWN 规则两项都给）。</summary>
+    public bool PnpSkillBonuses { get; set; }
     /// <summary>DND3R 重击范围扩大不叠加（锐锋/冲击武器/精通重击只算一次，武器大师的 Ki Critical 仍叠加）。</summary>
     public bool PnpCritNoStack { get; set; }
     /// <summary>
@@ -386,6 +388,14 @@ public sealed class ConvenienceSettings
     public bool EpicAttacks { get; set; }
 
     /// <summary>
+    /// 快速增益的施放方案：每个角色、每个目标一份。法术书里编辑，快捷施法栏按它施放。
+    /// </summary>
+    public List<BuffPlan> BuffPlans { get; set; } = new();
+
+    /// <summary>快速增益是否瞬间施放（一口气加在身上，省掉吟唱时间与动画）。仍然照常消耗法术位。默认关。</summary>
+    public bool BuffInstant { get; set; }
+
+    /// <summary>
     /// 卷宗学者升级时从 cls_spell_archv 的全部条目选（含 Advanced Learning/纯奥术），
     /// 不再只列 AL=0 的牧师/普通表。默认关。
     /// </summary>
@@ -396,6 +406,35 @@ public sealed class ConvenienceSettings
     /// 不消耗某个具体准备的次数。默认关。
     /// </summary>
     public bool FiveESpellPrep { get; set; }
+}
+
+/// <summary>
+/// 快速增益清单里的一条：法术、施放它的职业、超魔。
+/// 与法术书里点一次"施放"时记下的三样一致，所以放出来和手动点完全同一条路。
+/// </summary>
+public sealed class BuffEntry
+{
+    public int Spell { get; set; }
+    /// <summary>CLASS_TYPE_*，-1 表示任意职业。</summary>
+    public int Class { get; set; } = -1;
+    /// <summary>METAMAGIC_*，255（MetaAny）表示按法术位上准备的那个版本。</summary>
+    public int Meta { get; set; } = 255;
+}
+
+/// <summary>
+/// 一份快速增益方案：给谁、放哪些法术。
+/// <para>
+/// 目标键用「自己」空串或队友的**名字**，不能用 object id——队友的 id 每次读档都会变，
+/// 存 id 的话读档后方案就全对不上人了。
+/// </para>
+/// </summary>
+public sealed class BuffPlan
+{
+    /// <summary>方案属于哪个玩家角色（角色名）：每个角色各有一套方案。</summary>
+    public string Owner { get; set; } = "";
+    /// <summary>"" = 自己；否则是队友名字。</summary>
+    public string Target { get; set; } = "";
+    public List<BuffEntry> Spells { get; set; } = new();
 }
 
 public sealed class ProfileSettings
