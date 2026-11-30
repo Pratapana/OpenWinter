@@ -347,8 +347,6 @@ public sealed class GameplaySettings
     public bool PnpPowerAttack { get; set; }
     /// <summary>DND3R 寓守于攻：可选挡位，-N 命中 / +N AC（上限 5）。</summary>
     public bool PnpExpertise { get; set; }
-    /// <summary>DND3R 技能加值：翻滚不再每 5 级给 +1 AC，法术辨识不再每 5 级给 +1 对法术的豁免（NWN 规则两项都给）。</summary>
-    public bool PnpSkillBonuses { get; set; }
     /// <summary>DND3R 重击范围扩大不叠加（锐锋/冲击武器/精通重击只算一次，武器大师的 Ki Critical 仍叠加）。</summary>
     public bool PnpCritNoStack { get; set; }
     /// <summary>

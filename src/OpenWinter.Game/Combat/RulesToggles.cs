@@ -44,12 +44,6 @@ public static class RulesToggles
     /// <summary>PNP 猛力攻击：可选挡位（-N 命中 / +N 伤害，双手或两用手持 +2N，轻型武器无加成）。</summary>
     public static bool PnpPowerAttack;
 
-    /// <summary>
-    /// PNP 技能加值：翻滚不再每 5 级给 +1 AC，法术辨识不再每 5 级给 +1 对法术的豁免
-    /// （也就是不再帮你顶法术 DC）。关闭时是 NWN 规则，两项都给。
-    /// </summary>
-    public static bool PnpSkillBonuses;
-
     /// <summary>baseitems.2da 的 WeaponWield「单手」值（和 CreatureCombatRules 里的同名常量一致）。</summary>
     const int WieldOneHandedItem = 1;
 

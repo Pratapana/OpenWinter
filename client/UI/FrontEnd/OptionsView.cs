@@ -515,8 +515,9 @@ public partial class OptionsView : VBoxContainer
             g.PnpExpertise, v => g.PnpExpertise = v);
         Toggle(UiLanguage.T("Power Attack (chosen steps)"), UiLanguage.T("3.5 rule: each -1 to hit buys +1 damage, up to your BAB; +2 with a two-handed grip (including two hands on a double weapon), no damage bonus for light weapons. Off uses the original's fixed -5/+5 (Improved: -10/+10)."),
             g.PnpPowerAttack, v => g.PnpPowerAttack = v);
-        Toggle("Tumble and Spellcraft (PnP)", "D&D 3.5: Tumble gives no AC, and Spellcraft gives no bonus on saves against spells (it no longer helps against their DC). Off follows the original, where every 5 ranks give +1 AC and +1 on spell saves.",
-            g.PnpSkillBonuses, v => g.PnpSkillBonuses = v);
+        var skills = Ui.Text(UiLanguage.T("Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too."), Ui.TextStyle.Small);
+        skills.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _content.AddChild(skills);
     }
 
     /// <summary>便捷调整（选装 mod）：默认全关，逐项开关。</summary>

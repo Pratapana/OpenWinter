@@ -1872,8 +1872,6 @@ Combat expertise (adjustable)	寓守于攻（可选挡位）
 D&D 3.5: each -1 to hit buys +1 AC, up to 5. Off uses the original fixed -5/+5 (improved: -10/+10).	按 3.5 规则：每 -1 命中换 +1 AC，上限 5。关闭时用原版固定 -5/+5（精通 -10/+10）。
 Power attack (adjustable)	猛力攻击（可选挡位）
 D&D 3.5: each -1 to hit buys +1 damage, up to your base attack bonus; a two-handed grip (including both hands on a versatile weapon) gains +2, and light weapons gain nothing. Off uses the original fixed -5/+5 (improved: -10/+10).	按 3.5 规则：每 -1 命中换 +1 伤害，上限 BAB；双手持用（含两用武器两手握）+2，轻型武器不加伤害。关闭时用原版固定 -5/+5（精通 -10/+10）。
-Tumble and Spellcraft (PnP)	翻滚 / 法术辨识（PnP）
-D&D 3.5: Tumble gives no AC, and Spellcraft gives no bonus on saves against spells (it no longer helps against their DC). Off follows the original, where every 5 ranks give +1 AC and +1 on spell saves.	按 3.5 规则：翻滚不再给 AC，法术辨识不再给对法术的豁免加值（不再帮你顶法术 DC）；关闭时按原版，每 5 级 +1 AC、+1 法术豁免。
 Archivist: clear migrated spell feats	卷宗：清理已迁移的法术专长
 On: archivist spell feats (Archivist_*) already migrated to the native spellbook are removed from a saved character's feat list; the spells themselves are untouched. Off: leave them.	开：旧存档里那些已经迁移到原生法术书的卷宗法术专长（Archivist_*）会从专长表删掉，法术本身不受影响；关：不动。
 Maneuvers: clear stale maneuver feats	武术：清理旧招式专长
@@ -2129,3 +2127,6 @@ You break free of the net.	你挣脱了网。
 You drag your opponent along.	你拖着对方移动。
 You can't drag your opponent there.	拖不过去。
 You drop your weapon rather than fall.	你丢下武器，免得被绊倒。
+Tumble and Spellcraft follow the PnP/classic rules, with no switch here. PnP (the default): Tumble gives no AC and Spellcraft no bonus on saves against spells. Classic: every 5 base ranks of Tumble give +1 AC, and every 5 of Spellcraft +1 on saves against spells, in PRC8 modules too.	翻滚与法术辨识跟随「PnP／经典」规则，这里没有开关。PnP（默认）：翻滚不给 AC，法术辨识不给对法术的豁免加值。经典：翻滚每 5 点基础技能 +1 AC，法术辨识每 5 点基础技能对法术的豁免 +1，在 PRC8 模组里也一样。
+Tumble gives no AC, and Spellcraft no bonus on saves against spells.	翻滚不给 AC，法术辨识不给对抗法术的豁免加值。
+Tumble gives AC, and Spellcraft a bonus on saves against spells.	翻滚给 AC，法术辨识给对抗法术的豁免加值。

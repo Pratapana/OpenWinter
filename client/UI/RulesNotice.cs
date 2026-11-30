@@ -18,6 +18,7 @@ public partial class RulesNotice : Control
         "Metamagic and casting follow the books: one quickened spell a round, spontaneous casters can't quicken, and the added metamagic feats work.",
         "Races follow the books: darkvision has a range, races have their own land speeds, and swimming and water dependency apply.",
         "The tabletop uses of skills and grappling are in.",
+        "Tumble gives no AC, and Spellcraft no bonus on saves against spells.",
         "Some class abilities follow the books (the Dragonkith bonds with a dragon that has its own lair).",
     };
 
@@ -25,6 +26,7 @@ public partial class RulesNotice : Control
     {
         "Only the game's six metamagic feats, and casting as the game plays it.",
         "The tabletop-only race, skill and grappling rules above are off.",
+        "Tumble gives AC, and Spellcraft a bonus on saves against spells.",
         "Some class abilities use a version that plays better in the game (the Dragonkith summons a young dragon that follows).",
     };
 
