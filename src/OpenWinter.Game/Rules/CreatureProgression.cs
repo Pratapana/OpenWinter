@@ -211,6 +211,8 @@ public static partial class CreatureRules
         // A module's "until you rest" marks (a fork convention, e.g. a fallen companion that can't be called back yet).
         foreach (var name in c.Locals.Ints.Keys.Where(k => k.StartsWith("OW_UNTIL_REST_", StringComparison.Ordinal)).ToList())
             c.Locals.Ints.Remove(name);
+        // A bonded companion's own affairs move on with each rest (Dragonkith's lair troubles).
+        if (c.Locals.Objects.ContainsKey(Combat.ForkCompanion.DragonLocal)) w.Scripts?.Run(Combat.ForkCompanion.RestScript, c.Id);
         w.MarkChanged(c);
     }
 

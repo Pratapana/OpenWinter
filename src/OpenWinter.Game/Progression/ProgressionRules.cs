@@ -126,6 +126,15 @@ public static partial class ProgressionRules
                 case "NOBARRED":
                     if (ForkIncantatrix.GaveUp(w, c, i1)) errors.Add(new("prereq", "Cannot have given up that school of magic."));
                     break;
+                case "LANG":
+                    // tabletop rules: the language (fork_language.2da row ReqParam1) must have been learnt; NPCs aren't asked
+                    if (c.IsPC && ForkLanguages.Missing(w, c, i1))
+                        errors.Add(new("prereq", $"Requires the language {ForkLanguages.Name(w, i1)}."));
+                    break;
+                case "LANGPICK":
+                    if (c.IsPC && ForkLanguages.TooFew(w, c, i1, i2))
+                        errors.Add(new("prereq", $"Requires {i2} of these languages: {string.Join(", ", Enumerable.Range(0, 31).Where(b => (i1 & (1 << b)) != 0).Select(b => ForkLanguages.Name(w, b)))}."));
+                    break;
                 case "CLASSNOT":
                     if (CreatureRules.ClassLevel(c, i1) > 0) errors.Add(new("prereq", $"Cannot be taken by a {ClassName(w, i1)}."));
                     break;

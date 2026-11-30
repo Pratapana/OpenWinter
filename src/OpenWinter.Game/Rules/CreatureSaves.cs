@@ -105,7 +105,8 @@ public static partial class CreatureRules
 
     /// <summary>Everything a saving throw gains or loses because of which spell it is against, and who cast it.</summary>
     public static int SpellSaveBonus(World w, Creature c, int spell, GameObject? versus = null) =>
-        SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell, versus) + PartySaveBonus(w, c, spell);
+        SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell, versus) + PartySaveBonus(w, c, spell)
+        + Combat.ForkCompanion.ForceSaveBonus(w, c, spell);
 
     /// <summary>
     /// Saves against spells that a party member's feat gives the whole party (fork_party_save.2da: Feat, Bonus; the Arcane Scholar of
