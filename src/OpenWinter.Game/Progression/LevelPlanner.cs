@@ -168,8 +168,8 @@ public static partial class ProgressionRules
         for (int sk = 0; sk < rows; sk++)
         {
             if (!SkillExists(w, sk)) continue;
-            bool canBuy = CanBuySkill(w, cls, sk);
-            bool classSkill = IsClassSkill(w, cls, sk);
+            bool classSkill = IsClassSkill(w, s, cls, sk);
+            bool canBuy = classSkill || CanBuySkill(w, cls, sk);
             if (canBuy) plan.Skills.Add(new SkillOption(sk, classSkill ? 1 : 2, MaxRanks(w, s, sk), s.Skills[sk], classSkill));
         }
         int spent = 0;

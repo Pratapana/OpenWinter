@@ -180,10 +180,11 @@ public static partial class CreatureRules
     }
 
     /// <summary>GetIsSkillSuccessful: d20 + skill rank &gt;= DC (always fails if the creature can't use the skill).</summary>
-    public static bool SkillCheck(World w, Creature c, int skill, int dc, Func<int, int>? random = null)
+    public static bool SkillCheck(World w, Creature c, int skill, int dc, Func<int, int>? random = null, GameObject? versus = null)
     {
         int rank = SkillRank(w, c, skill);
         if (rank == -1 && !HasSkill(w, c, skill)) return false;
+        rank += ForkRaceGaps.SkillVersus(w, c, skill, versus);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll + rank >= dc;
         var skills = w.Resources.TwoDA("skills");

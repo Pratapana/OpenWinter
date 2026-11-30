@@ -65,7 +65,7 @@ static class CreatureAbilityFunctions
 
     [NwFunc("GetIsSkillSuccessful")]
     static object? SkillCheck(Call c) =>
-        Cr(c, 0) is { } cr && CreatureRules.SkillCheck(c.World, cr, c.I(1), c.I(2)) ? 1 : 0;
+        Cr(c, 0) is { } cr && CreatureRules.SkillCheck(c.World, cr, c.I(1), c.I(2), versus: c.Self) ? 1 : 0;
 
     // ---------------------------------------------------------------- spells
 
