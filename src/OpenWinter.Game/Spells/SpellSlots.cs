@@ -144,7 +144,7 @@ public static class SpellSlots
     static SpellSlot? FindMemorized(World w, Creature c, int ci, int spell, int meta, int domainLevel, bool spontaneous)
     {
         var cc = c.Classes[ci];
-        int level = CreatureRules.SpellLevelForClass(w, cc.Class, spell);
+        int level = CreatureRules.SpellLevelFor(w, c, cc.Class, spell);
         if (spontaneous)
         {
             if (!SpellTable.SpontaneouslyCast(w, spell) || !CanSpontaneouslyConvert(w, cc.Class) || level < 0) return null;
@@ -229,7 +229,7 @@ public static class SpellSlots
     static SpellSlot? FindKnown(World w, Creature c, int ci, int spell, int meta)
     {
         var cc = c.Classes[ci];
-        int level = CreatureRules.SpellLevelForClass(w, cc.Class, spell);
+        int level = CreatureRules.SpellLevelFor(w, c, cc.Class, spell);
         if (level < 0 || level > 9 || !cc.KnownSpells[level].Contains(spell)) return null;
         int m = meta == MetaAny ? NwRules.MetaNone : meta;
         if (!AllowsMeta(w, spell, m)) return null;
@@ -316,7 +316,7 @@ public static class SpellSlots
                 if (!CreatureRules.IsSpellCaster(w, cc.Class)) continue;
                 int cl = ClassCasterLevel(w, c, cc.Class);
                 any = Math.Max(any, cl);
-                if (CreatureRules.SpellLevelForClass(w, cc.Class, spell) >= 0) best = Math.Max(best, cl);
+                if (CreatureRules.SpellLevelFor(w, c, cc.Class, spell) >= 0) best = Math.Max(best, cl);
             }
             if (best > 0) return best;
             if (any > 0) return any;

@@ -175,7 +175,8 @@ public sealed partial class SkillSystem
             {
                 case SkillIds.IpUseLimitationClass:
                     needClass = true;
-                    classOk |= c.Classes.Any(x => x.Class == p.SubType && x.Level > 0) || CreatureRules.ItemSpellIsListed(_world, c, item);
+                    classOk |= c.Classes.Any(x => x.Class == p.SubType && x.Level > 0) || CreatureRules.ItemSpellIsListed(_world, c, item)
+                        || CreatureRules.AccessItemSpell(_world, c, item);
                     break;
                 case SkillIds.IpUseLimitationRacialType:
                     needRace = true;

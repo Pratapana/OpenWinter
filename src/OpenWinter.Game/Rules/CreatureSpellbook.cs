@@ -322,7 +322,7 @@ public static partial class CreatureRules
         var cc = c.Classes[ci];
         if (MemorizesSpells(w, cls))
         {
-            int baseLevel = SpellLevelForClass(w, cls, spell);
+            int baseLevel = SpellLevelFor(w, c, cls, spell);
             if (domainLevel > 0)
             {
                 if (domainLevel > 9) return 0;
@@ -357,7 +357,7 @@ public static partial class CreatureRules
             }
             return cc.Memorized[preparedLevel].Count(m => m.Spell == spell && m.Ready);
         }
-        int level = SpellLevelForClass(w, cls, spell);
+        int level = SpellLevelFor(w, c, cls, spell);
         if (level < 0 || level > 9 || !cc.KnownSpells[level].Contains(spell)) return 0;
         int slotLevel = level + MetaMagicCost(w, c, meta);
         return slotLevel > 9 ? 0 : SlotsLeft(w, c, ci, slotLevel);
@@ -381,7 +381,7 @@ public static partial class CreatureRules
             }
             else
             {
-                int level = SpellLevelForClass(w, cc.Class, spell);
+                int level = SpellLevelFor(w, c, cc.Class, spell);
                 if (level >= 0 && level <= 9 && cc.KnownSpells[level].Contains(spell)) n += SlotsLeft(w, c, ci, level);
             }
         }
@@ -403,7 +403,7 @@ public static partial class CreatureRules
             {
                 if (w.FiveESpellPrep)
                 {
-                    int prepared = SpellLevelForClass(w, cc.Class, spell);
+                    int prepared = SpellLevelFor(w, c, cc.Class, spell);
                     if (prepared is >= 0 and <= 9)
                     {
                         bool known = false;
@@ -433,7 +433,7 @@ public static partial class CreatureRules
             }
             else
             {
-                int level = SpellLevelForClass(w, cc.Class, spell);
+                int level = SpellLevelFor(w, c, cc.Class, spell);
                 if (level >= 0 && level <= 9 && cc.KnownSpells[level].Contains(spell) && SlotsLeft(w, c, ci, level) > 0)
                 {
                     SetSlotsLeft(w, c, ci, level, SlotsLeft(w, c, ci, level) - 1);

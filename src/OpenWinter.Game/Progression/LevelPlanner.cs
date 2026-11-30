@@ -297,7 +297,7 @@ public static partial class ProgressionRules
                     ? KnownCount(w, cls, cc.Level, lvl) - KnownCount(w, cls, cc.Level - 1, lvl)
                     : KnownCount(w, cls, cc.Level, lvl) - cc.KnownSpells[lvl].Count;
                 if (need <= 0) continue;
-                var options = ClassSpells(w, cls, lvl).Where(sp => !cc.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
+                var options = CreatureRules.ClassSpellsFor(w, s, cls, lvl).Where(sp => !cc.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
                 pick.PerLevel[lvl] = Math.Min(need, options.Count);
                 pick.Choices[lvl] = options;
             }
@@ -332,7 +332,7 @@ public static partial class ProgressionRules
                 int available = 0;
                 for (int lvl = 0; lvl <= pick.MaxLevel; lvl++)
                 {
-                    var options = ClassSpells(w, cls, lvl, school).Where(sp => !cc.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
+                    var options = CreatureRules.ClassSpellsFor(w, s, cls, lvl, school).Where(sp => !cc.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
                     if (options.Count == 0) continue;
                     pick.Choices[lvl] = options;
                     available += options.Count;

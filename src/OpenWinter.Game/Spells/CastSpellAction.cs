@@ -385,13 +385,13 @@ public sealed partial class CastSpellAction : GameAction
     /// <summary>The Sudden metamagic waiting for this cast (not used up until it conjures): it already counts for reach and silence.</summary>
     int Sudden(World world, GameObject owner) =>
         _slot != null && FeatId < 0 && !IsItem && owner is Creature c
-            ? Allowed(world, Rules.ForkMetaMagic.PendingSudden(world, c, Spell, _slot.Meta) | Rules.ForkIncantatrix.PendingInstant(world, c, Spell, _slot.Class, OwnLevel(world), _slot.Meta))
+            ? Allowed(world, Rules.ForkMetaMagic.PendingSudden(world, c, Spell, _slot.Meta) | Rules.ForkIncantatrix.PendingInstant(world, c, Spell, _slot.Class, OwnLevel(world, c), _slot.Meta))
             : 0;
 
     /// <summary>The spell's own level for the class whose slot casts it.</summary>
-    int OwnLevel(World world)
+    int OwnLevel(World world, Creature who)
     {
-        int level = _slot != null && _slot.Class != NwRules.ClassInvalid ? CreatureRules.SpellLevelForClass(world, _slot.Class, Spell) : -1;
+        int level = _slot != null && _slot.Class != NwRules.ClassInvalid ? CreatureRules.SpellLevelFor(world, who, _slot.Class, Spell) : -1;
         return level >= 0 ? level : SpellTable.Innate(world, Spell);
     }
 
@@ -437,7 +437,7 @@ public sealed partial class CastSpellAction : GameAction
         meta |= sudden;
         if (_slot != null && FeatId < 0 && !IsItem && owner is Creature incant)
         {
-            int own = OwnLevel(world);
+            int own = OwnLevel(world, incant);
             meta |= Rules.ForkIncantatrix.TakeInstant(world, incant, Spell, _slot.Class, own, meta | held) & ~held;
             meta |= Rules.ForkIncantatrix.TakeCooperative(world, incant, Spell, own, meta);
         }
@@ -767,7 +767,7 @@ public sealed partial class CastSpellAction : GameAction
             return;
         }
         int ci = c.Classes.FindIndex(x => x.Class == cls);
-        int level = CreatureRules.SpellLevelForClass(world, cls, Spell);
+        int level = CreatureRules.SpellLevelFor(world, c, cls, Spell);
         if (ci < 0 || level < 0 || level > 9) return;
         if (CreatureRules.MemorizesSpells(world, cls))
         {
@@ -792,7 +792,7 @@ public sealed partial class CastSpellAction : GameAction
     int ConcentrationLevel(World world, Creature c)
     {
         int cls = c.LastCommittedCastClass;
-        int level = cls >= 0 && cls != NwRules.ClassInvalid ? CreatureRules.SpellLevelForClass(world, cls, Spell) : -1;
+        int level = cls >= 0 && cls != NwRules.ClassInvalid ? CreatureRules.SpellLevelFor(world, c, cls, Spell) : -1;
         return level >= 0 ? level : SpellTable.Innate(world, Spell);
     }
 
@@ -847,7 +847,8 @@ public sealed partial class CastSpellAction : GameAction
     {
         int chance = 0;
         var classes = world.Resources.TwoDA("classes");
-        bool arcane = _slot != null && _slot.Class != NwRules.ClassInvalid && classes.GetInt(_slot.Class, "Arcane") != 0;
+        bool arcane = _slot != null && _slot.Class != NwRules.ClassInvalid && classes.GetInt(_slot.Class, "Arcane") != 0
+            && !Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell);   // channeled from another list
         if (arcane && classes.GetInt(_slot!.Class, "ASF", 1) != 0 && SpellTable.Somatic(world, Spell) && !Has(world, c, NwRules.MetaStill))
             chance += CreatureRules.ArcaneSpellFailure(world, c);
         var k = EffectConstants.Of(world);

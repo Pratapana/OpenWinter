@@ -43,7 +43,7 @@ public static partial class CreatureRules
         int innate = spells.GetInt(info.SpellId, "Innate");
         if (caster is not Creature c) return 10 + innate;
         int level = info.DomainLevel > 0 ? info.DomainLevel
-            : info.ClassType != NwRules.ClassInvalid ? SpellLevelForClass(w, info.ClassType, info.SpellId) : -1;
+            : info.ClassType != NwRules.ClassInvalid ? SpellLevelFor(w, c, info.ClassType, info.SpellId) : -1;
         if (level < 0) level = innate;
         int ability = info.ClassType != NwRules.ClassInvalid
             ? NwRules.AbilityFromLabel(w.Resources.TwoDA("classes").Get(info.ClassType, "SpellcastingAbil"))
