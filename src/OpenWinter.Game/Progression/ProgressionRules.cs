@@ -247,8 +247,12 @@ public static partial class ProgressionRules
 
     public static bool IsClassSkill(World w, int cls, int skill) => ClassSkills(w, cls).GetValueOrDefault(skill);
 
+    /// <summary>A class skill of the class, or of the creature's race whatever the class.</summary>
+    public static bool IsClassSkill(World w, Creature c, int cls, int skill) =>
+        IsClassSkill(w, cls, skill) || Rules.ForkRaceGaps.ClassSkill(w, c.Race, skill);
+
     /// <summary>A class skill for any of the creature's classes (sets the level + 3 rank cap instead of half).</summary>
-    public static bool IsClassSkillForAny(World w, Creature c, int skill) => c.Classes.Any(cc => IsClassSkill(w, cc.Class, skill));
+    public static bool IsClassSkillForAny(World w, Creature c, int skill) => c.Classes.Any(cc => IsClassSkill(w, c, cc.Class, skill));
 
     public static int MaxRanks(World w, Creature after, int skill)
     {
