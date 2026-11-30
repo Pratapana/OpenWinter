@@ -106,7 +106,7 @@ public static class SpellbookRequests
         }
         if (!SpellTable.Exists(w, spell)) return "Unknown spell.";
         if (meta != 0 && !ForkMetaMagic.HasFeats(w, c, meta)) return "You don't have that metamagic feat.";
-        if (meta != 0 && (MetaMagicAllowed(w, spell) & ForkMetaMagic.Base(meta)) != ForkMetaMagic.Base(meta)) return "That metamagic can't be applied to this spell.";
+        if (!SpellSlots.AllowsMeta(w, spell, meta)) return "That metamagic can't be applied to this spell.";
         // 5 版风格准备：准备的是法术种类，同一种法术只占一条，不按次数重复准备。
         if (w.FiveESpellPrep)
             for (int lvl = 0; lvl < 10; lvl++)
@@ -120,9 +120,6 @@ public static class SpellbookRequests
         if (w.UnlimitedCantrips && level == 0 && meta == 0)
             for (int i = 0; i < list.Count; i++)
                 if (i != slot && list[i].Spell == spell) return "A level 0 row cannot hold the same cantrip twice.";
-        if (meta != 0 && !MetaFeats.Any(m => m.Meta == meta && CreatureRules.HasFeat(w, c, m.Feat, ignoreUses: true)))
-            return "You don't have that metamagic feat.";
-        if (meta != 0 && (MetaMagicAllowed(w, spell) & meta) == 0) return "That metamagic can't be applied to this spell.";
         bool domain = c.DomainSlots.Contains((ci, level, slot));
         int baseLevel = level - CreatureRules.MetaMagicCost(w, c, meta);
         if (baseLevel < 0 || !Preparable(w, c, ci, baseLevel, domain).Contains(spell)) return "You can't prepare that spell in this slot.";
@@ -147,13 +144,6 @@ public static class SpellbookRequests
         foreach (var d in new[] { cc.Domain1, cc.Domain2 })
             if (d >= 0 && domains.Get(d, $"Level_{level}") is { Length: > 0 } v && int.TryParse(v, out int spell) && SpellTable.Exists(w, spell))
                 yield return spell;
-    }
-
-    static int MetaMagicAllowed(World w, int spell)
-    {
-        var raw = SpellTable.Get(w, spell, "MetaMagic");
-        if (raw.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) raw = raw[2..];
-        return raw.Length > 0 && int.TryParse(raw, System.Globalization.NumberStyles.HexNumber, null, out int v) ? v : 0;
     }
 
     /// <summary>
@@ -617,7 +607,7 @@ public static class SpellbookRequests
                 school = maneuverLevels.TryGetValue(spell, out var mv) ? mv.Discipline : SchoolName(spells.Get(spell, "School")),
                 components = spells.Get(spell, "VS").ToUpperInvariant(),
                 innate = maneuverLevels.TryGetValue(spell, out var ml) ? ml.Level : spells.GetInt(spell, "Innate", -1),
-                metamagic = MetaMagicAllowed(w, spell),
+                metamagic = SpellTable.MetaMagicMask(w, spell),
                 // Bit flags from spells.2da TargetType: 1 self, 2 creature, 4 area/ground, 8 item, 16 door, 32 placeable, 64 trigger.
                 targetType = Convert.ToInt32(spells.Get(spell, "TargetType") is { Length: > 2 } hex && hex.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? hex[2..] : "0", 16),
                 hostile = SpellTable.Hostile(w, spell),

@@ -140,7 +140,7 @@ public static class SpellSlots
         w.UnlimitedCantrips && c.IsPC && spellLevel == 0 && meta == NwRules.MetaNone;
 
     // SetMemorizedSpell can store unsupported combinations. The original rejects them when casting.
-    static bool AllowsMeta(World w, int spell, int meta) =>
+    public static bool AllowsMeta(World w, int spell, int meta) =>
         meta == NwRules.MetaNone || (ForkMetaMagic.Base(meta) >= ForkMetaMagic.Persistent && ForkMetaMagic.Classic(w) ? false
             : (SpellTable.MetaMagicMask(w, spell) & ForkMetaMagic.Base(meta)) == ForkMetaMagic.Base(meta));
 
@@ -191,8 +191,8 @@ public static class SpellSlots
         {
             int m = meta == MetaAny ? NwRules.MetaNone : meta;
             if (!AllowsMeta(w, spell, m)) return null;
-            if (m != NwRules.MetaNone && !CreatureRules.HasFeat(w, c, MetaFeat(m), ignoreUses: true)) return null;
-            int slotLevel = level + CreatureRules.MetaMagicCost(w, m);
+            if (m != NwRules.MetaNone && !ForkMetaMagic.HasFeats(w, c, m)) return null;
+            int slotLevel = level + CreatureRules.MetaMagicCost(w, c, m);
             if (slotLevel > 9) return null;
             bool free = FreeCantrip(w, c, level, m);
             if (!free && CreatureRules.SlotsLeft(w, c, ci, slotLevel) <= 0) return null;
@@ -211,7 +211,7 @@ public static class SpellSlots
             return new SpellSlot
             {
                 Kind = SlotKind.Memorized, ClassIndex = ci, Class = cc.Class, SlotLevel = slotLevel, SlotIndex = -1,
-                SpellLevel = level, Meta = m, FiveE = true,
+                SpellLevel = level + ForkMetaMagic.HeightenBy(m), Meta = m, FiveE = true,
             };
         }
         // 无限戏法：0 环普通戏法即使这个位已经用过也能再放（准备型仍要先记忆过这一条）
