@@ -239,15 +239,15 @@ public static class ForkClassRules
 
     // ------------------------------------------------------------------ Uses per class level
     /// <summary>
-    /// fork_levelUses.2da (Feat, Class, Mult): a feat whose uses a day are a class level times Mult (the Rainbow Servant's wings:
-    /// one minute of flight a day per level). Returns the feat.2da uses unchanged for any other feat.
+    /// fork_levelUses.2da (Feat, Class, Mult, Add, Div): a feat whose uses a day are (class level + Add) / Div, times Mult (the
+    /// Rainbow Servant's wings: one minute of flight a day per level; without Add and Div the level itself). Returns the feat.2da uses unchanged for any other feat.
     /// </summary>
     public static int LevelUses(World w, Creature c, int feat, int uses)
     {
         var table = w.Resources.TwoDA("fork_levelUses");
         for (int i = 0; i < table.RowCount; i++)
             if (table.GetInt(i, "Feat", -1) == feat)
-                return CreatureRules.ClassLevel(c, table.GetInt(i, "Class", -1)) * Math.Max(1, table.GetInt(i, "Mult", 1));
+                return (CreatureRules.ClassLevel(c, table.GetInt(i, "Class", -1)) + table.GetInt(i, "Add", 0)) / Math.Max(1, table.GetInt(i, "Div", 1)) * Math.Max(1, table.GetInt(i, "Mult", 1));
         return uses;
     }
 

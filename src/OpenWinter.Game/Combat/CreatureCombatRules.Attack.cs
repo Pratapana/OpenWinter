@@ -55,7 +55,7 @@ public sealed partial class CreatureCombatRules
     /// </summary>
     public bool Finessable(Creature c, WeaponStats s)
     {
-        if (s.Unarmed || s.Creature) return true;
+        if (s.Unarmed || s.Creature || DervishRules.LightScimitar(_w, c, s)) return true;
         int size = FinesseSize(s.BaseItem);
         if (size >= 0) return c.Size >= size;
         return !s.FinesseColumn && (s.Size < c.Size || (s.BaseItem == CombatK.BaseRapier && c.Size >= 3));
@@ -158,7 +158,7 @@ public sealed partial class CreatureCombatRules
         var c = a.Attacker;
         var (main, off, _) = Weapons(c);
         if (off == null) return 0;
-        bool light = Stats(off).IsDouble || Stats(off).Size < c.Size;
+        bool light = Stats(off).IsDouble || Stats(off).Size < c.Size || DervishRules.LightScimitar(_w, c, Stats(off));
         int m = a.OffHand ? RI("OFFHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -10) : RI("ONHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -6);
         if (light) m += RI("LIGHT_OFFHAND_WEAPON_BONUS", 2);
         if (Has(c, CombatK.FeatTwoWeaponFighting)) m += RI("TWO_WEAPON_FIGHTING_BONUS", 2);
@@ -216,7 +216,7 @@ public sealed partial class CreatureCombatRules
         if (a.AttackerUnseen) m += RI("INVISIBILITY_ATTACK_BONUS", 2);
         if (HasEffect(a.Attacker, CombatK.EffectBlindness)) m += RI("NOSIGHT_TARGET_PENALTY", -4);
         if (a.Flanked) m += RI("FLANK_ATTACK_BONUS", 2);
-        m += a.Insight + ForkClassRules.ConsecratedPenalty(_w, a.Attacker);
+        m += a.Insight + ForkClassRules.ConsecratedPenalty(_w, a.Attacker) + DervishRules.DanceBonus(_w, a, Stats(a.Weapon));
         if (a.Target is Creature t)
         {
             if (HasEffect(t, CombatK.EffectKnockdown))

@@ -219,6 +219,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (HasFeat(c, FeatBlooded)) bonus += RI("BLOODED_INITIATIVE_BONUS", 2);
         if (HasFeat(c, FeatThug)) bonus += RI("THUG_INITIATIVE_BONUS", 2);
         bonus += c.Overrides?.InitiativeModifier ?? 0;
+        bonus += DervishRules.InitiativeBonus(_world, c);
         int roll = Dice.Roll(20);
         _world.Output?.SendFeedback(c, $"{Name(c)} : Initiative Roll : {roll + bonus} : ({roll} + {bonus} = {roll + bonus})", FeedbackKind.Initiative);
     }
@@ -283,7 +284,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (TurnEconomy.PnpMode) s.AttacksOfOpportunity = 0;
         // 开启一轮攻击 = 这次攻击消耗本轮的标准动作（记住，别让「标」永远点不亮）
         if (c.IsPC) TurnEconomy.Note(_world, c, TurnEconomy.Standard);
-        s.Plan = Rules.PlanRound(c).ToList();
+        s.Plan = DervishRules.StartRound(_world, c, Rules.PlanRound(c).ToList());
         // An attack of opportunity owed from a cast is this round's first swing, on top of its own attacks.
         if (_world.Get(s.OpportunityNextRound) is Creature owed && owed.Area == c.Area && !owed.IsDead)
             s.Plan.Insert(0, new PlannedAttack { Weapon = Creature?.Weapons(c).Main, OpportunityTarget = owed.Id });
@@ -685,6 +686,7 @@ public sealed partial class CombatSystem : IWorldSystem
                 || Distance2(c, caster) > MeleeReach(c, caster)) return;
             target = caster;
         }
+        if (!DervishRules.StepToStrike(_world, c, target, planned, s.Plan.Skip(s.NextAttack - 1).Count(p => !p.NoStep))) return;   // no room to dance: no attack
         var a = Rules.Context(c, target, weapon, planned.OffHand, Dice);
         a.Penalty = planned.Penalty;
         // A feint (Invisible Blade) lasts for one attack: the context above already took its effect.
